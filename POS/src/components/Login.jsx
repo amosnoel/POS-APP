@@ -1,80 +1,173 @@
 import { useState } from 'react';
 import {
-  Container,
   Box,
-  TextField,
-  Button,
   Typography,
-  Paper,
-  AppBar,
-  Toolbar,
-  CssBaseline,
+  FormControl,
+  Input,
+  InputLabel,
+  InputAdornment,
+  Button,
+  CircularProgress,
+  Alert,
+  Container,
+  Divider,
 } from '@mui/material';
+import { Person, Lock, LoginOutlined } from '@mui/icons-material';
+import { Snackbar } from '@mui/material';
+
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [loginResponse, setLoginResponse] = useState({ loading: false, error: '' });
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: '',
+    severity: 'success', // 'success' | 'error' | 'warning' | 'info'
+  });
+  
 
-  const handleLogin = (e) => {
-    e.preventDefault();
-    console.log('Email:', email);
-    console.log('Password:', password);
-    // You can call an API or auth service here
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      handleLogin(e);
+    }
   };
 
-  return (
-    <>
-      <CssBaseline />
-      <AppBar position="fixed" color="black" elevation={0}>
-        <Toolbar>
-          <Typography variant="h6" component="div" sx={{ flexGrow: 0 }}>
-            MyApp
-          </Typography>
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-            User
-          </Typography>
-        </Toolbar>
-      </AppBar>
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginResponse({ loading: true, error: '' });
+  
+    try {
+      console.log("Sending Data:", { email, password });
+      const res = await axios.post("http://127.0.0.1:5000/login", { email, password });
+  
+      const user = res.data;
+      console.log("Res Data", res.data);
+  
+      if (user.authenticated) {
+        localStorage.setItem("role", user.Role);
+        localStorage.setItem("name", user.Name);
+        localStorage.setItem("ID", user.ID);
+        localStorage.setItem("StoreID", user.StoreID);
+  
+        setSnackbar({
+          open: true,
+          message: "Login successful! Redirecting...",
+          severity: "success",
+        });
+  
+        setTimeout(() => {
+          window.location.reload();
+        }, 2000);
+      } else {
+        setSnackbar({
+          open: true,
+          message: "Invalid credentials, please try again.",
+          severity: "error",
+        });
+      }
+    } catch (error) {
+      setSnackbar({
+        open: true,
+        message: "Error logging in. Please try again.",
+        severity: "error",
+      });
+    }
+  };
+  
 
-      <Container maxWidth="lg">
+
+  return (
+    <Container maxWidth="lg">
+      <Box
+        display="flex"
+        justifyContent="center"
+        alignItems="center"
+        paddingBlock="calc(1rem + 10vh)"
+      >
         <Box
           display="flex"
-          justifyContent="center"
-          alignItems="center"
-          minHeight="80vh"
+          flexDirection="column"
+          maxWidth={500}
+          width="100%"
+          border="1px solid lightgray"
+          borderRadius={2}
+          boxShadow="0 2px 10px lightgray"
+          backgroundColor="#fff"
         >
-          <Paper elevation={4} sx={{ p: 4, borderRadius: 3, width: '100%' }}>
-            <Typography variant="h4" align="center" gutterBottom>
-              Welcome Back
-            </Typography>
-            <Typography variant="subtitle1" align="center" color="text.secondary" mb={3}>
-              Please login to your account
-            </Typography>
+          <Typography variant="h6" paddingInline={3} paddingBlock={2} color='black'>
+            Plotësoni kredencialet
+          </Typography>
 
-            <Box component="form" onSubmit={handleLogin} sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              <TextField
-                label="Email"
-                type="email"
-                fullWidth
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
+          <Divider />
+
+          <Box component="form" paddingInline={3} paddingBlock={2}>
+            <FormControl size="small" fullWidth variant="standard">
+              <InputLabel htmlFor="username">Emri</InputLabel>
+              <Input
+                id="username"
+                name="username"
+                type="text"
+                value={username}
+                onInput={(e) => setUsername(e.target.value.toUpperCase())}
+                onKeyDown={handleKeyDown}
+                spellCheck={false}
+                startAdornment={
+                  <InputAdornment position="start">
+                    <Person />
+                  </InputAdornment>
+                }
               />
-              <TextField
-                label="Password"
+            </FormControl>
+
+            <Box marginBottom={2} />
+
+            <FormControl size="small" fullWidth variant="standard">
+              <InputLabel htmlFor="password">Fjalëkalimi</InputLabel>
+              <Input
+                id="password"
+                name="password"
                 type="password"
-                fullWidth
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
+                onInput={(e) => setPassword(e.target.value)}
+                onKeyDown={handleKeyDown}
+                spellCheck={false}
+                startAdornment={
+                  <InputAdornment position="start">
+                    <Lock />
+                  </InputAdornment>
+                }
               />
-              <Button type="submit" variant="contained" size="large">
-                Log In
-              </Button>
+            </FormControl>
+
+            {loginResponse.error && (
+              <Box>
+                <Alert severity="error" sx={{ mt: 2 }}>
+                  {loginResponse.error}
+                </Alert>
+              </Box>
+            )}
+
+            <Box display="flex" justifyContent="center" marginTop={4}>
+              {loginResponse.loading ? (
+                <CircularProgress />
+              ) : (
+                <Button
+                  type="submit"
+                  variant="contained"
+                  color="success"
+                  sx={{ px: 5 }}
+                  endIcon={<LoginOutlined />}
+                  onClick={handleLogin}
+                  disabled={username === '' || password === ''}
+                >
+                  Hyr
+                </Button>
+              )}
             </Box>
-          </Paper>
+          </Box>
         </Box>
-      </Container>
-    </>
+      </Box>
+    </Container>
   );
 }

@@ -1,0 +1,577 @@
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+import pymysql
+from pymysql.cursors import DictCursor
+# import mariadb
+
+app = Flask(__name__)
+
+# Allow requests from localhost:5173
+CORS(app)
+
+# # Database connection function for mysql
+def get_db_connection():
+    return pymysql.connect(
+        host="127.0.0.1",
+        port=3306,
+        user="root",
+        password="1234",
+        database="distdb",
+        cursorclass=pymysql.cursors.DictCursor
+    )
+
+#Databse connection function for mariadb
+# def get_db_connection():
+    # return pymysql.connect(
+    #     host="127.0.0.1",
+    #     port=3306,
+    #     user="root",
+    #     password="11111111",
+    #     database="distdb",
+    #     cursorclass=pymysql.cursors.DictCursor
+    # )
+
+# Login route
+@app.route('/login', methods=['POST'])
+def login():
+    data = request.json
+    email = data.get("email")
+    password = data.get("password")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    
+    cursor.execute("SELECT Name, Role, ID, StoreID FROM users WHERE Name = %s AND Password = %s", (email, password))
+    user = cursor.fetchone()
+    
+    if user:
+        return jsonify({"authenticated": True, "Role": user["Role"], "Name": user["Name"], "ID": user["ID"], "StoreID": user["StoreID"]})
+    
+    return jsonify({"authenticated": False, "message": "Invalid credentials"}), 401
+
+@app.route('/stores', methods=['GET'])
+def get_stores_bal():
+    conn = get_db_connection()
+    cursor = conn.cursor()  # Ensures we get results as dictionaries
+    
+    cursor.execute('SELECT * FROM stores')
+    stores = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    if not stores:
+        return jsonify({"error": "No stores found"}), 404
+
+    return jsonify(stores), 200  # Return store data with a 200 status
+
+@app.route('/stores', methods=['POST'])
+def add_store():
+    data = request.json
+    store_name = data.get("storeName")
+    location = data.get("location")
+    balance = data.get("balance", 0)  # Default balance to 0 if not provided
+
+    if not store_name or not location:
+        return jsonify({"error": "Store name and location are required"}), 400
+
+    connection = get_db_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute(
+            "INSERT INTO stores (StoreName, Location, Balance) VALUES (%s, %s, %s)", 
+            (store_name, location, balance)
+        )
+        connection.commit()
+        return jsonify({"message": "Store added successfully"}), 201
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        connection.close()
+
+
+@app.route('/users', methods=['GET'])
+def get_users():
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        query = """
+        SELECT users.*, stores.StoreName, stores.Location 
+        FROM users 
+        JOIN stores ON users.StoreID = stores.StoreID
+        """
+        cursor.execute(query)
+        users = cursor.fetchall()
+
+        return jsonify(users)
+
+    except Exception as e:
+        print("Error:", e)  # Logs the error in the console
+        return jsonify({"error": str(e)}), 500
+
+    finally:
+        cursor.close()
+
+@app.route('/users', methods=['POST'])
+def add_user():
+    data = request.json
+    connection = get_db_connection()
+    cursor = connection.cursor()
+
+    query = "INSERT INTO users (Name, Phone, Email, Role, Password, StoreID) VALUES (%s, %s, %s, %s, %s, %s)"
+    cursor.execute(query, (data['name'], data['phone'], data['email'], data['role'], data['password'], data['StoreID']))
+
+    connection.commit()
+    cursor.close()
+    connection.close()
+
+    return jsonify({"message": "User added successfully"}), 201
+
+# DELETE USER ENDPOINT
+@app.route('/users/<int:user_id>', methods=['DELETE'])
+def delete_user(user_id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    # Check if user exists
+    cursor.execute("SELECT * FROM users WHERE ID = %s", (user_id,))
+    user = cursor.fetchone()
+    
+    if not user:
+        conn.close()
+        return jsonify({"error": "User not found"}), 404
+
+    # Delete user
+    cursor.execute("DELETE FROM users WHERE ID = %s", (user_id,))
+    conn.commit()
+    conn.close()
+    
+    return jsonify({"message": "User deleted successfully"}), 200
+
+# DELETE USER ENDPOINT
+@app.route('/stores/<int:StoreID>', methods=['DELETE'])
+def delete_store(StoreID):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    # Check if user exists
+    cursor.execute("SELECT * FROM stores WHERE StoreID = %s", (StoreID,))
+    user = cursor.fetchone()
+    
+    if not user:
+        conn.close()
+        return jsonify({"error": "User not found"}), 404
+
+    # Delete user
+    cursor.execute("DELETE FROM stores WHERE StoreID = %s", (StoreID,))
+    conn.commit()
+    conn.close()
+    
+    return jsonify({"message": "User deleted successfully"}), 200
+
+#Supply endpoint
+@app.route('/supply', methods=['GET'])
+def get_supply():
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        query = """
+        SELECT * FROM supply;
+        """
+        cursor.execute(query)
+        users = cursor.fetchall()
+
+        return jsonify(users)
+
+    except Exception as e:
+        print("Error:", e)  # Logs the error in the console
+        return jsonify({"error": str(e)}), 500
+
+    finally:
+        cursor.close()
+
+@app.route('/supply', methods=['POST'])
+def add_supply():
+    data = request.json
+    supplier_name = data['supplierName']
+    supply_value = data['supplyValue']
+    supply_currency = data['supplyCurrency']
+    store_id = data['storeSupplied']
+    date = data['date']
+    products = data['products']
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        # Insert supply record
+        cursor.execute("INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, DATE) VALUES (%s, %s, %s, %s, %s)",
+                       (supplier_name, supply_value, supply_currency, store_id, date))
+        supply_id = cursor.lastrowid  # Get newly inserted supply ID
+
+        # Insert products linked to the supply
+        for product in products:
+            cursor.execute("INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SupplierID) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                           (product['name'], product['price'], product['currency'], product['color'], product['storage'], store_id, supply_id))
+
+        conn.commit()
+        return jsonify({"message": "Supply and products added successfully"}), 201
+
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": str(e)}), 500
+
+    finally:
+        cursor.close()
+        conn.close()
+
+# Route to get products by supplier name
+@app.route("/supply-products", methods=["GET"])
+def get_products_by_supplier():
+    supplier_name = request.args.get("supplier")
+
+    if not supplier_name:
+        return jsonify({"error": "Supplier name is required"}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    query = """
+        SELECT p.ID, p.Name, p.Price, p.Currency, p.Color, p.Storage, s.SupplierName
+        FROM products p
+        JOIN supply s ON p.SupplierID = s.ID
+        WHERE s.SupplierName = %s;
+    """
+    
+    cursor.execute(query, (supplier_name,))
+    products = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    return jsonify(products)
+
+@app.route("/supply-amount-due", methods=["GET"])
+def get_dueamount_by_supplier():
+    supplier_name = request.args.get("supplier")
+
+    if not supplier_name:
+        return jsonify({"error": "Supplier name is required"}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    query = """
+        SELECT AmountDue from supply
+        WHERE ID = %s;
+    """
+    
+    cursor.execute(query, (supplier_name,))
+    products = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    return jsonify(products)
+
+@app.route('/supply-samount-paid', methods=['POST'])
+def update_amount_paid():
+    try:
+        supplier_id = request.args.get('supplier')  # Get supplier ID from query
+        data = request.get_json()                   # Get amount from request body
+        amount_paid = data.get('amountPaid')        # Extract amountPaid
+
+        # Validate inputs
+        if not supplier_id or amount_paid is None:
+            return jsonify({"error": "Supplier ID and amountPaid are required"}), 400
+
+        connection = get_db_connection()
+        with connection.cursor() as cursor:
+            # Update AmountPaid in supply table
+            sql_update = "UPDATE supply SET AmountPaid = AmountPaid + %s WHERE ID = %s"
+            cursor.execute(sql_update, (amount_paid, supplier_id))
+            connection.commit()
+
+        connection.close()
+        return jsonify({"message": "Payment recorded successfully"}), 200
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    
+
+@app.route("/total-supply", methods=["GET"])
+def get_total_supply():
+    connection = get_db_connection()
+    cursor = connection.cursor()  # Get results as a dictionary
+
+    cursor.execute("SELECT COALESCE(SUM(SupplyValue), 0) AS total_supply FROM supply")
+    result = cursor.fetchall()  # Fetch all rows
+
+    cursor.close()
+    connection.close()
+
+    # Extract the total value from the first row
+    total = result[0]["total_supply"] if result else 0  
+
+    return jsonify({"total": total})
+
+@app.route('/products', methods=['GET', 'POST'])
+def get_products():
+    conn = get_db_connection()
+    cursor = conn.cursor()  # Ensures we get results as dictionaries
+    
+    cursor.execute('SELECT * FROM products')
+    products = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    if not products:
+        return jsonify({"error": "No products found"}), 404
+
+    return jsonify(products), 200  # Return store data with a 200 status
+
+@app.route('/swap_products', methods=['PATCH'])
+def swap_product_store():
+    data = request.json
+    product1_id = data.get("product1_id")  # Selected product
+    product2_id = data.get("product2_id")  # Target product from another store
+
+    if not product1_id or not product2_id:
+        return jsonify({"error": "Both product IDs are required"}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        # Fetch current StoreIDs of both products
+        cursor.execute("SELECT StoreID FROM products WHERE ID = %s", (product1_id,))
+        product1_store = cursor.fetchone()
+
+        cursor.execute("SELECT StoreID FROM products WHERE ID = %s", (product2_id,))
+        product2_store = cursor.fetchone()
+
+        if not product1_store or not product2_store:
+            return jsonify({"error": "One or both products not found"}), 404
+
+        # Swap StoreIDs
+        cursor.execute("UPDATE products SET StoreID = %s WHERE ID = %s", (product2_store['StoreID'], product1_id))
+        cursor.execute("UPDATE products SET StoreID = %s WHERE ID = %s", (product1_store['StoreID'], product2_id))
+        conn.commit()
+
+        return jsonify({"message": "Products swapped successfully"}), 200
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.route('/requests', methods=['POST'])
+def create_request():
+    data = request.json
+    admin_id = data['admin_id']
+    user_id = data['user_id']
+    product1_id = data['product1_id']  # Selected product
+    product2_id = data['product2_id']  # Target product from another store
+    
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("""INSERT INTO Requests (AdminID, UserID, Product1ID, Product2ID, Status, RequestDate) 
+                     VALUES (%s, %s, %s, %s, 'Pending', NOW())""", (admin_id, user_id, product1_id, product2_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"message": "Request created successfully"}), 201
+
+# Fetch all requests
+@app.route('/requests', methods=['GET'])
+def get_requests():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM Requests")
+    requests = cursor.fetchall()
+    conn.close()
+    return jsonify(requests)
+
+@app.route('/requests/<int:request_id>', methods=['PUT'])
+def update_request(request_id):
+    data = request.json
+    status = data['status']  # 'Approved' or 'Rejected'
+
+    if status not in ['Approved', 'Rejected']:
+        return jsonify({"error": "Invalid status"}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    # Update the request status
+    cursor.execute("UPDATE Requests SET Status = %s, ApprovalDate = NOW() WHERE RequestID = %s", (status, request_id))
+
+    if status == 'Approved':
+        cursor.execute("SELECT Product1ID, Product2ID FROM Requests WHERE RequestID = %s", (request_id,))
+        request_data = cursor.fetchone()
+        if request_data:
+            # Fetch current StoreIDs of both products
+            cursor.execute("SELECT StoreID FROM Products WHERE ID = %s", (request_data['Product1ID'],))
+            product1_store = cursor.fetchone()
+            cursor.execute("SELECT StoreID FROM Products WHERE ID = %s", (request_data['Product2ID'],))
+            product2_store = cursor.fetchone()
+
+            if product1_store and product2_store:
+                # Swap StoreIDs
+                cursor.execute("UPDATE Products SET StoreID = %s WHERE ID = %s", (product2_store['StoreID'], request_data['Product1ID']))
+                cursor.execute("UPDATE Products SET StoreID = %s WHERE ID = %s", (product1_store['StoreID'], request_data['Product2ID']))
+
+    conn.commit()
+    conn.close()
+
+    return jsonify({"message": f"Request {status.lower()} successfully"})
+
+@app.route('/products/names', methods=['POST'])
+def get_product_names():
+    data = request.json
+    product_ids = data.get('productIds', [])
+
+    if not product_ids:
+        return jsonify({})
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    format_strings = ','.join(['%s'] * len(product_ids))
+    cursor.execute(f"SELECT ID, Name FROM products WHERE ID IN ({format_strings})", tuple(product_ids))
+    
+    products = {row['ID']: row['Name'] for row in cursor.fetchall()}
+    conn.close()
+
+    return jsonify(products)
+
+@app.route('/create_order', methods=['POST'])
+def create_order():
+    try:
+        data = request.json
+        client_name = data.get('ClientName')
+        total_value = data.get('TotalValue')
+        currency = data.get('Currency')
+        agent_id = data.get('AgentID')
+        store_id = data.get('StoreID')
+        order_items = data.get('OrderItems')
+
+        # Validate input data
+        if not client_name or not total_value or not currency or not agent_id or not store_id or not order_items:
+            return jsonify({'message': 'Missing required fields'}), 400
+
+        # Connect to the database
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        
+        # Start a transaction
+        connection.begin()
+
+        # Insert a new order
+        insert_order_query = """
+        INSERT INTO orders (ClientName, TotalValue, Currency, AgentID, StoreID)
+        VALUES (%s, %s, %s, %s, %s)
+        """
+        cursor.execute(insert_order_query, (client_name, total_value, currency, agent_id, store_id))
+
+        # Get the ID of the newly inserted order
+        order_id = cursor.lastrowid
+
+        # Insert order items and delete from products
+        for item in order_items:
+            product_id = item['ProductID']
+            price = item['Price']
+            product_name = item['ProductName']
+            color = item['Color'],
+            product_spec = item['Storage']
+
+            # Insert into order_item table
+            insert_item_query = """
+            INSERT INTO order_item (OrderID, ProductID, Price, ProductName, Color, ProductSpec)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """
+            cursor.execute(insert_item_query, (order_id, product_id, price, product_name, color, product_spec))
+
+
+        # Update store balance
+        update_balance_query = """
+        UPDATE stores
+        SET Balance = Balance + %s
+        WHERE StoreID = %s
+        """
+        cursor.execute(update_balance_query, (total_value, store_id))
+
+        # Commit the transaction
+        connection.commit()
+
+        return jsonify({'message': 'Order created successfully!'}), 201
+
+    except pymysql.MySQLError as db_error:
+        # Catch MySQL-specific errors
+        print(f"MySQL error: {db_error}")
+        return jsonify({'message': f'MySQL error: {str(db_error)}'}), 500
+
+    except Exception as e:
+        # Catch other errors
+        print(f"General error: {e}")
+        return jsonify({'message': f'Error creating order: {str(e)}'}), 500
+
+    finally:
+        # Ensure the database connection is closed
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
+@app.route('/orders', methods=['GET'])
+def get_orders():
+    cursor = None
+    connection = None
+    try:
+        # Connect to the database
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        # Fetch all orders from the database
+        fetch_orders_query = """
+        SELECT o.ID, o.ClientName, o.TotalValue, o.Currency, o.AgentID, o.StoreID
+        FROM orders o
+        """
+        cursor.execute(fetch_orders_query)
+
+        # Fetch all the results
+        orders = cursor.fetchall()
+
+        # If no orders are found
+        if not orders:
+            return jsonify({'message': 'No orders found'}), 404
+
+        # Return the orders in JSON format
+        return jsonify({'orders': orders}), 200
+
+    except pymysql.MySQLError as db_error:
+        # Handle MySQL-specific errors
+        print(f"MySQL error: {db_error}")
+        return jsonify({'message': f'MySQL error: {str(db_error)}'}), 500
+
+    except Exception as e:
+        # Handle other general errors
+        print(f"General error: {e}")
+        return jsonify({'message': f'Error fetching orders: {str(e)}'}), 500
+
+    finally:
+        # Ensure the database connection is closed
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
+
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
