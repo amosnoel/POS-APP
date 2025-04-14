@@ -1,30 +1,23 @@
-import { useState } from 'react'
-import './App.css'
-
+import { useState } from "react";
+import { Routes, Route, Navigate, Router } from "react-router-dom";
 import { Box, ThemeProvider, createTheme, useMediaQuery } from "@mui/material";
 import { amber, blue, grey } from "@mui/material/colors";
-import LoginPage from './components/Login';
-import Navbar from './components/Navbar';
 
-const PrivateRoute = () => {
-  const isAdmin = localStorage.getItem("role") === "Admin"; // Check if user is admin
+import LoginPage from "./components/Login";
+import Navbar from "./components/Navbar";
+import AdminHome from "./pages/AdminPage";
+import UsersPage from "./pages/Users";
 
-  return isAdmin ? element : <Navigate to="/" replace />; // Redirect if not admin
-};
-
-const AgentRoute = () => {
-  const isLoggedIn  = localStorage.getItem("ID") !== null;
-
-  return isLoggedIn ? element : <Navigate to="/" replace />
-}
-
-
-
-
-
+// MUI Theme
 const theme = createTheme({
   typography: {
     fontFamily: "PT Sans, sans-serif",
+    pageHeading: {
+      fontSize: 24,
+      textTransform: "uppercase",
+      fontWeight: 600,
+      color: grey[800],
+    },
     dialogHeading: {
       fontSize: 18,
       fontWeight: 500,
@@ -86,32 +79,46 @@ const theme = createTheme({
     MuiContainer: {
       defaultProps: {
         sx: {
-          marginBottom: 3, // Add padding
+          marginBottom: 3,
         },
       },
     },
   },
 });
 
-theme.typography.pageHeading = {
-  fontSize: 24,
-  textTransform: "uppercase",
-  fontWeight: 600,
-  color: grey[800],
-  [theme.breakpoints.down("sm")]: { fontSize: 18 },
-};
-function App() {
-  const [count, setCount] = useState(0)
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+// ✅ Private Route for Admins
+const PrivateRoute = ({ children }) => {
+  const isLoggedIn = localStorage.getItem("ID");
+  const isAdmin = localStorage.getItem("role") === "Admin";
 
-  
+  return isLoggedIn && isAdmin ? children : <Navigate to="/login" replace />;
+};
+
+function App() {
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   return (
     <ThemeProvider theme={theme}>
       <Navbar />
-      <LoginPage />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/"
+          element={
+            <PrivateRoute>
+              <AdminHome />
+            </PrivateRoute>
+          }
+        />
+        <Route 
+        path="/users"
+        element={
+            <UsersPage />
+        }
+        />
+      </Routes>
     </ThemeProvider>
-  )
+  );
 }
 
-export default App
+export default App;

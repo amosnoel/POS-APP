@@ -35,13 +35,13 @@ def get_db_connection():
 @app.route('/login', methods=['POST'])
 def login():
     data = request.json
-    email = data.get("email")
+    username = data.get("username")
     password = data.get("password")
 
     conn = get_db_connection()
     cursor = conn.cursor()
     
-    cursor.execute("SELECT Name, Role, ID, StoreID FROM users WHERE Name = %s AND Password = %s", (email, password))
+    cursor.execute("SELECT Name, Role, ID, StoreID FROM users WHERE Name = %s AND Password = %s", (username, password))
     user = cursor.fetchone()
     
     if user:

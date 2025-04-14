@@ -14,6 +14,9 @@ import {
 } from '@mui/material';
 import { Person, Lock, LoginOutlined } from '@mui/icons-material';
 import { Snackbar } from '@mui/material';
+import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
+
 
 
 export default function LoginPage() {
@@ -25,6 +28,8 @@ export default function LoginPage() {
     message: '',
     severity: 'success', // 'success' | 'error' | 'warning' | 'info'
   });
+
+  const navigate = useNavigate()
   
 
   const handleKeyDown = (e) => {
@@ -38,27 +43,26 @@ export default function LoginPage() {
     setLoginResponse({ loading: true, error: '' });
   
     try {
-      console.log("Sending Data:", { email, password });
-      const res = await axios.post("http://127.0.0.1:5000/login", { email, password });
+      console.log("Sending Data:", { username, password });
+  
+      const res = await axios.post("http://127.0.0.1:5000/login", { username, password });
   
       const user = res.data;
       console.log("Res Data", res.data);
   
       if (user.authenticated) {
-        localStorage.setItem("role", user.Role);
-        localStorage.setItem("name", user.Name);
-        localStorage.setItem("ID", user.ID);
-        localStorage.setItem("StoreID", user.StoreID);
+        localStorage.setItem("role", res.data.Role);
+        localStorage.setItem("name", res.data.Name);
+        localStorage.setItem("ID", res.data.ID);
+        localStorage.setItem("StoreID", res.data.StoreID);
   
         setSnackbar({
           open: true,
           message: "Login successful! Redirecting...",
           severity: "success",
         });
-  
-        setTimeout(() => {
-          window.location.reload();
-        }, 2000);
+
+        navigate("/")
       } else {
         setSnackbar({
           open: true,
@@ -72,6 +76,8 @@ export default function LoginPage() {
         message: "Error logging in. Please try again.",
         severity: "error",
       });
+    } finally {
+      setLoginResponse({ loading: false, error: '' });
     }
   };
   
@@ -109,7 +115,7 @@ export default function LoginPage() {
                 name="username"
                 type="text"
                 value={username}
-                onInput={(e) => setUsername(e.target.value.toUpperCase())}
+                onInput={(e) => setUsername(e.target.value)}
                 onKeyDown={handleKeyDown}
                 spellCheck={false}
                 startAdornment={
