@@ -70,13 +70,19 @@ export default function LoginPage() {
           severity: "error",
         });
       }
-    } catch (error) {
-      setSnackbar({
-        open: true,
-        message: "Error logging in. Please try again.",
-        severity: "error",
-      });
-    } finally {
+    }catch (error) {
+        const errorMessage =
+          error.response && error.response.data && error.response.data.message
+            ? error.response.data.message
+            : "Error logging in. Please try again.";
+      
+        setSnackbar({
+          open: true,
+          message: errorMessage,
+          severity: "error",
+        });
+      }
+       finally {
       setLoginResponse({ loading: false, error: '' });
     }
   };
@@ -174,6 +180,21 @@ export default function LoginPage() {
           </Box>
         </Box>
       </Box>
+      <Snackbar
+  open={snackbar.open}
+  autoHideDuration={3000}
+  onClose={() => setSnackbar({ ...snackbar, open: false })}
+  anchorOrigin={{ vertical: "top", horizontal: "center" }}
+>
+  <Alert
+    onClose={() => setSnackbar({ ...snackbar, open: false })}
+    severity={snackbar.severity}
+    sx={{ width: '100%' }}
+  >
+    {snackbar.message}
+  </Alert>
+</Snackbar>
+
     </Container>
   );
 }

@@ -7,6 +7,7 @@ import {
   People,
   PeopleAltOutlined,
   Route,
+  Store,
 } from "@mui/icons-material";
 
 import { Box, Grid, Typography, Paper, useMediaQuery } from "@mui/material";
@@ -60,7 +61,7 @@ const AdminHome = () => {
   return (
     <>
 
-<DashboardContainer>
+    <DashboardContainer>
         <AppSection>
           <AppTile
             title="Përdoruesit"
@@ -71,18 +72,9 @@ const AdminHome = () => {
           />
 
           <AppTile
-            title="Objektivat e agjentëve"
-            icon={<MyLocation fontSize="large" color="dark" />}
-            onClick={() => navigate("/targets")}
-            active={false}
-          />
-        </AppSection>
-
-        <AppSection>
-          <AppTile
-            title="Planet e vizitave"
-            icon={<Route fontSize="large" color="primary" />}
-            onClick={() => navigate("/routes")}
+            title="Dyqanet"
+            icon={<Store fontSize="large" color="primary" />}
+            onClick={() => navigate("/stores")}
           />
           <AppTile
             title="Aryset e refuzimit"
@@ -90,7 +82,6 @@ const AdminHome = () => {
             onClick={() => navigate("/rejections")}
           />
         </AppSection>
-
       </DashboardContainer>
     </>
   );

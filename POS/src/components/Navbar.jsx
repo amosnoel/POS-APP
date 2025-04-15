@@ -8,17 +8,35 @@ import {
   Paper,
   Toolbar,
   AppBar,
-    IconButton,
-    Tooltip,
+  IconButton,
+  Tooltip,
+  Dialog,
+  DialogTitle,
+  DialogActions,
 } from '@mui/material';
 import { AccountCircle, Check, Close, Logout } from "@mui/icons-material";
 import Logo from '/logo.png'
+import { CloseButton, ConfirmButton } from '../assets/DialogButtons';
+
 
 export default function Navbar() {
+const name = localStorage.getItem("name")
+const [dialog, setDialog] = useState(false);
 
+  const openDialog = () => setDialog(true);
+  const closeDialog = () => setDialog(false);
 
+  const handleLogout = () => {
+    closeDialog();
+    localStorage.removeItem("name")
+    localStorage.removeItem("ID")
+    localStorage.removeItem("StoreID")
+    localStorage.removeItem("role")
+    window.location.reload()
+  };
 return (
-<AppBar
+  <>
+      <AppBar
         position="sticky"
         sx={{ zIndex: (theme) => theme.zIndex.drawer + 1, backgroundColor: 'black'  }}
       >
@@ -71,7 +89,7 @@ return (
                     color="light.main"
                     flexWrap={true}
                   >
-                    {/* {loggedUser.fullName} */}Emri
+                    {name}
                   </Typography>
                 </Button>
               </Tooltip>
@@ -81,7 +99,7 @@ return (
                   edge="end"
                   color="light"
                   aria-label="logout"
-                //   onClick={openDialog}
+                  onClick={openDialog}
                 >
                   <Logout />
                 </IconButton>
@@ -90,4 +108,14 @@ return (
           {/* )} */}
         </Toolbar>
       </AppBar>
-      )}
+      <Dialog open={dialog} onClose={closeDialog} fullWidth maxWidth="xs">
+      <DialogTitle variant="dialogHeading">
+        Dëshironi të dilni programi?
+      </DialogTitle>
+      <DialogActions>
+        <CloseButton label="Jo" onClose={closeDialog} />
+        <ConfirmButton label="Po" onClick={handleLogout} isDangerous />
+      </DialogActions>
+    </Dialog>
+    </>
+)}
