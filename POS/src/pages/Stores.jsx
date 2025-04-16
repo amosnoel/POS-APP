@@ -229,25 +229,21 @@ export default function StoresPage() {
                 </Button>
             </DialogActions>
         </Dialog>
-
-<Dialog
-  open={isConfirmOpen}
-  onClose={() => setIsConfirmOpen(false)}
->
-  <DialogTitle>Konfirmo Fshirjen</DialogTitle>
-  <DialogContent>
-    <DialogContentText>
-        Dëshironi të fshini këtë përdorues?
-    </DialogContentText>
-  </DialogContent>
-  <DialogActions>
-    <Button onClick={() => setIsConfirmOpen(false)}>JO</Button>
-    <Button color="error" onClick={() => handleDeleteStore(selectedStore)}>PO</Button>
-  </DialogActions>
-</Dialog>
-
-
-
+        <Dialog
+          open={isConfirmOpen}
+          onClose={() => setIsConfirmOpen(false)}
+        >
+          <DialogTitle>Konfirmo Fshirjen</DialogTitle>
+          <DialogContent>
+            <DialogContentText>
+                Dëshironi të fshini këtë përdorues?
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setIsConfirmOpen(false)}>JO</Button>
+            <Button color="error" onClick={() => handleDeleteStore(selectedStore)}>PO</Button>
+          </DialogActions>
+        </Dialog>
     </Container>
   );
 }

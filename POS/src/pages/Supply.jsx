@@ -1,16 +1,74 @@
 import { Add, ArrowBack, Delete, Payment, Payments } from "@mui/icons-material"
-import { Button, Container, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Toolbar, Tooltip, Typography } from "@mui/material"
+import { Box, Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, MenuItem, Paper, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Toolbar, Tooltip, Typography } from "@mui/material"
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom"
+
 
 export default function SupplyPage() {
     const navigate = useNavigate()
     const [supply, setSupplies] = useState([]);
     const [paymentDue, setPaymentDue] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [stores, setStores] = useState([])
+    const [addSupplyOpen, setAddSupplyOpen] = useState(false)
+    const [ newSupply, setNewSupply] = useState({
+        supplierName: '',
+        supplyCurrency: '',
+        storeSupplied: 0,
+        date: '',
+        products: []
+    })
+    const [newProduct, setNewProduct] = useState({
+        name: '',
+        price: 0,
+        currency: '',
+        color: '',
+        storage: ''
+    })
+    const [formTabValue, setFormTabValue] = useState(0);
+    const handleAddProduct = () => {
+        setNewSupply((prev) => ({
+          ...prev,
+          products: [...prev.products, newProduct]
+        }));
+        setNewProduct({ name: '', price: 0, currency: '', color: '', storage: '' });
+      };
+    
+      const handleRemoveProduct = (index) => {
+        setNewSupply((prev) => ({
+          ...prev,
+          products: prev.products.filter((_, i) => i !== index)
+        }));
+      };
+    
+    //   const handleSubmit = () => {
+    //     // Handle submission (POST to your API)
+    //     console.log(newSupply);
+    //     setAddSupplyOpen(false);
+    //   };
 
+      const handleSubmit = async () => {
+        try {
+          // Calculate total supply value
+          const totalValue = newSupply.products.reduce((acc, product) => acc + Number(product.price), 0);
+    
+          // Prepare final data to send
+          const finalData = {
+            ...newSupply,
+            supplyValue: totalValue
+          };
+    
+          await axios.post("http://localhost:5000/supply", finalData);
+          window.location.reload(); // Refresh the page
+          onClose(); // Close modal
+        } catch (error) {
+          console.error("Error adding supply:", error);
+        }
+      };
 
+console.log(formTabValue)
+console.log("Form data", newSupply)
 
     useEffect(() => {
         const fetchSupplies = async () => {
@@ -35,6 +93,20 @@ export default function SupplyPage() {
     
         fetchSupplies();
       }, []);
+
+        useEffect(() => {
+          const fetchStores = async () => {
+            try {
+              const res = await axios.get('http://127.0.0.1:5000/stores');
+              setStores(res.data); // Assuming res.data is an array of stores like [{ id, name }]
+            } catch (err) {
+              console.error("Failed to fetch stores", err);
+            }
+          };
+          fetchStores();
+        }, []);
+
+        console.log("Dyqanet: ", stores)
 
     return (
         <>
@@ -65,7 +137,7 @@ export default function SupplyPage() {
                     color="secondary"
                     endIcon={<Add />}
                     //   onClick={handleCreate}
-                    // onClick={() => setAddStoreDialogOpen(true)}
+                    onClick={() => setAddSupplyOpen(true)}
                     sx={{ ml: "auto" }}
                     >
                     Furnizim i ri
@@ -84,6 +156,7 @@ export default function SupplyPage() {
                             <TableCell>Statusi</TableCell>
                             <TableCell>Pa Paguar</TableCell>
                             <TableCell>Paguar</TableCell>
+                            <TableCell>Furnitor</TableCell>
                             <TableCell></TableCell>
                         </TableRow>
                         </TableHead>
@@ -93,8 +166,12 @@ export default function SupplyPage() {
                                 <TableCell>{supply.ID}</TableCell>
                                 <TableCell>{supply.SupplierName}</TableCell>
                                 <TableCell>{supply.SupplyValue}</TableCell>
-                                <TableCell>{supply.SuppllyCurrency}</TableCell>
-                                <TableCell>{supply.StoreID}</TableCell>
+                                <TableCell>{supply.SupplyCurrency}</TableCell>
+                                <TableCell>
+                                    {
+                                        stores.find((store) => store.StoreID === supply.StoreID)?.StoreName || 'Unknown'
+                                    }
+                                </TableCell>
                                 <TableCell>{new Date(supply.Date).toLocaleDateString('en-GB')}</TableCell>
                                 <TableCell>{supply.SupplyStat}</TableCell>
                                 <TableCell>{supply.AmountDue}</TableCell>
@@ -126,6 +203,123 @@ export default function SupplyPage() {
                         </TableBody>
                     </Table>
                 </TableContainer>
+                <Dialog open={addSupplyOpen} onClose={() => setAddSupplyOpen(false)} fullWidth maxWidth="md">
+                <DialogTitle>Shto Furnizim</DialogTitle>
+                <DialogContent>
+                    <Tabs value={formTabValue} onChange={(e, newValue) => setFormTabValue(newValue)}>
+                    <Tab label="Të dhënat" />
+                    <Tab label="Produkte" />
+                    </Tabs>
+
+                    {formTabValue === 0 && (
+                    <Box sx={{ mt: 2 }}>
+                        <TextField
+                        label="Emri i furnitorit"
+                        fullWidth
+                        margin="dense"
+                        value={newSupply.supplierName}
+                        onChange={(e) => setNewSupply({ ...newSupply, supplierName: e.target.value })}
+                        />
+                        <TextField
+                        label="Monedha"
+                        fullWidth
+                        margin="dense"
+                        value={newSupply.supplyCurrency}
+                        onChange={(e) => setNewSupply({ ...newSupply, supplyCurrency: e.target.value })}
+                        />
+                            <TextField
+                            select
+                            label="Zgjedh Dyqanin"
+                            fullWidth
+                            margin="dense"
+                            value={newSupply.storeSupplied}
+                            onChange={(e) =>
+                                setNewSupply({ ...newSupply, storeSupplied: Number(e.target.value) })}
+                            >
+
+                        {stores.map((store) => (
+                            <MenuItem key={store.StoreID} value={store.StoreID}>
+                            {store.StoreName}
+                            </MenuItem>
+                        ))}
+                        </TextField>
+                    </Box>
+                    )}
+
+                    {formTabValue === 1 && (
+                    <Box sx={{ mt: 2 }}>
+                        <TextField
+                        label="Emri i produktit"
+                        fullWidth
+                        margin="dense"
+                        value={newProduct.name}
+                        onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
+                        />
+                        <TextField
+                        label="Çmimi"
+                        fullWidth
+                        type="number"
+                        margin="dense"
+                        value={newProduct.price}
+                        onChange={(e) => setNewProduct({ ...newProduct, price: parseFloat(e.target.value) })}
+                        />
+                        <TextField
+                        label="Monedha"
+                        fullWidth
+                        margin="dense"
+                        value={newProduct.currency}
+                        onChange={(e) => setNewProduct({ ...newProduct, currency: e.target.value })}
+                        />
+                        <TextField
+                        label="Ngjyra"
+                        fullWidth
+                        margin="dense"
+                        value={newProduct.color}
+                        onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })}
+                        />
+                        <TextField
+                        label="Memoria"
+                        fullWidth
+                        margin="dense"
+                        value={newProduct.storage}
+                        onChange={(e) => setNewProduct({ ...newProduct, storage: e.target.value })}
+                        />
+                        <Button
+                        variant="outlined"
+                        startIcon={<Add />}
+                        sx={{ mt: 1 }}
+                        onClick={handleAddProduct}
+                        >
+                        Shto Produktin
+                        </Button>
+
+                        <ul>
+                        {newSupply.products.map((prod, index) => (
+                            <li key={index}>
+                            {prod.name} - {prod.price} {prod.currency} ({prod.color}, {prod.storage})
+                            <IconButton color="error" onClick={() => handleRemoveProduct(index)}>
+                                <Delete fontSize="small" />
+                            </IconButton>
+                            </li>
+                        ))}
+                        </ul>
+                    </Box>
+                    )}
+                </DialogContent>
+
+                <DialogActions>
+                    <Button onClick={() => setAddSupplyOpen(false)}>Anulo</Button>
+                    {formTabValue === 0 ? (
+                    <Button variant="contained" onClick={() => setFormTabValue(1)}>
+                        Vazhdo
+                    </Button>
+                    ) : (
+                    <Button variant="contained" color="success" onClick={handleSubmit}>
+                        Shto
+                    </Button>
+                    )}
+                </DialogActions>
+                </Dialog>
             </Container>
         </>
     )

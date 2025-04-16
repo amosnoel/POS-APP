@@ -2,6 +2,8 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 import pymysql
 from pymysql.cursors import DictCursor
+import logging
+import traceback
 # import mariadb
 
 app = Flask(__name__)
@@ -10,26 +12,26 @@ app = Flask(__name__)
 CORS(app)
 
 # # Database connection function for mysql
-# def get_db_connection():
-#     return pymysql.connect(
-#         host="127.0.0.1",
-#         port=3306,
-#         user="root",
-#         password="1234",
-#         database="distdb",
-#         cursorclass=pymysql.cursors.DictCursor
-#     )
-
-#Databse connection function for mariadb
 def get_db_connection():
     return pymysql.connect(
         host="127.0.0.1",
         port=3306,
         user="root",
-        password="11111111",
+        password="1234",
         database="distdb",
         cursorclass=pymysql.cursors.DictCursor
     )
+
+# #Databse connection function for mariadb
+# def get_db_connection():
+#     return pymysql.connect(
+#         host="127.0.0.1",
+#         port=3306,
+#         user="root",
+#         password="11111111",
+#         database="distdb",
+#         cursorclass=pymysql.cursors.DictCursor
+#     )
 
 # Login route
 @app.route('/login', methods=['POST'])
@@ -208,8 +210,8 @@ def add_supply():
 
     try:
         # Insert supply record
-        cursor.execute("INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, DATE) VALUES (%s, %s, %s, %s, %s)",
-                       (supplier_name, supply_value, supply_currency, store_id, date))
+        cursor.execute("INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, DATE) VALUES (%s, %s, %s, %s, NOW())",
+                       (supplier_name, supply_value, supply_currency, store_id))
         supply_id = cursor.lastrowid  # Get newly inserted supply ID
 
         # Insert products linked to the supply
@@ -222,8 +224,8 @@ def add_supply():
 
     except Exception as e:
         conn.rollback()
+        traceback.print_exc()  # This will print the full error trace to the console
         return jsonify({"error": str(e)}), 500
-
     finally:
         cursor.close()
         conn.close()
