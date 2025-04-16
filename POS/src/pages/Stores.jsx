@@ -168,7 +168,7 @@ export default function StoresPage() {
       {loading ? (
         <CircularProgress />
       ) : (
-        <TableContainer component={Paper} >
+        <TableContainer component={Paper} sx={{ width: "80%", justifySelf:"center", alignSelf: "center" }}>
           <Table stickyHeader>
             <TableHead>
               <TableRow>

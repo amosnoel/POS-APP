@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   Cancel,
   GroupAddOutlined,
+  Inventory,
   MyLocation,
   People,
   PeopleAltOutlined,
@@ -21,23 +22,8 @@ const AdminHome = () => {
   const [loading, setLoading] = useState(true);
   const [usersCount, setUsersCount] = useState(0);
 
-  const [activeIndex, setActiveIndex] = useState(
-    () => parseInt(sessionStorage.getItem("activeIndex")) || 0
-  );
-  const [prevIndex, setPrevIndex] = useState(
-    () => parseInt(sessionStorage.getItem("prevIndex")) || 0
-  );
 
   const navigate = useNavigate()
-
-
-
-  const handleNavigation = (newIndex) => {
-    sessionStorage.setItem("prevIndex", activeIndex);
-    sessionStorage.setItem("activeIndex", newIndex);
-    setPrevIndex(activeIndex);
-    setActiveIndex(newIndex);
-  };
 
   const getUsersCount = async () => {
     try {
@@ -80,6 +66,12 @@ const AdminHome = () => {
             title="Aryset e refuzimit"
             icon={<Cancel fontSize="large" color="primary" />}
             onClick={() => navigate("/rejections")}
+          />
+
+          <AppTile
+            title="Furnizim"
+            icon={<Inventory fontSize="large" color="primary" />}
+            onClick={() => navigate("/supply")}
           />
         </AppSection>
       </DashboardContainer>

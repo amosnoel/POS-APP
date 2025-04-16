@@ -8,6 +8,7 @@ import Navbar from "./components/Navbar";
 import AdminHome from "./pages/AdminPage";
 import UsersPage from "./pages/Users";
 import StoresPage from "./pages/Stores";
+import SupplyPage from "./pages/Supply";
 
 // MUI Theme
 const theme = createTheme({
@@ -121,6 +122,12 @@ function App() {
           path="/stores"
           element={
             <StoresPage />
+          }
+        />
+        <Route 
+          path="/supply"
+          element={
+            <SupplyPage />
           }
         />
       </Routes>

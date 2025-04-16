@@ -159,8 +159,7 @@ export default function UsersPage() {
           color="secondary"
           endIcon={<Add />}
         //   onClick={handleCreate}
-        onClick={() => setAddUserDialogOpen(true)}
-
+          onClick={() => setAddUserDialogOpen(true)}
           sx={{ ml: "auto" }}
         >
           Shto
@@ -169,7 +168,7 @@ export default function UsersPage() {
       {loading ? (
         <CircularProgress />
       ) : (
-        <TableContainer component={Paper} >
+        <TableContainer component={Paper} sx={{ minHeight: 350, maxHeight: "calc(100vh - 200px)", width: "80%", justifySelf:"center", alignSelf: "center" }}>
           <Table stickyHeader>
             <TableHead>
               <TableRow>
