@@ -15,15 +15,11 @@ import { Box, Grid, Typography, Paper, useMediaQuery } from "@mui/material";
 import { AppSection, AppTile, DashboardContainer } from "./Dashboard";
 import { useNavigate } from "react-router-dom";
 
-
-
-
 const AdminHome = () => {
   const [loading, setLoading] = useState(true);
   const [usersCount, setUsersCount] = useState(0);
 
-
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   const getUsersCount = async () => {
     try {
@@ -43,11 +39,9 @@ const AdminHome = () => {
     fetchData();
   }, []);
 
-
   return (
     <>
-
-    <DashboardContainer>
+      <DashboardContainer>
         <AppSection>
           <AppTile
             title="Përdoruesit"

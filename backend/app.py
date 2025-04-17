@@ -12,26 +12,26 @@ app = Flask(__name__)
 CORS(app)
 
 # # Database connection function for mysql
-def get_db_connection():
-    return pymysql.connect(
-        host="127.0.0.1",
-        port=3306,
-        user="root",
-        password="1234",
-        database="distdb",
-        cursorclass=pymysql.cursors.DictCursor
-    )
-
-# #Databse connection function for mariadb
 # def get_db_connection():
 #     return pymysql.connect(
 #         host="127.0.0.1",
 #         port=3306,
 #         user="root",
-#         password="11111111",
+#         password="1234",
 #         database="distdb",
 #         cursorclass=pymysql.cursors.DictCursor
 #     )
+
+# #Databse connection function for mariadb
+def get_db_connection():
+    return pymysql.connect(
+        host="127.0.0.1",
+        port=3306,
+        user="root",
+        password="11111111",
+        database="distdb",
+        cursorclass=pymysql.cursors.DictCursor
+    )
 
 # Login route
 @app.route('/login', methods=['POST'])
@@ -210,8 +210,8 @@ def add_supply():
 
     try:
         # Insert supply record
-        cursor.execute("INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, DATE) VALUES (%s, %s, %s, %s, NOW())",
-                       (supplier_name, supply_value, supply_currency, store_id))
+        cursor.execute("INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, DATE, AmountDue, AmountPaid, SupplyStat) VALUES (%s, %s, %s, %s, NOW(), %s, %s, %s)",
+                       (supplier_name, supply_value, supply_currency, store_id, supply_value, 0, "unpaid"))
         supply_id = cursor.lastrowid  # Get newly inserted supply ID
 
         # Insert products linked to the supply
@@ -228,7 +228,7 @@ def add_supply():
         return jsonify({"error": str(e)}), 500
     finally:
         cursor.close()
-        conn.close()
+        conn.close()    
 
 # Route to get products by supplier name
 @app.route("/supply-products", methods=["GET"])
@@ -282,26 +282,118 @@ def get_dueamount_by_supplier():
 @app.route('/supply-samount-paid', methods=['POST'])
 def update_amount_paid():
     try:
-        supplier_id = request.args.get('supplier')  # Get supplier ID from query
-        data = request.get_json()                   # Get amount from request body
-        amount_paid = data.get('amountPaid')        # Extract amountPaid
+        # Get supplier ID and amountPaid from request
+        supplier_id = request.args.get('supplier')
+        data = request.get_json()
+        amount_paid = data.get('amountPaid')
+
+        print("Supplier ID:", supplier_id)
+        print("Amount Paid:", amount_paid)
 
         # Validate inputs
         if not supplier_id or amount_paid is None:
             return jsonify({"error": "Supplier ID and amountPaid are required"}), 400
 
+        # Convert amountPaid to float (ensure proper format)
+        try:
+            amount_paid = float(amount_paid)
+        except ValueError:
+            return jsonify({"error": "Invalid amountPaid value"}), 400
+
+        # Get a database connection
         connection = get_db_connection()
+
         with connection.cursor() as cursor:
-            # Update AmountPaid in supply table
-            sql_update = "UPDATE supply SET AmountPaid = AmountPaid + %s WHERE ID = %s"
-            cursor.execute(sql_update, (amount_paid, supplier_id))
+            # Fetch the existing data for the given supplier_id
+            cursor.execute("SELECT * FROM supply WHERE ID = %s", (supplier_id,))
+            supply = cursor.fetchone()
+
+            # Check if the supplier exists
+            if not supply:
+                return jsonify({"error": "Supplier not found"}), 404
+
+            # Print the current data for debugging
+            print("Current AmountPaid:", supply['AmountPaid'])
+            print("Current AmountDue:", supply['AmountDue'])
+
+            # Modify the data
+            current_amount_paid = supply['AmountPaid']
+            current_amount_due = supply['AmountDue']
+            new_amount_due = current_amount_due - amount_paid
+
+            # Ensure the new AmountDue doesn't go negative
+            if new_amount_due < 0:
+                return jsonify({"error": "Amount paid exceeds amount due"}), 400
+
+            # Update AmountPaid and AmountDue in the database
+            cursor.execute(
+                "UPDATE supply SET AmountPaid = %s, AmountDue = %s WHERE ID = %s",
+                (current_amount_paid + amount_paid, new_amount_due, supplier_id)
+            )
+
+            # If AmountDue is 0, update status to 'Paid'
+            if new_amount_due == 0:
+                cursor.execute("UPDATE supply SET SupplyStat = 'Paid' WHERE ID = %s", (supplier_id,))
+
+            # Commit the changes to the database
             connection.commit()
 
+        # Close the database connection
         connection.close()
+
         return jsonify({"message": "Payment recorded successfully"}), 200
 
     except Exception as e:
+        print("Error in pay_supplier:", str(e))
         return jsonify({"error": str(e)}), 500
+# @app.route('/supply-samount-paid', methods=['POST'])
+# def update_amount_paid():
+#     try:
+#         supplier_id = request.args.get('supplier')
+#         data = request.get_json()
+#         amount_paid = float(data.get('amountPaid'))  # Ensure it's a float for math operations
+
+#         print("Supplier ID:", supplier_id)
+#         print("Amount Paid:", amount_paid)
+
+#         if not supplier_id or amount_paid is None:
+#             return jsonify({"error": "Supplier ID and amountPaid are required"}), 400
+
+#         connection = get_db_connection()
+#         with connection.cursor() as cursor:
+#             # Get current AmountDue
+#             cursor.execute("SELECT AmountDue FROM supply WHERE ID = %s", (supplier_id,))
+#             result = cursor.fetchone()
+
+#             if not result:
+#                 return jsonify({"error": "Supplier not found"}), 404
+
+#             current_due = result[0]
+#             new_due = current_due - amount_paid
+
+#             # Ensure it doesn't go negative
+#             if new_due < 0:
+#                 return jsonify({"error": "Amount paid exceeds amount due"}), 400
+
+#             # Update AmountPaid and AmountDue
+#             cursor.execute(
+#                 "UPDATE supply SET AmountPaid = AmountPaid + %s, AmountDue = %s WHERE ID = %s",
+#                 (amount_paid, new_due, supplier_id)
+#             )
+
+#             # If new due is 0, update status to 'Paid'
+#             if new_due == 0:
+#                 cursor.execute("UPDATE supply SET Status = 'Paid' WHERE ID = %s", (supplier_id,))
+
+#             connection.commit()
+
+#         connection.close()
+#         return jsonify({"message": "Payment recorded successfully"}), 200
+
+#     except Exception as e:
+#         print("Error in pay_supplier:", str(e))  # More detailed error logging
+#         return jsonify({"error": str(e)}), 500
+
     
 
 @app.route("/total-supply", methods=["GET"])

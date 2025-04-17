@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState } from "react";
 import {
   Box,
   Typography,
@@ -11,58 +11,61 @@ import {
   Alert,
   Container,
   Divider,
-} from '@mui/material';
-import { Person, Lock, LoginOutlined } from '@mui/icons-material';
-import { Snackbar } from '@mui/material';
-import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
-
-
+} from "@mui/material";
+import { Person, Lock, LoginOutlined } from "@mui/icons-material";
+import { Snackbar } from "@mui/material";
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
 
 export default function LoginPage() {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [loginResponse, setLoginResponse] = useState({ loading: false, error: '' });
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginResponse, setLoginResponse] = useState({
+    loading: false,
+    error: "",
+  });
   const [snackbar, setSnackbar] = useState({
     open: false,
-    message: '',
-    severity: 'success', // 'success' | 'error' | 'warning' | 'info'
+    message: "",
+    severity: "success", // 'success' | 'error' | 'warning' | 'info'
   });
 
-  const navigate = useNavigate()
-  
+  const navigate = useNavigate();
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       handleLogin(e);
     }
   };
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setLoginResponse({ loading: true, error: '' });
-  
+    setLoginResponse({ loading: true, error: "" });
+
     try {
       console.log("Sending Data:", { username, password });
-  
-      const res = await axios.post("http://127.0.0.1:5000/login", { username, password });
-  
+
+      const res = await axios.post("http://127.0.0.1:5000/login", {
+        username,
+        password,
+      });
+
       const user = res.data;
       console.log("Res Data", res.data);
-  
+
       if (user.authenticated) {
         localStorage.setItem("role", res.data.Role);
         localStorage.setItem("name", res.data.Name);
         localStorage.setItem("ID", res.data.ID);
         localStorage.setItem("StoreID", res.data.StoreID);
-  
+
         setSnackbar({
           open: true,
           message: "Login successful! Redirecting...",
           severity: "success",
         });
 
-        navigate("/")
+        navigate("/");
       } else {
         setSnackbar({
           open: true,
@@ -70,24 +73,21 @@ export default function LoginPage() {
           severity: "error",
         });
       }
-    }catch (error) {
-        const errorMessage =
-          error.response && error.response.data && error.response.data.message
-            ? error.response.data.message
-            : "Error logging in. Please try again.";
-      
-        setSnackbar({
-          open: true,
-          message: errorMessage,
-          severity: "error",
-        });
-      }
-       finally {
-      setLoginResponse({ loading: false, error: '' });
+    } catch (error) {
+      const errorMessage =
+        error.response && error.response.data && error.response.data.message
+          ? error.response.data.message
+          : "Error logging in. Please try again.";
+
+      setSnackbar({
+        open: true,
+        message: errorMessage,
+        severity: "error",
+      });
+    } finally {
+      setLoginResponse({ loading: false, error: "" });
     }
   };
-  
-
 
   return (
     <Container maxWidth="lg">
@@ -107,7 +107,12 @@ export default function LoginPage() {
           boxShadow="0 2px 10px lightgray"
           backgroundColor="#fff"
         >
-          <Typography variant="h6" paddingInline={3} paddingBlock={2} color='black'>
+          <Typography
+            variant="h6"
+            paddingInline={3}
+            paddingBlock={2}
+            color="black"
+          >
             Plotësoni kredencialet
           </Typography>
 
@@ -171,7 +176,7 @@ export default function LoginPage() {
                   sx={{ px: 5 }}
                   endIcon={<LoginOutlined />}
                   onClick={handleLogin}
-                  disabled={username === '' || password === ''}
+                  disabled={username === "" || password === ""}
                 >
                   Hyr
                 </Button>
@@ -181,20 +186,19 @@ export default function LoginPage() {
         </Box>
       </Box>
       <Snackbar
-  open={snackbar.open}
-  autoHideDuration={3000}
-  onClose={() => setSnackbar({ ...snackbar, open: false })}
-  anchorOrigin={{ vertical: "top", horizontal: "center" }}
->
-  <Alert
-    onClose={() => setSnackbar({ ...snackbar, open: false })}
-    severity={snackbar.severity}
-    sx={{ width: '100%' }}
-  >
-    {snackbar.message}
-  </Alert>
-</Snackbar>
-
+        open={snackbar.open}
+        autoHideDuration={3000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert
+          onClose={() => setSnackbar({ ...snackbar, open: false })}
+          severity={snackbar.severity}
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Container>
   );
 }
