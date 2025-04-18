@@ -28,7 +28,7 @@ export default function LoginPage() {
     open: false,
     message: "",
     severity: "success", // 'success' | 'error' | 'warning' | 'info'
-  });
+  });   
 
   const navigate = useNavigate();
 

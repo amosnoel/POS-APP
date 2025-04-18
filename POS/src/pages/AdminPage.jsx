@@ -4,10 +4,15 @@ import {
   Cancel,
   GroupAddOutlined,
   Inventory,
+  Inventory2Outlined,
+  LocalShipping,
   MyLocation,
   People,
   PeopleAltOutlined,
+  ProductionQuantityLimits,
   Route,
+  Shop,
+  ShoppingCart,
   Store,
 } from "@mui/icons-material";
 
@@ -64,8 +69,20 @@ const AdminHome = () => {
 
           <AppTile
             title="Furnizim"
-            icon={<Inventory fontSize="large" color="primary" />}
+            icon={<LocalShipping fontSize="large" color="primary" />}
             onClick={() => navigate("/supply")}
+          />
+
+          <AppTile
+            title="Produktet"
+            icon={<Inventory2Outlined fontSize="large" color="primary" />}
+            onClick={() => navigate("/products")}
+          />
+
+          <AppTile
+            title="Porosi"
+            icon={<ShoppingCart fontSize="large" color="primary" />}
+            onClick={() => navigate("/orders")}
           />
         </AppSection>
       </DashboardContainer>

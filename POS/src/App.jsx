@@ -9,6 +9,9 @@ import AdminHome from "./pages/AdminPage";
 import UsersPage from "./pages/Users";
 import StoresPage from "./pages/Stores";
 import SupplyPage from "./pages/Supply";
+import ProductsPage from "./pages/Products";
+import Orders from "./pages/orders/Orders";
+import CreateOrder from "./pages/orders/Create";
 
 // MUI Theme
 const theme = createTheme({
@@ -112,22 +115,48 @@ function App() {
             </PrivateRoute>
           }
         />
-        <Route 
+        <Route
           path="/users"
           element={
-            <UsersPage />
+            <PrivateRoute>
+              <UsersPage />
+            </PrivateRoute>
           }
         />
-        <Route 
+        <Route
           path="/stores"
           element={
-            <StoresPage />
+            <PrivateRoute>
+              <StoresPage />
+            </PrivateRoute>
           }
         />
-        <Route 
+        <Route
           path="/supply"
           element={
-            <SupplyPage />
+            <PrivateRoute>
+              <SupplyPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/products"
+          element={
+            <PrivateRoute>
+              <ProductsPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <Orders />
+          }
+        />
+        <Route
+          path="/orders-create"
+          element={
+            <CreateOrder />
           }
         />
       </Routes>
