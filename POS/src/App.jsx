@@ -12,6 +12,7 @@ import SupplyPage from "./pages/Supply";
 import ProductsPage from "./pages/Products";
 import Orders from "./pages/orders/Orders";
 import CreateOrder from "./pages/orders/Create";
+import Requests from "./pages/Requests";
 
 // MUI Theme
 const theme = createTheme({
@@ -157,6 +158,12 @@ function App() {
           path="/orders-create"
           element={
             <CreateOrder />
+          }
+        />
+      <Route
+          path="/requests"
+          element={
+            <Requests />
           }
         />
       </Routes>

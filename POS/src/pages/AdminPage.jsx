@@ -62,9 +62,9 @@ const AdminHome = () => {
             onClick={() => navigate("/stores")}
           />
           <AppTile
-            title="Aryset e refuzimit"
+            title="Kerkesat"
             icon={<Cancel fontSize="large" color="primary" />}
-            onClick={() => navigate("/rejections")}
+            onClick={() => navigate("/requests")}
           />
 
           <AppTile
