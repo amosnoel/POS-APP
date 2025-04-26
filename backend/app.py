@@ -12,26 +12,26 @@ app = Flask(__name__)
 CORS(app)
 
 # # Database connection function for mysql
-# def get_db_connection():
-#     return pymysql.connect(
-#         host="127.0.0.1",
-#         port=3306,
-#         user="root",
-#         password="1234",
-#         database="distdb",
-#         cursorclass=pymysql.cursors.DictCursor
-#     )
-
-# #Databse connection function for mariadb
 def get_db_connection():
     return pymysql.connect(
         host="127.0.0.1",
         port=3306,
         user="root",
-        password="11111111",
+        password="1234",
         database="distdb",
         cursorclass=pymysql.cursors.DictCursor
     )
+
+# #Databse connection function for mariadb
+# def get_db_connection():
+#     return pymysql.connect(
+#         host="127.0.0.1",
+#         port=3306,
+#         user="root",
+#         password="11111111",
+#         database="distdb",
+#         cursorclass=pymysql.cursors.DictCursor
+#     )
 
 # Login route
 @app.route('/login', methods=['POST'])

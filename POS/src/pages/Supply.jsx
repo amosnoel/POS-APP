@@ -291,6 +291,9 @@ export default function SupplyPage() {
                                     <TableCell>{supply.AmountPaid}</TableCell>
                                     <TableCell>{supply.SupplierName}</TableCell>
                                     <TableCell>
+                                        { supply.SupplyStat === "unpaid" ? (
+
+                                        
                                         <Button
                                             variant="contained"
                                             color="primary"
@@ -311,6 +314,7 @@ export default function SupplyPage() {
                                         >
                                             Pay Now
                                         </Button>
+                                        ) : null}
                                     </TableCell>
                                     <TableCell>
                                         <Button
@@ -523,10 +527,12 @@ export default function SupplyPage() {
                             <Table>
                                 <TableHead>
                                     <TableRow>
-                                        <TableCell>ID</TableCell>
+                                        <TableCell>Nr</TableCell>
                                         <TableCell>Emri</TableCell>
-                                        <TableCell>Sasia</TableCell>
-                                        <TableCell>Çmimi</TableCell>
+                                        <TableCell>Cmimi</TableCell>
+                                        <TableCell>Monedha</TableCell>
+                                        <TableCell>Ngjyra</TableCell>
+                                        <TableCell>Memoria</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
@@ -539,7 +545,6 @@ export default function SupplyPage() {
                                             <TableCell>{product.Color}</TableCell>
                                             <TableCell>{product.Storage}</TableCell>
                                             <TableCell>{product.StoreID}</TableCell>
-                                            <TableCell>{product.SuplierID}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
