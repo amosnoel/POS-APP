@@ -77,6 +77,19 @@ export default function SupplyPage() {
         }));
     };
 
+      useEffect(() => {
+        const fetchStores = async () => {
+          try {
+            const res = await axios.get('http://127.0.0.1:5000/stores');
+            setStores(res.data); // Assuming res.data is an array of stores like [{ id, name }]
+          } catch (err) {
+            console.error("Failed to fetch stores", err);
+          }
+        };
+        fetchStores();
+      }, []);
+    
+
     //   const handleSubmit = () => {
     //     // Handle submission (POST to your API)
     //     console.log(newSupply);
@@ -544,7 +557,7 @@ export default function SupplyPage() {
                                             <TableCell>{product.Currency}</TableCell>
                                             <TableCell>{product.Color}</TableCell>
                                             <TableCell>{product.Storage}</TableCell>
-                                            <TableCell>{product.StoreID}</TableCell>
+                                            <TableCell>{stores.find((s) => s.StoreID === product.StoreID) ?.StoreName || "Unknown"}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>

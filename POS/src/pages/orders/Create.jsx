@@ -79,28 +79,7 @@ export default function CreateOrder() {
 
   const handlePriceChange = (productId, newPrice) => {
     const originalPrice = products.find((p) => p.ID === productId)?.Price;
-  
-    if (originalPrice !== undefined) {
-      const newPriceNum = parseFloat(newPrice); // Ensure the value is a valid number
-      const originalPriceNum = parseFloat(originalPrice); // Same for original price
-  
-      if (isNaN(newPriceNum) || isNaN(originalPriceNum)) {
-        alert("Çmimi i futur është i pavlefshëm. Ju lutem futni një numër të saktë.");
-        return;
-      }
-  
-      const difference = Math.abs(newPriceNum - originalPriceNum);
-  
-      if (difference >= 100) {
-        const confirmChange = window.confirm(
-          `Kujdes! Çmimi i ri (${newPriceNum} €) ndryshon me më shumë se 100 € nga çmimi origjinal (${originalPriceNum} €). Je i sigurt që dëshiron ta vendosësh?`
-        );
-        if (!confirmChange) {
-          return; // Don't update if user cancels
-        }
-      }
-    }
-  
+ 
     // Set the custom price if everything is valid
     setCustomPrices((prev) => ({ ...prev, [productId]: newPrice }));
   };

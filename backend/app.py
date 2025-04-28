@@ -12,26 +12,26 @@ app = Flask(__name__)
 CORS(app)
 
 # # Database connection function for mysql
-# def get_db_connection():
-#     return pymysql.connect(
-#         host="127.0.0.1",
-#         port=3306,
-#         user="root",
-#         password="1234",
-#         database="distdb",
-#         cursorclass=pymysql.cursors.DictCursor
-#     )
-
-# #Databse connection function for mariadb
 def get_db_connection():
     return pymysql.connect(
         host="127.0.0.1",
         port=3306,
         user="root",
-        password="11111111",
+        password="1234",
         database="distdb",
         cursorclass=pymysql.cursors.DictCursor
     )
+
+# #Databse connection function for mariadb
+# def get_db_connection():
+#     return pymysql.connect(
+#         host="127.0.0.1",
+#         port=3306,
+#         user="root",
+#         password="11111111",
+#         database="distdb",
+#         cursorclass=pymysql.cursors.DictCursor
+#     )
 
 # Login route
 @app.route('/login', methods=['POST'])
@@ -218,6 +218,9 @@ def add_supply():
         for product in products:
             cursor.execute("INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SupplierID) VALUES (%s, %s, %s, %s, %s, %s, %s)",
                            (product['name'], product['price'], product['currency'], product['color'], product['storage'], store_id, supply_id))
+        for product in products:
+            cursor.execute("INSERT INTO supply_products (Name, Price, Currency, Color, Storage, StoreID, SupplierID) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                           (product['name'], product['price'], product['currency'], product['color'], product['storage'], store_id, supply_id))
 
         conn.commit()
         return jsonify({"message": "Supply and products added successfully"}), 201
@@ -242,10 +245,7 @@ def get_products_by_supplier():
     cursor = conn.cursor()
 
     query = """
-        SELECT p.ID, p.Name, p.Price, p.Currency, p.Color, p.Storage, s.ID
-        FROM products p
-        JOIN supply s ON p.SupplierID = s.ID
-        WHERE s.ID = %s;
+        SELECT * FROM supply_products WHERE SupplierID = %s
     """
     
     cursor.execute(query, (supplier_name,))
@@ -536,10 +536,10 @@ def create_order():
 
             # Insert into order_item table
             insert_item_query = """
-            INSERT INTO order_item (OrderID, ProductID, Price, ProductName, Color, ProductSpec)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            INSERT INTO order_item (OrderID, Price, ProductName, Color, ProductSpec)
+            VALUES (%s, %s, %s, %s, %s)
             """
-            cursor.execute(insert_item_query, (order_id, product_id, price, product_name, color, product_spec))
+            cursor.execute(insert_item_query, (order_id, price, product_name, color, product_spec))
 
             # Delete the product from the products table
             delete_product_query = """
