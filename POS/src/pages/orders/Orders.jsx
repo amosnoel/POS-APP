@@ -77,8 +77,7 @@ export default function Orders() {
                     variant="contained"
                     color="success"
                     endIcon={<Add />}
-                    //   onClick={handleCreate}
-                    // onClick={() => setAddSupplyOpen(true)}
+                    onClick={()=> navigate("/orders-create")}
                     sx={{ ml: "auto" }}
                 >
                     Krijo Porosi

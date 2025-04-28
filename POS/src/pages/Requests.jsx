@@ -38,6 +38,26 @@ export default function Requests() {
         fetchRequests();
     }, []);
 
+    const handleApprove = async (id, status) => {
+        try {
+            await axios.put(`http://localhost:5000/requests/${id}`, { status });
+        } catch (error) {
+            console.error(`Error updating request ${id}:`, error);
+        }
+    };
+
+    useEffect(() => {
+            const fetchStores = async () => {
+                try {
+                    const res = await axios.get("http://127.0.0.1:5000/stores");
+                    setStores(res.data); // Assuming res.data is an array of stores like [{ id, name }]
+                } catch (err) {
+                    console.error("Failed to fetch stores", err);
+                }
+            };
+            fetchStores();
+        }, []);
+
     return (
         <Container
             maxWidth={false}
@@ -97,7 +117,8 @@ export default function Requests() {
                                 <TableCell>{request.Status}</TableCell>
                                 <TableCell>{request.RequestDate}</TableCell>
                                 <TableCell>
-                                    <Button
+                                    {request.Status === 'Pending' ? (
+                                        <Button
                                         variant="contained"
                                         color="primary"
                                         startIcon={<ChangeCircle />}
@@ -110,10 +131,11 @@ export default function Requests() {
                                             boxShadow: "0 4px 10px rgba(0, 0, 0, 0.1)",
                                             transition: "all 0.3s ease",
                                         }}
-                                        onClick={() => handleOpenSupplyPay(product)}
-                                    >
+                                        onClick={() => handleApprove(request.RequestID, 'Approved')}
+                                        >
                                         Aprovo
                                     </Button>
+                                    ):null}
                                 </TableCell>
                             </TableRow>
                         ))}
