@@ -526,12 +526,12 @@ def create_order():
         # Get the ID of the newly inserted order
         order_id = cursor.lastrowid
 
-        # Insert order items and delete from products
+        # Insert order items and delete products from inventory
         for item in order_items:
             product_id = item['ProductID']
             price = item['Price']
             product_name = item['ProductName']
-            color = item['Color'],
+            color = item['Color']
             product_spec = item['Storage']
 
             # Insert into order_item table
@@ -541,6 +541,11 @@ def create_order():
             """
             cursor.execute(insert_item_query, (order_id, product_id, price, product_name, color, product_spec))
 
+            # Delete the product from the products table
+            delete_product_query = """
+            DELETE FROM products WHERE ID = %s
+            """
+            cursor.execute(delete_product_query, (product_id,))
 
         # Update store balance
         update_balance_query = """

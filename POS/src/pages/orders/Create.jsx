@@ -1,23 +1,41 @@
-import { Add, ArrowBack, Clear, Print, Save, Tune } from "@mui/icons-material";
+import {
+  Add,
+  ArrowBack,
+  Clear,
+  Dangerous,
+  Delete,
+  Print,
+  Save,
+  Tune,
+} from "@mui/icons-material";
 import {
   Box,
   Button,
+  Chip,
   Container,
   Dialog,
   DialogContent,
   DialogTitle,
+  Grid,
   IconButton,
   List,
-  ListItem,
+  ListItemButton,
   ListItemText,
+  MenuItem,
   Paper,
+  Table,
+  TableBody,
+  TableCell,
   TableContainer,
+  TableHead,
+  TableRow,
   TextField,
   Toolbar,
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import axios from "axios";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 export default function CreateOrder() {
@@ -27,15 +45,124 @@ export default function CreateOrder() {
   };
 
   const [materialDialogOpen, setMaterialDialogOpen] = useState(false);
+  const [products, setProducts] = useState([]);
+  const [selectedProducts, setSelectedProducts] = useState([]);
+  const [customPrices, setCustomPrices] = useState({});
+  const [clientName, setClientName] = useState("");
+  const [amountPaid, setAmountPaid] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const response = await axios.get("http://localhost:5000/products");
+        setProducts(response.data);
+      } catch (error) {
+        console.error("Error fetching products:", error);
+      }
+    };
+    fetchProducts();
+  }, []);
 
   const handleOpenMaterialDialog = () => setMaterialDialogOpen(true);
   const handleCloseMaterialDialog = () => setMaterialDialogOpen(false);
+
+  const handleSelectProduct = (product) => {
+    if (selectedProducts.some((p) => p.ID === product.ID)) {
+      alert("Ky produkt është shtuar tashmë!");
+      return;
+    }
+    setSelectedProducts((prev) => [...prev, { ...product }]);
+    setCustomPrices((prev) => ({ ...prev, [product.ID]: product.Price }));
+    handleCloseMaterialDialog();
+  };
+
+  const handlePriceChange = (productId, newPrice) => {
+    const originalPrice = products.find((p) => p.ID === productId)?.Price;
+  
+    if (originalPrice !== undefined) {
+      const newPriceNum = parseFloat(newPrice); // Ensure the value is a valid number
+      const originalPriceNum = parseFloat(originalPrice); // Same for original price
+  
+      if (isNaN(newPriceNum) || isNaN(originalPriceNum)) {
+        alert("Çmimi i futur është i pavlefshëm. Ju lutem futni një numër të saktë.");
+        return;
+      }
+  
+      const difference = Math.abs(newPriceNum - originalPriceNum);
+  
+      if (difference >= 100) {
+        const confirmChange = window.confirm(
+          `Kujdes! Çmimi i ri (${newPriceNum} €) ndryshon me më shumë se 100 € nga çmimi origjinal (${originalPriceNum} €). Je i sigurt që dëshiron ta vendosësh?`
+        );
+        if (!confirmChange) {
+          return; // Don't update if user cancels
+        }
+      }
+    }
+  
+    // Set the custom price if everything is valid
+    setCustomPrices((prev) => ({ ...prev, [productId]: newPrice }));
+  };
+  
+
+  const handleDeleteProduct = (productId) => {
+    setSelectedProducts((prev) => prev.filter((p) => p.ID !== productId));
+    setCustomPrices((prev) => {
+      const updatedPrices = { ...prev };
+      delete updatedPrices[productId];
+      return updatedPrices;
+    });
+  };
+
+  const calculateTotal = () => {
+    return selectedProducts.reduce((acc, product) => {
+      const price = parseFloat(customPrices[product.ID]) || 0;
+      return acc + price;
+    }, 0);
+  };
+
+  const handleCreateOrder = async () => {
+    try {
+      const orderData = {
+        ClientName: clientName,
+        TotalValue: calculateTotal(),
+        Currency: "EUR", // Use the appropriate currency
+        AgentID: 1, // Replace with the actual agent ID
+        StoreID: 1, // Replace with the actual store ID
+        OrderItems: selectedProducts.map((product) => ({
+          ProductID: product.ID,
+          Price: customPrices[product.ID],
+          ProductName: product.Name,
+          Color: product.Color, // Ensure the color data exists
+          Storage: product.Storage, // Ensure the storage data exists
+        })),
+      };
+
+      const response = await axios.post(
+        "http://localhost:5000/create_order",
+        orderData
+      );
+
+      if (response.status === 201) {
+        alert("Porosia është krijuar me sukses!");
+        navigate("/orders");
+      } else {
+        alert("Gabim gjatë krijimit të porosisë.");
+      }
+    } catch (error) {
+      console.error("Error creating order:", error);
+      alert("Gabim gjatë krijimit të porosisë.");
+    }
+  };
+
   return (
     <Container
       maxWidth={false}
       disableGutters
       sx={{ height: "100%", display: "flex", flexDirection: "column" }}
     >
+      {/* Top Toolbar */}
       <Toolbar
         component={Paper}
         square
@@ -44,38 +171,22 @@ export default function CreateOrder() {
           paddingBlock: 1,
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center",
         }}
       >
         <Box display="flex" alignItems="center">
-          <IconButton
-          // onClick={handleOpenDialog}
-          >
+          <IconButton onClick={handleBackClick}>
             <ArrowBack />
           </IconButton>
-
-          {/* {renderConfirmationDialog()} */}
-
           <Box display="flex" flexDirection="column" ml={2}>
-            <Typography variant="pageHeading" component="h1">
+            <Typography variant="h5" component="h1">
               Porosi e re
             </Typography>
-            <Typography>1</Typography>
+            <Typography variant="body2">Porosi #1</Typography>
           </Box>
         </Box>
 
         <Box>
-          <Button
-            variant="text"
-            color="primary"
-            endIcon={<Print />}
-            // onClick={() => {
-            // const lastOrdNr = sessionStorage.getItem(LAST_ORD_NR);
-            // generateInvoice(lastOrdNr);
-            // }}
-            // disabled={!sessionStorage.getItem(LAST_ORD_NR)}
-            sx={{ mr: 2 }}
-          >
+          <Button variant="text" color="primary" endIcon={<Print />}>
             Printo faturën
           </Button>
 
@@ -83,23 +194,18 @@ export default function CreateOrder() {
             variant="text"
             color="success"
             endIcon={<Save />}
-            // onClick={createOrder}
-            // disabled={order.items.length === 0}
+            onClick={handleCreateOrder}
           >
             Ruaj porosinë
           </Button>
         </Box>
       </Toolbar>
 
+      {/* Add Product / Settings Toolbar */}
       <Container maxWidth="xl">
-        {/* Page Toolbar */}
         <Toolbar
           component={Paper}
-          sx={{
-            mb: 2,
-            display: "flex",
-            justifyContent: "space-between",
-          }}
+          sx={{ mb: 2, display: "flex", justifyContent: "space-between" }}
         >
           <Button
             variant="text"
@@ -109,17 +215,136 @@ export default function CreateOrder() {
           >
             Shto artikull
           </Button>
-
-          <Button
-            variant="text"
-            color="primary"
-            endIcon={<Tune />}
-            // onClick={() => setCurrentPageIndex(2)}
-          >
+          {/* <Button variant="text" color="primary" endIcon={<Tune />}>
             Konfigurimet
-          </Button>
+          </Button> */}
         </Toolbar>
+
+        {/* Main Grid */}
+        <Grid container spacing={2}>
+          {/* Products Table */}
+          <Grid item xs={12} md={8}>
+            {selectedProducts.length === 0 ? (
+              <Chip
+                label="No product selected"
+                icon={<Dangerous />}
+                color="error"
+                style={{ margin: "10px" }}
+              />
+            ) : (
+              <TableContainer component={Paper} sx={{ borderRadius: 2 }}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Emri i produktit</TableCell>
+                      <TableCell>Çmimi</TableCell>
+                      <TableCell>Veprime</TableCell>
+                    </TableRow>
+                  </TableHead>
+
+                  <TableBody>
+                    {selectedProducts.map((product) => (
+                      <TableRow key={product.ID}>
+                        <TableCell>{product.Name}</TableCell>
+                        <TableCell>
+                          <TextField
+                            type="number"
+                            size="small"
+                            value={customPrices[product.ID] || ""}
+                            onBlur={(e) =>
+                              handlePriceChange(product.ID, e.target.value)
+                            } // Use onBlur here
+                            sx={{ width: 100 }}
+                          />
+                        </TableCell>
+
+                        <TableCell>
+                          <Tooltip title="Fshije">
+                            <IconButton
+                              color="error"
+                              onClick={() => handleDeleteProduct(product.ID)}
+                            >
+                              <Delete />
+                            </IconButton>
+                          </Tooltip>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Grid>
+
+          {/* Configuration and Total */}
+          <Grid item xs={12} md={4}>
+            <Paper
+              elevation={3}
+              sx={{
+                p: 2,
+                borderRadius: 2,
+                position: "fixed", // Make it fixed
+                top: "auto", // Adjust the top value as needed
+                right: "20px", // Adjust the right value as needed
+                width: "300px", // Ensure the width is set to keep it from shrinking too much
+                zIndex: 1300, // To make sure it's above other content
+              }}
+            >
+              <Typography variant="h6" gutterBottom>
+                Konfigurimet
+              </Typography>
+
+              <TextField
+                fullWidth
+                label="Emri i klientit"
+                variant="outlined"
+                size="small"
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                sx={{ mb: 2 }}
+              />
+
+              <TextField
+                fullWidth
+                label="Pagesa këtë herë"
+                type="number"
+                variant="outlined"
+                size="small"
+                value={amountPaid}
+                onChange={(e) => setAmountPaid(e.target.value)}
+                sx={{ mb: 2 }}
+              />
+
+              <TextField
+                select
+                fullWidth
+                label="Mënyra e pagesës"
+                variant="outlined"
+                size="small"
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+                sx={{ mb: 2 }}
+              >
+                <MenuItem value="Cash">Cash</MenuItem>
+                <MenuItem value="Card">Kartë</MenuItem>
+                <MenuItem value="Bank Transfer">Transfer Bankar</MenuItem>
+                <MenuItem value="Other">Tjetër</MenuItem>
+              </TextField>
+
+              <Box mt={3}>
+                <Typography variant="subtitle1" fontWeight="bold">
+                  Totali:
+                </Typography>
+                <Typography variant="h5" color="primary">
+                  {calculateTotal().toFixed(2)} €
+                </Typography>
+              </Box>
+            </Paper>
+          </Grid>
+        </Grid>
       </Container>
+
+      {/* Add Product Dialog */}
       <Dialog
         open={materialDialogOpen}
         onClose={handleCloseMaterialDialog}
@@ -153,16 +378,27 @@ export default function CreateOrder() {
               fullWidth
               variant="outlined"
               placeholder="Kërko artikull..."
-              // onChange={handleSearchChange}
             />
           </Box>
 
           <Box overflow="auto" flex={1}>
             <List>
-              {[1, 2, 3, 4, 5].map((id) => (
-                <ListItem key={id} button>
-                  <ListItemText primary={`Artikull ${id}`} />
-                </ListItem>
+              {products.map((product) => (
+                <ListItemButton
+                  key={product.ID}
+                  onClick={() => handleSelectProduct(product)}
+                >
+                  <ListItemText
+                    primary={
+                      <Typography fontWeight="bold">{product.Name}</Typography>
+                    }
+                    secondary={
+                      <Typography variant="body2" color="textSecondary">
+                        Çmimi: {product.Price} {product.Currency}
+                      </Typography>
+                    }
+                  />
+                </ListItemButton>
               ))}
             </List>
           </Box>
