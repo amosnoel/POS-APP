@@ -33,6 +33,9 @@ import {
   Toolbar,
   Tooltip,
   Typography,
+  Snackbar,
+  Alert,
+  DialogActions
 } from "@mui/material";
 import axios from "axios";
 import { useEffect, useState } from "react";
@@ -51,6 +54,27 @@ export default function CreateOrder() {
   const [clientName, setClientName] = useState("");
   const [amountPaid, setAmountPaid] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "info" });
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [onConfirm, setOnConfirm] = useState(() => () => { });
+
+  const showConfirmDialog = (message, onConfirmAction) => {
+    setConfirmOpen(true);
+    setOnConfirm(() => () => {
+      onConfirmAction();
+      setConfirmOpen(false);
+    });
+  };
+
+  const showSnackbar = (message, severity = "info") => {
+    setSnackbar({ open: true, message, severity });
+  };
+  
+  const handleSnackbarClose = () => {
+    setSnackbar({ ...snackbar, open: false });
+  };
+  
+  
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -69,7 +93,7 @@ export default function CreateOrder() {
 
   const handleSelectProduct = (product) => {
     if (selectedProducts.some((p) => p.ID === product.ID)) {
-      alert("Ky produkt është shtuar tashmë!");
+      showSnackbar("Ky produkt është shtuar tashmë!", "warning");
       return;
     }
     setSelectedProducts((prev) => [...prev, { ...product }]);
@@ -79,11 +103,11 @@ export default function CreateOrder() {
 
   const handlePriceChange = (productId, newPrice) => {
     const originalPrice = products.find((p) => p.ID === productId)?.Price;
- 
+
     // Set the custom price if everything is valid
     setCustomPrices((prev) => ({ ...prev, [productId]: newPrice }));
   };
-  
+
 
   const handleDeleteProduct = (productId) => {
     setSelectedProducts((prev) => prev.filter((p) => p.ID !== productId));
@@ -101,22 +125,43 @@ export default function CreateOrder() {
     }, 0);
   };
 
+  const total = calculateTotal();
+  console.log("Totali", total)
+
   const handleCreateOrder = async () => {
     try {
       const orderData = {
         ClientName: clientName,
         TotalValue: calculateTotal(),
-        Currency: "EUR", // Use the appropriate currency
-        AgentID: 1, // Replace with the actual agent ID
-        StoreID: 1, // Replace with the actual store ID
+        Currency: "EUR",
+        AgentID: 1,
+        StoreID: 1,
         OrderItems: selectedProducts.map((product) => ({
           ProductID: product.ID,
           Price: customPrices[product.ID],
           ProductName: product.Name,
-          Color: product.Color, // Ensure the color data exists
-          Storage: product.Storage, // Ensure the storage data exists
+          Color: product.Color,
+          Storage: product.Storage,
         })),
       };
+
+      // Check for ±100 EUR deviation
+      const hasBigPriceDifference = selectedProducts.some((product) => {
+        const expected = product.Price;
+        const actual = customPrices[product.ID];
+        return Math.abs(actual - expected) > 100;
+      });
+
+      if (hasBigPriceDifference) {
+        showConfirmDialog(
+          "Disa çmime janë më shumë se 100€ më shumë ose më pak se çmimi i pritur. Dëshiron të vazhdosh?",
+          handleCreateConfirmed
+        );
+        return;
+        
+      }
+
+      console.log("Order", orderData);
 
       const response = await axios.post(
         "http://localhost:5000/create_order",
@@ -124,16 +169,49 @@ export default function CreateOrder() {
       );
 
       if (response.status === 201) {
-        alert("Porosia është krijuar me sukses!");
+        showSnackbar("Porosia është krijuar me sukses!", "success");
         navigate("/orders");
       } else {
-        alert("Gabim gjatë krijimit të porosisë.");
+        showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
       }
     } catch (error) {
       console.error("Error creating order:", error);
       alert("Gabim gjatë krijimit të porosisë.");
     }
   };
+
+  const handleCreateConfirmed = async () => {
+    try {
+      const orderData = {
+        ClientName: clientName,
+        TotalValue: calculateTotal(),
+        Currency: "EUR",
+        AgentID: 1,
+        StoreID: 1,
+        OrderItems: selectedProducts.map((product) => ({
+          ProductID: product.ID,
+          Price: customPrices[product.ID],
+          ProductName: product.Name,
+          Color: product.Color,
+          Storage: product.Storage,
+        })),
+      };
+  
+      const response = await axios.post("http://localhost:5000/create_order", orderData);
+  
+      if (response.status === 201) {
+        showSnackbar("Porosia është krijuar me sukses!", "success");
+        navigate("/orders");
+      } else {
+        showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
+      }
+    } catch (error) {
+      console.error("Error creating order:", error);
+      showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
+    }
+  };
+  
+
 
   return (
     <Container
@@ -230,7 +308,7 @@ export default function CreateOrder() {
                             type="number"
                             size="small"
                             value={customPrices[product.ID] || ""}
-                            onBlur={(e) =>
+                            onChange={(e) =>
                               handlePriceChange(product.ID, e.target.value)
                             } // Use onBlur here
                             sx={{ width: 100 }}
@@ -383,6 +461,30 @@ export default function CreateOrder() {
           </Box>
         </DialogContent>
       </Dialog>
+      <Snackbar
+  open={snackbar.open}
+  autoHideDuration={4000}
+  onClose={handleSnackbarClose}
+  anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+>
+  <Alert onClose={handleSnackbarClose} severity={snackbar.severity} sx={{ width: "100%" }}>
+    {snackbar.message}
+  </Alert>
+</Snackbar>
+
+<Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
+  <DialogTitle>Konfirmo veprimin</DialogTitle>
+  <DialogContent>
+    <Typography>
+      Disa çmime janë më shumë se 100€ më shumë ose më pak se çmimi i pritur. Dëshiron të vazhdosh?
+    </Typography>
+  </DialogContent>
+  <DialogActions>
+    <Button onClick={() => setConfirmOpen(false)}>Jo</Button>
+    <Button onClick={onConfirm} autoFocus>Po</Button>
+  </DialogActions>
+</Dialog>
+
     </Container>
   );
 }
