@@ -13,6 +13,7 @@ import ProductsPage from "./pages/Products";
 import Orders from "./pages/orders/Orders";
 import CreateOrder from "./pages/orders/Create";
 import Requests from "./pages/Requests";
+import TurnPage from "./pages/turn";
 
 // MUI Theme
 const theme = createTheme({
@@ -164,6 +165,12 @@ function App() {
           path="/requests"
           element={
             <Requests />
+          }
+        />
+        <Route
+          path="/turn"
+          element={
+            <TurnPage />
           }
         />
       </Routes>

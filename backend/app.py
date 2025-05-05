@@ -42,14 +42,53 @@ def login():
 
     conn = get_db_connection()
     cursor = conn.cursor()
-    
+
     cursor.execute("SELECT Name, Role, ID, StoreID FROM users WHERE Name = %s AND Password = %s", (username, password))
     user = cursor.fetchone()
-    
+
     if user:
-        return jsonify({"authenticated": True, "Role": user["Role"], "Name": user["Name"], "ID": user["ID"], "StoreID": user["StoreID"]})
-    
+        user_id = user["ID"]
+        store_id = user["StoreID"]
+
+        # Check if there's an open turn already
+        cursor.execute("""
+            SELECT * FROM sales_turns 
+            WHERE UserID = %s AND ClosedAt IS NULL
+        """, (user_id,))
+        existing_turn = cursor.fetchone()
+
+        if not existing_turn:
+            # Insert a new turn
+            cursor.execute("""
+                INSERT INTO sales_turns (UserID, StoreID, OpenedAt)
+                VALUES (%s, %s, NOW())
+            """, (user_id, store_id))
+            conn.commit()
+
+        return jsonify({
+            "authenticated": True,
+            "Role": user["Role"],
+            "Name": user["Name"],
+            "ID": user["ID"],
+            "StoreID": user["StoreID"]
+        })
+
     return jsonify({"authenticated": False, "message": "Invalid credentials"}), 401
+
+
+@app.route('/balance', methods=['GET'])
+def get_total_balance():
+    try:
+        connection = get_db_connection()
+        with connection.cursor() as cursor:
+            sql = "SELECT SUM(Balance) AS total_balance FROM stores"
+            cursor.execute(sql)
+            result = cursor.fetchone()
+            total = result['total_balance'] or 0
+        connection.close()
+        return jsonify(total)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route('/stores', methods=['GET'])
 def get_stores_bal():
@@ -282,70 +321,73 @@ def get_dueamount_by_supplier():
 @app.route('/supply-samount-paid', methods=['POST'])
 def update_amount_paid():
     try:
-        # Get supplier ID and amountPaid from request
+        # Get supplier ID and store ID from request
         supplier_id = request.args.get('supplier')
+        store_id = request.args.get('store')  # You must pass this from frontend
         data = request.get_json()
         amount_paid = data.get('amountPaid')
 
-        print("Supplier ID:", supplier_id)
-        print("Amount Paid:", amount_paid)
+        if not supplier_id or not store_id or amount_paid is None:
+            return jsonify({"error": "Supplier ID, store ID and amountPaid are required"}), 400
 
-        # Validate inputs
-        if not supplier_id or amount_paid is None:
-            return jsonify({"error": "Supplier ID and amountPaid are required"}), 400
-
-        # Convert amountPaid to float (ensure proper format)
+        # Convert amountPaid to float
         try:
             amount_paid = float(amount_paid)
         except ValueError:
             return jsonify({"error": "Invalid amountPaid value"}), 400
 
-        # Get a database connection
         connection = get_db_connection()
-
         with connection.cursor() as cursor:
-            # Fetch the existing data for the given supplier_id
-            cursor.execute("SELECT * FROM supply WHERE ID = %s", (supplier_id,))
-            supply = cursor.fetchone()
+            # 1. Check the store balance
+            cursor.execute("SELECT Balance FROM stores WHERE StoreID = %s", (store_id,))
+            store = cursor.fetchone()
+            if not store:
+                return jsonify({"error": "Store not found"}), 404
 
-            # Check if the supplier exists
+            store_balance = float(store["Balance"])
+            if store_balance < amount_paid:
+                return jsonify({"error": "Insufficient store balance"}), 400
+
+            # 2. Fetch the current supply values
+            cursor.execute("SELECT AmountPaid, AmountDue FROM supply WHERE ID = %s", (supplier_id,))
+            supply = cursor.fetchone()
             if not supply:
                 return jsonify({"error": "Supplier not found"}), 404
 
-            # Print the current data for debugging
-            print("Current AmountPaid:", supply['AmountPaid'])
-            print("Current AmountDue:", supply['AmountDue'])
-
-            # Modify the data
-            current_amount_paid = supply['AmountPaid']
-            current_amount_due = supply['AmountDue']
+            current_amount_paid = float(supply["AmountPaid"])
+            current_amount_due = float(supply["AmountDue"])
             new_amount_due = current_amount_due - amount_paid
 
-            # Ensure the new AmountDue doesn't go negative
             if new_amount_due < 0:
                 return jsonify({"error": "Amount paid exceeds amount due"}), 400
 
-            # Update AmountPaid and AmountDue in the database
-            cursor.execute(
-                "UPDATE supply SET AmountPaid = %s, AmountDue = %s WHERE ID = %s",
-                (current_amount_paid + amount_paid, new_amount_due, supplier_id)
-            )
+            # 3. Update supply payment info
+            cursor.execute("""
+                UPDATE supply 
+                SET AmountPaid = %s, AmountDue = %s 
+                WHERE ID = %s
+            """, (current_amount_paid + amount_paid, new_amount_due, supplier_id))
 
-            # If AmountDue is 0, update status to 'Paid'
+            # 4. Update store balance
+            cursor.execute("""
+                UPDATE stores 
+                SET Balance = %s 
+                WHERE StoreID = %s
+            """, (store_balance - amount_paid, store_id))
+
+            # 5. Optional: Update supply status
             if new_amount_due == 0:
                 cursor.execute("UPDATE supply SET SupplyStat = 'Paid' WHERE ID = %s", (supplier_id,))
 
-            # Commit the changes to the database
             connection.commit()
-
-        # Close the database connection
         connection.close()
 
-        return jsonify({"message": "Payment recorded successfully"}), 200
+        return jsonify({"message": "Payment and store balance updated successfully"}), 200
 
     except Exception as e:
         print("Error in pay_supplier:", str(e))
-        return jsonify({"error": str(e)}), 500    
+        return jsonify({"error": str(e)}), 500
+  
 
 @app.route("/total-supply", methods=["GET"])
 def get_total_supply():
@@ -619,6 +661,37 @@ def get_orders():
             cursor.close()
         if connection:
             connection.close()
+
+@app.route('/close-turn', methods=['POST'])
+def close_turn():
+    try:
+        data = request.get_json()
+        user_id = data.get("userId")
+
+        conn = get_db_connection()
+        with conn.cursor() as cursor:
+            # Find open turn
+            cursor.execute("""
+                SELECT TurnID FROM sales_turns 
+                WHERE UserID = %s AND Status = 'Open'
+            """, (user_id,))
+            turn = cursor.fetchone()
+            if not turn:
+                return jsonify({"error": "No open turn found"}), 404
+
+            # Close it
+            cursor.execute("""
+                UPDATE sales_turns 
+                SET Status = 'Closed', ClosedAt = NOW() 
+                WHERE TurnID = %s
+            """, (turn['TurnID'],))
+            conn.commit()
+
+        conn.close()
+        return jsonify({"message": "Turn closed successfully"}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 
 
 
