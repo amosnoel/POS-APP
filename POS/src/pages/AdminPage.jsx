@@ -6,6 +6,7 @@ import {
   Inventory,
   Inventory2Outlined,
   LocalShipping,
+  LockClock,
   MyLocation,
   People,
   PeopleAltOutlined,
@@ -83,6 +84,13 @@ const AdminHome = () => {
             title="Porosi"
             icon={<ShoppingCart fontSize="large" color="primary" />}
             onClick={() => navigate("/orders")}
+          />
+        </AppSection>
+        <AppSection>
+        <AppTile
+            title="Turnet"
+            icon={<LockClock fontSize="large" color="primary" />}
+            onClick={() => navigate("/turn")}
           />
         </AppSection>
       </DashboardContainer>

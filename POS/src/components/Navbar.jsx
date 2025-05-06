@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState } from "react";
 import {
   Container,
   Box,
@@ -13,32 +13,44 @@ import {
   Dialog,
   DialogTitle,
   DialogActions,
-} from '@mui/material';
+} from "@mui/material";
 import { AccountCircle, Check, Close, Logout } from "@mui/icons-material";
-import Logo from '/logo.png'
-import { CloseButton, ConfirmButton } from '../assets/DialogButtons';
-
+import Logo from "/logo.png";
+import { CloseButton, ConfirmButton } from "../assets/DialogButtons";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
 
 export default function Navbar() {
-const name = localStorage.getItem("name")
-const [dialog, setDialog] = useState(false);
+  const name = localStorage.getItem("name");
+  const [dialog, setDialog] = useState(false);
 
   const openDialog = () => setDialog(true);
   const closeDialog = () => setDialog(false);
+  const navigate = useNavigate();
+  const user = localStorage.getItem("ID")
 
-  const handleLogout = () => {
-    closeDialog();
-    localStorage.removeItem("name")
-    localStorage.removeItem("ID")
-    localStorage.removeItem("StoreID")
-    localStorage.removeItem("role")
-    window.location.reload()
+  const handleLogout = async () => {
+    try {
+      await axios.post(`http://localhost:5000/close-turn`, { userId: user });
+      closeDialog();
+      localStorage.removeItem("name");
+      localStorage.removeItem("ID");
+      localStorage.removeItem("StoreID");
+      localStorage.removeItem("role");
+      navigate("/");
+      window.location.reload();
+    } catch (error) {
+      console.error("Failed to log out:", error);
+    }
   };
-return (
-  <>
+  return (
+    <>
       <AppBar
         position="sticky"
-        sx={{ zIndex: (theme) => theme.zIndex.drawer + 1, backgroundColor: 'black'  }}
+        sx={{
+          zIndex: (theme) => theme.zIndex.drawer + 1,
+          backgroundColor: "black",
+        }}
       >
         <Toolbar>
           <Box
@@ -71,51 +83,52 @@ return (
           </Typography>
 
           {/* {authenticated && loggedUser && ( */}
-            <Box display="flex" alignItems="center">
-              <Tooltip title="Profili">
-                <Button
-                  type="button"
-                  variant="text"
-                  color="light"
+          <Box display="flex" alignItems="center">
+            <Tooltip title="Profili">
+              <Button
+                type="button"
+                variant="text"
+                color="light"
                 //   onClick={openProfile}
-                  endIcon={<AccountCircle />}
-                  sx={{ mr: 1 }}
+                endIcon={<AccountCircle />}
+                sx={{ mr: 1 }}
+              >
+                <Typography
+                  component="div"
+                  textAlign="end"
+                  textTransform="uppercase"
+                  fontWeight="bold"
+                  color="light.main"
+                  flexWrap={true}
                 >
-                  <Typography
-                    component="div"
-                    textAlign="end"
-                    textTransform="uppercase"
-                    fontWeight="bold"
-                    color="light.main"
-                    flexWrap={true}
-                  >
-                    {name}
-                  </Typography>
-                </Button>
-              </Tooltip>
+                  {name}
+                </Typography>
+              </Button>
+            </Tooltip>
 
-              <Tooltip title="Dil">
-                <IconButton
-                  edge="end"
-                  color="light"
-                  aria-label="logout"
-                  onClick={openDialog}
-                >
-                  <Logout />
-                </IconButton>
-              </Tooltip>
-            </Box>
+            <Tooltip title="Dil">
+              <IconButton
+                edge="end"
+                color="light"
+                aria-label="logout"
+                onClick={openDialog}
+              >
+                <Logout />
+              </IconButton>
+            </Tooltip>
+          </Box>
           {/* )} */}
         </Toolbar>
       </AppBar>
       <Dialog open={dialog} onClose={closeDialog} fullWidth maxWidth="xs">
-      <DialogTitle variant="dialogHeading">
-        Dëshironi të dilni programi?
-      </DialogTitle>
-      <DialogActions>
-        <CloseButton label="Jo" onClose={closeDialog} />
-        <ConfirmButton label="Po" onClick={handleLogout} isDangerous />
-      </DialogActions>
-    </Dialog>
+        <DialogTitle variant="dialogHeading">
+          Dëshironi të dilni programi?
+        </DialogTitle>
+        <DialogActions>
+          <CloseButton label="Jo" onClose={closeDialog} />
+          <ConfirmButton label="Po" onClick={handleLogout} isDangerous />
+        </DialogActions>
+      </Dialog>
     </>
-)}
+  );
+}

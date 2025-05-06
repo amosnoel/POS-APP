@@ -52,28 +52,41 @@ def login():
 
         # Check if there's an open turn already
         cursor.execute("""
-            SELECT * FROM sales_turns 
+            SELECT TurnID FROM sales_turns 
             WHERE UserID = %s AND ClosedAt IS NULL
         """, (user_id,))
         existing_turn = cursor.fetchone()
 
-        if not existing_turn:
+        if existing_turn:
+            turn_id = existing_turn["TurnID"]
+        else:
             # Insert a new turn
             cursor.execute("""
-                INSERT INTO sales_turns (UserID, StoreID, OpenedAt)
-                VALUES (%s, %s, NOW())
+                INSERT INTO sales_turns (UserID, StoreID, OpenedAt, Balance)
+                VALUES (%s, %s, NOW(), 0)
             """, (user_id, store_id))
             conn.commit()
+
+            # Fetch the TurnID of the new turn
+            cursor.execute("""
+                SELECT TurnID FROM sales_turns
+                WHERE UserID = %s AND ClosedAt IS NULL
+                ORDER BY OpenedAt DESC LIMIT 1
+            """, (user_id,))
+            new_turn = cursor.fetchone()
+            turn_id = new_turn["TurnID"] if new_turn else None
 
         return jsonify({
             "authenticated": True,
             "Role": user["Role"],
             "Name": user["Name"],
             "ID": user["ID"],
-            "StoreID": user["StoreID"]
+            "StoreID": user["StoreID"],
+            "TurnID": turn_id
         })
 
     return jsonify({"authenticated": False, "message": "Invalid credentials"}), 401
+
 
 
 @app.route('/balance', methods=['GET'])
@@ -545,6 +558,7 @@ def create_order():
         currency = data.get('Currency')
         agent_id = data.get('AgentID')
         store_id = data.get('StoreID')
+        turn_id = data.get('TurnID')
         order_items = data.get('OrderItems')
 
         # Validate input data
@@ -560,10 +574,10 @@ def create_order():
 
         # Insert a new order
         insert_order_query = """
-        INSERT INTO orders (ClientName, TotalValue, Currency, AgentID, StoreID)
-        VALUES (%s, %s, %s, %s, %s)
+        INSERT INTO orders (ClientName, TotalValue, Currency, AgentID, StoreID, TurnID)
+        VALUES (%s, %s, %s, %s, %s, %s)
         """
-        cursor.execute(insert_order_query, (client_name, total_value, currency, agent_id, store_id))
+        cursor.execute(insert_order_query, (client_name, total_value, currency, agent_id, store_id, turn_id))
 
         # Get the ID of the newly inserted order
         order_id = cursor.lastrowid
@@ -589,13 +603,14 @@ def create_order():
             """
             cursor.execute(delete_product_query, (product_id,))
 
+
         # Update store balance
-        update_balance_query = """
-        UPDATE stores
+        update_balance_query_turn = """
+        UPDATE sales_turns
         SET Balance = Balance + %s
-        WHERE StoreID = %s
+        WHERE TurnID = %s
         """
-        cursor.execute(update_balance_query, (total_value, store_id))
+        cursor.execute(update_balance_query_turn, (total_value, turn_id))
 
         # Commit the transaction
         connection.commit()
@@ -691,10 +706,57 @@ def close_turn():
         return jsonify({"message": "Turn closed successfully"}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+    
+@app.route('/current-turn', methods=['GET'])
+def get_current_turn():
+    user_id = request.args.get("userId")
 
+    if not user_id:
+        return jsonify({"error": "Missing userId parameter"}), 400
 
+    conn = get_db_connection()
+    cursor = conn.cursor()
 
+    try:
+        cursor.execute("""
+            SELECT * FROM sales_turns 
+            WHERE UserID = %s AND ClosedAt IS NULL
+            ORDER BY OpenedAt DESC 
+            LIMIT 1
+        """, (user_id,))
+        
+        turn = cursor.fetchone()
+        if turn:
+            return jsonify({"turn": dict(turn)})
+        else:
+            return jsonify({"turn": None})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cursor.close()
+        conn.close()
 
+@app.route('/all-turns', methods=['GET'])
+def get_all_turns():
+    user_id = request.args.get("userId")
+    if not user_id:
+        return jsonify({"error": "Missing userId"}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("""
+            SELECT * FROM sales_turns
+            WHERE UserID = %s
+            ORDER BY OpenedAt DESC
+        """, (user_id,))
+        turns = cursor.fetchall()
+        return jsonify({"turns": [dict(row) for row in turns]})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cursor.close()
+        conn.close()
 
 if __name__ == "__main__":
     app.run(debug=True)

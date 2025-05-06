@@ -136,6 +136,7 @@ export default function CreateOrder() {
         Currency: "EUR",
         AgentID: 1,
         StoreID: 1,
+        TurnID: localStorage.getItem("Turn"),
         OrderItems: selectedProducts.map((product) => ({
           ProductID: product.ID,
           Price: customPrices[product.ID],

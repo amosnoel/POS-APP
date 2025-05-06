@@ -58,6 +58,7 @@ export default function LoginPage() {
         localStorage.setItem("name", res.data.Name);
         localStorage.setItem("ID", res.data.ID);
         localStorage.setItem("StoreID", res.data.StoreID);
+        localStorage.setItem("Turn", res.data.TurnID)
 
         setSnackbar({
           open: true,
