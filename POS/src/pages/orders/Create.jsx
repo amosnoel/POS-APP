@@ -4,6 +4,7 @@ import {
   Clear,
   Dangerous,
   Delete,
+  PhoneIphone,
   Print,
   Save,
   Tune,
@@ -35,7 +36,7 @@ import {
   Typography,
   Snackbar,
   Alert,
-  DialogActions
+  DialogActions,
 } from "@mui/material";
 import axios from "axios";
 import { useEffect, useState } from "react";
@@ -52,11 +53,16 @@ export default function CreateOrder() {
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [customPrices, setCustomPrices] = useState({});
   const [clientName, setClientName] = useState("");
+  const [searchTerm, setSearchTerm] = useState('');
   const [amountPaid, setAmountPaid] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
-  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "info" });
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: "",
+    severity: "info",
+  });
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [onConfirm, setOnConfirm] = useState(() => () => { });
+  const [onConfirm, setOnConfirm] = useState(() => () => {});
 
   const showConfirmDialog = (message, onConfirmAction) => {
     setConfirmOpen(true);
@@ -69,12 +75,10 @@ export default function CreateOrder() {
   const showSnackbar = (message, severity = "info") => {
     setSnackbar({ open: true, message, severity });
   };
-  
+
   const handleSnackbarClose = () => {
     setSnackbar({ ...snackbar, open: false });
   };
-  
-  
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -108,7 +112,6 @@ export default function CreateOrder() {
     setCustomPrices((prev) => ({ ...prev, [productId]: newPrice }));
   };
 
-
   const handleDeleteProduct = (productId) => {
     setSelectedProducts((prev) => prev.filter((p) => p.ID !== productId));
     setCustomPrices((prev) => {
@@ -119,14 +122,22 @@ export default function CreateOrder() {
   };
 
   const calculateTotal = () => {
-    return selectedProducts.reduce((acc, product) => {
+    const total = selectedProducts.reduce((acc, product) => {
       const price = parseFloat(customPrices[product.ID]) || 0;
       return acc + price;
     }, 0);
+  
+    // Apply a 3% fee if the payment method is 'card'
+    if (paymentMethod === 'Card') {
+      return total * 1.03; // Add 3% to the total
+    }
+  
+    return total;
   };
+  
 
   const total = calculateTotal();
-  console.log("Totali", total)
+  console.log("Totali", total);
 
   const handleCreateOrder = async () => {
     try {
@@ -159,7 +170,6 @@ export default function CreateOrder() {
           handleCreateConfirmed
         );
         return;
-        
       }
 
       console.log("Order", orderData);
@@ -197,9 +207,12 @@ export default function CreateOrder() {
           Storage: product.Storage,
         })),
       };
-  
-      const response = await axios.post("http://localhost:5000/create_order", orderData);
-  
+
+      const response = await axios.post(
+        "http://localhost:5000/create_order",
+        orderData
+      );
+
       if (response.status === 201) {
         showSnackbar("Porosia është krijuar me sukses!", "success");
         navigate("/orders");
@@ -211,7 +224,11 @@ export default function CreateOrder() {
       showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
     }
   };
-  
+
+  const filteredProducts = products.filter((product) =>
+    product.Name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   return (
     <Container
       maxWidth={false}
@@ -259,7 +276,7 @@ export default function CreateOrder() {
 
       {/* Add Product / Settings Toolbar */}
       <Container maxWidth="xl">
-        <Toolbar
+        {/* <Toolbar
           component={Paper}
           sx={{ mb: 2, display: "flex", justifyContent: "space-between" }}
         >
@@ -273,13 +290,48 @@ export default function CreateOrder() {
           </Button>
           {/* <Button variant="text" color="primary" endIcon={<Tune />}>
             Konfigurimet
-          </Button> */}
-        </Toolbar>
+          </Button> }
+        </Toolbar> */}
 
         {/* Main Grid */}
         <Grid container spacing={2}>
+          {/* Left Panel: Search & Product List */}
+          <Grid item xs={12} md={4}>
+            <Paper sx={{ p: 2, height: "80vh", overflow: "auto" }}>
+              <Typography variant="h6" mb={2}>
+                Artikujt
+              </Typography>
+              <TextField
+                fullWidth
+                variant="outlined"
+                placeholder="Kërko artikull..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                sx={{ mb: 2 }}
+              />
+              <List>
+                {filteredProducts.map((product) => (
+                  <ListItemButton
+                    key={product.ID}
+                    onClick={() => handleSelectProduct(product)}
+                    sx={{ mb: 1, border: "1px solid #ccc", borderRadius: 2 }}
+                  >
+                    <PhoneIphone sx={{ mr: 2 }} />
+                    <ListItemText
+                      primary={<Typography fontWeight="bold">{product.Name}</Typography>}
+                      secondary={
+                        <Typography variant="body2" color="textSecondary">
+                          Çmimi: {product.Price} {product.Currency}
+                        </Typography>
+                      }
+                    />
+                  </ListItemButton>
+                ))}
+              </List>
+            </Paper>
+          </Grid>
           {/* Products Table */}
-          <Grid item xs={12} md={8}>
+          <Grid item xs={12} md={8} minWidth={700}>
             {selectedProducts.length === 0 ? (
               <Chip
                 label="No product selected"
@@ -339,7 +391,7 @@ export default function CreateOrder() {
               sx={{
                 p: 2,
                 borderRadius: 2,
-                position: "fixed", // Make it fixed
+                // position: "fixed", // Make it fixed
                 top: "auto", // Adjust the top value as needed
                 right: "20px", // Adjust the right value as needed
                 width: "300px", // Ensure the width is set to keep it from shrinking too much
@@ -383,8 +435,6 @@ export default function CreateOrder() {
               >
                 <MenuItem value="Cash">Cash</MenuItem>
                 <MenuItem value="Card">Kartë</MenuItem>
-                <MenuItem value="Bank Transfer">Transfer Bankar</MenuItem>
-                <MenuItem value="Other">Tjetër</MenuItem>
               </TextField>
 
               <Box mt={3}>
@@ -400,7 +450,7 @@ export default function CreateOrder() {
         </Grid>
       </Container>
 
-      {/* Add Product Dialog */}
+      {/* Add Product Dialog
       <Dialog
         open={materialDialogOpen}
         onClose={handleCloseMaterialDialog}
@@ -459,31 +509,37 @@ export default function CreateOrder() {
             </List>
           </Box>
         </DialogContent>
-      </Dialog>
+      </Dialog> */}
       <Snackbar
-  open={snackbar.open}
-  autoHideDuration={4000}
-  onClose={handleSnackbarClose}
-  anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
->
-  <Alert onClose={handleSnackbarClose} severity={snackbar.severity} sx={{ width: "100%" }}>
-    {snackbar.message}
-  </Alert>
-</Snackbar>
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={handleSnackbarClose}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert
+          onClose={handleSnackbarClose}
+          severity={snackbar.severity}
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
 
-<Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
-  <DialogTitle>Konfirmo veprimin</DialogTitle>
-  <DialogContent>
-    <Typography>
-      Disa çmime janë më shumë se 100€ më shumë ose më pak se çmimi i pritur. Dëshiron të vazhdosh?
-    </Typography>
-  </DialogContent>
-  <DialogActions>
-    <Button onClick={() => setConfirmOpen(false)}>Jo</Button>
-    <Button onClick={onConfirm} autoFocus>Po</Button>
-  </DialogActions>
-</Dialog>
-
+      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
+        <DialogTitle>Konfirmo veprimin</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Disa çmime janë më shumë se 100€ më shumë ose më pak se çmimi i
+            pritur. Dëshiron të vazhdosh?
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmOpen(false)}>Jo</Button>
+          <Button onClick={onConfirm} autoFocus>
+            Po
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Container>
   );
 }

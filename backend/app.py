@@ -12,26 +12,26 @@ app = Flask(__name__)
 CORS(app)
 
 # # Database connection function for mysql
-def get_db_connection():
-    return pymysql.connect(
-        host="127.0.0.1",
-        port=3306,
-        user="root",
-        password="1234",
-        database="distdb",
-        cursorclass=pymysql.cursors.DictCursor
-    )
-
-# #Databse connection function for mariadb
 # def get_db_connection():
 #     return pymysql.connect(
 #         host="127.0.0.1",
 #         port=3306,
 #         user="root",
-#         password="11111111",
+#         password="1234",
 #         database="distdb",
 #         cursorclass=pymysql.cursors.DictCursor
 #     )
+
+# #Databse connection function for mariadb
+def get_db_connection():
+    return pymysql.connect(
+        host="127.0.0.1",
+        port=3306,
+        user="root",
+        password="11111111",
+        database="distdb",
+        cursorclass=pymysql.cursors.DictCursor
+    )
 
 # Login route
 @app.route('/login', methods=['POST'])
@@ -604,7 +604,7 @@ def create_order():
             cursor.execute(delete_product_query, (product_id,))
 
 
-        # Update store balance
+        # # Update store balance
         update_balance_query_turn = """
         UPDATE sales_turns
         SET Balance = Balance + %s
@@ -685,27 +685,42 @@ def close_turn():
 
         conn = get_db_connection()
         with conn.cursor() as cursor:
-            # Find open turn
+            # Find open turn and get its balance and StoreID
             cursor.execute("""
-                SELECT TurnID FROM sales_turns 
+                SELECT TurnID, Balance, StoreID FROM sales_turns 
                 WHERE UserID = %s AND Status = 'Open'
             """, (user_id,))
             turn = cursor.fetchone()
+
             if not turn:
                 return jsonify({"error": "No open turn found"}), 404
 
-            # Close it
+            turn_id = turn["TurnID"]
+            turn_balance = turn["Balance"]
+            store_id = turn["StoreID"]
+
+            # Close the turn
             cursor.execute("""
                 UPDATE sales_turns 
                 SET Status = 'Closed', ClosedAt = NOW() 
                 WHERE TurnID = %s
-            """, (turn['TurnID'],))
+            """, (turn_id,))
+
+            # Add the turn's balance to the store's balance
+            cursor.execute("""
+                UPDATE stores 
+                SET Balance = Balance + %s 
+                WHERE StoreID = %s
+            """, (turn_balance, store_id))
+
             conn.commit()
 
         conn.close()
         return jsonify({"message": "Turn closed successfully"}), 200
+
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
     
 @app.route('/current-turn', methods=['GET'])
 def get_current_turn():
