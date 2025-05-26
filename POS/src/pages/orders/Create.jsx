@@ -156,29 +156,33 @@ export default function CreateOrder() {
   const handleCreateOrder = async () => {
     try {
       const orderData = {
-        ClientName: clientName,
-        TotalValue: calculateTotal(),
-        Currency: "EUR",
-        AgentID: 1,
-        StoreID: 1,
-        TurnID: localStorage.getItem("Turn"),
-        Type: exchangeType,
-        OrderItems: selectedProducts.map((product) => ({
-          ProductID: product.ID,
-          Price: customPrices[product.ID],
-          ProductName: product.Name,
-          Color: product.Color,
-          Storage: product.Storage,
-        })),
-      };
+  ClientName: clientName,
+  TotalValue: calculateTotal(),
+  Currency: "EUR",
+  AgentID: 1,
+  StoreID: 1,
+  TurnID: localStorage.getItem("Turn"),
+  Type: exchangeType,
+  AmountPaid: amountPaid,
+  Status: 'Paid',
+  OrderItems: selectedProducts.map((product) => ({
+    ProductID: product.ID,
+    Price: customPrices[product.ID],
+    ProductName: product.Name,
+    Color: product.Color,
+    Storage: product.Storage,
+  })),
+  ExchangedProducts: exchangedProducts.map((product) => ({
+    ProductName: product.name,
+    Quantity: product.quantity,
+    Price: product.price,
+    Color: product.color,
+    Storeage: '256GB'
+  }))
+};
 
-      const exchangeProducts = {
-        ProductName: exchangedProducts.name,
-        ProductPrice: exchangedProducts.price,
-        ProductColor: exchangeProductColor
-      }
 
-      console.log("Exchanged product", exchangeProducts)
+      console.log("Exchanged product")
 
       // Check for ±100 EUR deviation
       const hasBigPriceDifference = selectedProducts.some((product) => {
@@ -214,39 +218,40 @@ export default function CreateOrder() {
     }
   };
 
-  // const handleCreateConfirmed = async () => {
-  //   try {
-  //     const orderData = {
-  //       ClientName: clientName,
-  //       TotalValue: calculateTotal(),
-  //       Currency: "EUR",
-  //       AgentID: 1,
-  //       StoreID: 1,
-  //       OrderItems: selectedProducts.map((product) => ({
-  //         ProductID: product.ID,
-  //         Price: customPrices[product.ID],
-  //         ProductName: product.Name,
-  //         Color: product.Color,
-  //         Storage: product.Storage,
-  //       })),
-  //     };
+  const handleCreateConfirmed = async () => {
+    try {
+      const orderData = {
+        ClientName: clientName,
+        TotalValue: calculateTotal(),
+        Currency: "EUR",
+        AgentID: 1,
+        StoreID: 1,
+        AmountPaid: amountPaid,
+        OrderItems: selectedProducts.map((product) => ({
+          ProductID: product.ID,
+          Price: customPrices[product.ID],
+          ProductName: product.Name,
+          Color: product.Color,
+          Storage: product.Storage,
+        })),
+      };
 
-  //     const response = await axios.post(
-  //       "http://localhost:5000/create_order",
-  //       orderData
-  //     );
+      const response = await axios.post(
+        "http://localhost:5000/create_order",
+        orderData
+      );
 
-  //     if (response.status === 201) {
-  //       showSnackbar("Porosia është krijuar me sukses!", "success");
-  //       navigate("/orders");
-  //     } else {
-  //       showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
-  //     }
-  //   } catch (error) {
-  //     console.error("Error creating order:", error);
-  //     showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
-  //   }
-  // };
+      if (response.status === 201) {
+        showSnackbar("Porosia është krijuar me sukses!", "success");
+        navigate("/orders");
+      } else {
+        showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
+      }
+    } catch (error) {
+      console.error("Error creating order:", error);
+      showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
+    }
+  };
 
   const filteredProducts = products.filter((product) =>
     product.Name.toLowerCase().includes(searchTerm.toLowerCase())

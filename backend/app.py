@@ -560,73 +560,87 @@ def create_order():
         store_id = data.get('StoreID')
         turn_id = data.get('TurnID')
         order_items = data.get('OrderItems')
-        type = data.get('Type')
+        order_type = data.get('Type')
+        amount_paid = data.get('AmountPaid')
+        status = data.get('Status')
+        exchanged_products = data.get('ExchangedProducts', [])
 
-        # Validate input data
         if not client_name or not total_value or not currency or not agent_id or not store_id or not order_items:
             return jsonify({'message': 'Missing required fields'}), 400
 
-        # Connect to the database
         connection = get_db_connection()
         cursor = connection.cursor()
-        
-        # Start a transaction
         connection.begin()
 
-        # Insert a new order
+        # Insert the main order
         insert_order_query = """
-        INSERT INTO orders (ClientName, TotalValue, Currency, AgentID, StoreID, TurnID)
-        VALUES (%s, %s, %s, %s, %s, %s)
+        INSERT INTO orders (ClientName, TotalValue, Currency, AgentID, StoreID, TurnID, AmountPaid, Status)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         """
-        cursor.execute(insert_order_query, (client_name, total_value, currency, agent_id, store_id, turn_id))
-
-        # Get the ID of the newly inserted order
+        cursor.execute(insert_order_query, (client_name, total_value, currency, agent_id, store_id, turn_id, amount_paid, status))
         order_id = cursor.lastrowid
 
-        # Insert order items and delete products from inventory
+        # Insert order items & remove products from inventory
         for item in order_items:
-            product_id = item['ProductID']
-            price = item['Price']
-            product_name = item['ProductName']
-            color = item['Color']
-            product_spec = item['Storage']
-
-            # Insert into order_item table
             insert_item_query = """
             INSERT INTO order_item (OrderID, Price, ProductName, Color, ProductSpec)
             VALUES (%s, %s, %s, %s, %s)
             """
-            cursor.execute(insert_item_query, (order_id, price, product_name, color, product_spec))
+            cursor.execute(insert_item_query, (
+                order_id, item['Price'], item['ProductName'], item['Color'], item['Storage']
+            ))
 
-            # Delete the product from the products table
-            delete_product_query = """
-            DELETE FROM products WHERE ID = %s
-            """
-            cursor.execute(delete_product_query, (product_id,))        
+            delete_product_query = "DELETE FROM products WHERE ID = %s"
+            cursor.execute(delete_product_query, (item['ProductID'],))
 
-        if type == 'Exchange':
-            # Step 2: Insert into supply
+        # Handle exchanged products (if type is 'Exchange')
+        if order_type.lower() == 'exchange' and exchanged_products:
+            total_exchange_value = sum(p['Price'] * p.get('Quantity', 1) for p in exchanged_products)
+
+            # Insert ONE supply record for the whole exchange
             insert_supply_query = """
-            INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, Date, AmountDue, AmountPaid, Status)
-            VALUES (%s, %s, %s)
+            INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, Date, AmountDue, AmountPaid, SupplyStat)
+            VALUES (%s, %s, %s, %s, NOW(), %s, %s, %s)
             """
-            cursor.execute(insert_supply_query, (client_name, store_id))
+            cursor.execute(insert_supply_query, (
+                client_name,
+                total_exchange_value,
+                "EUR",
+                store_id,
+                0,
+                total_exchange_value,
+                "Paid",
+            ))
             supply_id = cursor.lastrowid
 
-            # Step 3: Insert into supply_product
-            insert_supply_product_query = """
-            INSERT INTO supply_product (SupplyID, ProductID)
-            VALUES (%s, %s)
-            """
-            cursor.execute(insert_supply_product_query, (supply_id, new_product_id))
-            insert_product_query = """
-            INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SuppierID)
-            VALUES (%s, %s, %s, %s)
-            """
-            cursor.execute(insert_product_query, (product_name, color, product_spec, store_id))
-            new_product_id = cursor.lastrowid
+            # Insert all exchanged items
+            for exchanged in exchanged_products:
+                name = exchanged['ProductName']
+                price = exchanged['Price']
+                color = exchanged.get('Color', '')
+                storage = exchanged.get('Storage', '')
+                quantity = exchanged.get('Quantity', 1)
 
-        # # Update store balance
+                for _ in range(quantity):
+                    # Insert into supply_product
+                    insert_supply_product_query = """
+                    INSERT INTO supply_products (Name, Price, Currency, Color, Storage, StoreID, SupplierID)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """
+                    cursor.execute(insert_supply_product_query, (
+                        name, price, "EUR", color, storage, store_id, supply_id
+                    ))
+
+                    # Insert into products
+                    insert_product_query = """
+                    INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SupplierID)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """
+                    cursor.execute(insert_product_query, (
+                        name, price, "EUR", color, storage, store_id, supply_id
+                    ))
+
+        # Update store turn balance
         update_balance_query_turn = """
         UPDATE sales_turns
         SET Balance = Balance + %s
@@ -634,27 +648,23 @@ def create_order():
         """
         cursor.execute(update_balance_query_turn, (total_value, turn_id))
 
-        # Commit the transaction
         connection.commit()
-
         return jsonify({'message': 'Order created successfully!'}), 201
 
     except pymysql.MySQLError as db_error:
-        # Catch MySQL-specific errors
         print(f"MySQL error: {db_error}")
         return jsonify({'message': f'MySQL error: {str(db_error)}'}), 500
 
     except Exception as e:
-        # Catch other errors
         print(f"General error: {e}")
         return jsonify({'message': f'Error creating order: {str(e)}'}), 500
 
     finally:
-        # Ensure the database connection is closed
         if cursor:
             cursor.close()
         if connection:
             connection.close()
+
 
 @app.route('/orders', methods=['GET'])
 def get_orders():
