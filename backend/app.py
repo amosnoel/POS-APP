@@ -560,6 +560,7 @@ def create_order():
         store_id = data.get('StoreID')
         turn_id = data.get('TurnID')
         order_items = data.get('OrderItems')
+        type = data.get('Type')
 
         # Validate input data
         if not client_name or not total_value or not currency or not agent_id or not store_id or not order_items:
@@ -601,8 +602,29 @@ def create_order():
             delete_product_query = """
             DELETE FROM products WHERE ID = %s
             """
-            cursor.execute(delete_product_query, (product_id,))
+            cursor.execute(delete_product_query, (product_id,))        
 
+        if type == 'Exchange':
+            # Step 2: Insert into supply
+            insert_supply_query = """
+            INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, Date, AmountDue, AmountPaid, Status)
+            VALUES (%s, %s, %s)
+            """
+            cursor.execute(insert_supply_query, (client_name, store_id))
+            supply_id = cursor.lastrowid
+
+            # Step 3: Insert into supply_product
+            insert_supply_product_query = """
+            INSERT INTO supply_product (SupplyID, ProductID)
+            VALUES (%s, %s)
+            """
+            cursor.execute(insert_supply_product_query, (supply_id, new_product_id))
+            insert_product_query = """
+            INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SuppierID)
+            VALUES (%s, %s, %s, %s)
+            """
+            cursor.execute(insert_product_query, (product_name, color, product_spec, store_id))
+            new_product_id = cursor.lastrowid
 
         # # Update store balance
         update_balance_query_turn = """
@@ -645,7 +667,7 @@ def get_orders():
 
         # Fetch all orders from the database
         fetch_orders_query = """
-        SELECT o.ID, o.ClientName, o.TotalValue, o.Currency, o.AgentID, o.StoreID
+        SELECT o.ID, o.ClientName, o.TotalValue, o.Currency, o.AgentID, o.StoreID, o.AmountPaid, o.Status
         FROM orders o
         """
         cursor.execute(fetch_orders_query)

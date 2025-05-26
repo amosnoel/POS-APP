@@ -94,6 +94,8 @@ export default function Orders() {
                             <TableCell>Monedha</TableCell>
                             <TableCell>Shitësi</TableCell>
                             <TableCell>Dyqani</TableCell>
+                            <TableCell>Shuma e Paguar</TableCell>
+                            <TableCell>Statusi</TableCell>
                             <TableCell></TableCell>
                         </TableRow>
                     </TableHead>
@@ -114,6 +116,8 @@ export default function Orders() {
                                     {stores.find((store) => store.StoreID === order.StoreID)
                                         ?.StoreName || "Unknown"}
                                 </TableCell>
+                                <TableCell>{order.AmountPaid}</TableCell>
+                                <TableCell>{order.Status}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>

@@ -37,6 +37,11 @@ import {
   Snackbar,
   Alert,
   DialogActions,
+  FormControl,
+  FormLabel,
+  RadioGroup,
+  FormControlLabel,
+  Radio,
 } from "@mui/material";
 import axios from "axios";
 import { useEffect, useState } from "react";
@@ -62,7 +67,16 @@ export default function CreateOrder() {
     severity: "info",
   });
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [onConfirm, setOnConfirm] = useState(() => () => {});
+  const [onConfirm, setOnConfirm] = useState(() => () => { });
+  const [showAddProductModal, setShowAddProductModal] = useState(false);
+  const [exchangeType, setExchangeType] = useState('');
+  const [exchangedProducts, setExchangedProducts] = useState([]);
+  const [exchangeProductName, setExchangeProductName] = useState("");
+  const [exchangeProductQuantity, setExchangeProductQuantity] = useState(1);
+  const [exchangeProductPrice, setExchangeProductPrice] = useState("");
+  const [exchangeProductColor, setExchangeProductColor] = useState("");
+
+
 
   const showConfirmDialog = (message, onConfirmAction) => {
     setConfirmOpen(true);
@@ -126,18 +140,18 @@ export default function CreateOrder() {
       const price = parseFloat(customPrices[product.ID]) || 0;
       return acc + price;
     }, 0);
-  
-    // Apply a 3% fee if the payment method is 'card'
+
     if (paymentMethod === 'Card') {
-      return total * 1.03; // Add 3% to the total
+      return total * 1.03;
     }
-  
+
     return total;
   };
-  
+
 
   const total = calculateTotal();
   console.log("Totali", total);
+  console.log("Exchange:", exchangeType)
 
   const handleCreateOrder = async () => {
     try {
@@ -148,6 +162,7 @@ export default function CreateOrder() {
         AgentID: 1,
         StoreID: 1,
         TurnID: localStorage.getItem("Turn"),
+        Type: exchangeType,
         OrderItems: selectedProducts.map((product) => ({
           ProductID: product.ID,
           Price: customPrices[product.ID],
@@ -156,6 +171,14 @@ export default function CreateOrder() {
           Storage: product.Storage,
         })),
       };
+
+      const exchangeProducts = {
+        ProductName: exchangedProducts.name,
+        ProductPrice: exchangedProducts.price,
+        ProductColor: exchangeProductColor
+      }
+
+      console.log("Exchanged product", exchangeProducts)
 
       // Check for ±100 EUR deviation
       const hasBigPriceDifference = selectedProducts.some((product) => {
@@ -191,39 +214,39 @@ export default function CreateOrder() {
     }
   };
 
-  const handleCreateConfirmed = async () => {
-    try {
-      const orderData = {
-        ClientName: clientName,
-        TotalValue: calculateTotal(),
-        Currency: "EUR",
-        AgentID: 1,
-        StoreID: 1,
-        OrderItems: selectedProducts.map((product) => ({
-          ProductID: product.ID,
-          Price: customPrices[product.ID],
-          ProductName: product.Name,
-          Color: product.Color,
-          Storage: product.Storage,
-        })),
-      };
+  // const handleCreateConfirmed = async () => {
+  //   try {
+  //     const orderData = {
+  //       ClientName: clientName,
+  //       TotalValue: calculateTotal(),
+  //       Currency: "EUR",
+  //       AgentID: 1,
+  //       StoreID: 1,
+  //       OrderItems: selectedProducts.map((product) => ({
+  //         ProductID: product.ID,
+  //         Price: customPrices[product.ID],
+  //         ProductName: product.Name,
+  //         Color: product.Color,
+  //         Storage: product.Storage,
+  //       })),
+  //     };
 
-      const response = await axios.post(
-        "http://localhost:5000/create_order",
-        orderData
-      );
+  //     const response = await axios.post(
+  //       "http://localhost:5000/create_order",
+  //       orderData
+  //     );
 
-      if (response.status === 201) {
-        showSnackbar("Porosia është krijuar me sukses!", "success");
-        navigate("/orders");
-      } else {
-        showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
-      }
-    } catch (error) {
-      console.error("Error creating order:", error);
-      showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
-    }
-  };
+  //     if (response.status === 201) {
+  //       showSnackbar("Porosia është krijuar me sukses!", "success");
+  //       navigate("/orders");
+  //     } else {
+  //       showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
+  //     }
+  //   } catch (error) {
+  //     console.error("Error creating order:", error);
+  //     showSnackbar("Gabim gjatë krijimit të porosisë.", "error");
+  //   }
+  // };
 
   const filteredProducts = products.filter((product) =>
     product.Name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -365,7 +388,6 @@ export default function CreateOrder() {
                             sx={{ width: 100 }}
                           />
                         </TableCell>
-
                         <TableCell>
                           <Tooltip title="Fshije">
                             <IconButton
@@ -381,6 +403,29 @@ export default function CreateOrder() {
                   </TableBody>
                 </Table>
               </TableContainer>
+            )}
+            {exchangedProducts.length > 0 && (
+              <Box mt={4}>
+                <Typography variant="h6">Produkte për Shkëmbim</Typography>
+                <List>
+                  {exchangedProducts.map((prod, index) => (
+                    <Box key={index} display="flex" alignItems="center" justifyContent="space-between" mb={1}>
+                      <Typography>{prod.name} - Sasia: {prod.quantity} - Cmimi: {prod.price}</Typography>
+                      <IconButton
+                        size="small"
+                        color="error"
+                        onClick={() => {
+                          setExchangedProducts(prev =>
+                            prev.filter((_, i) => i !== index)
+                          );
+                        }}
+                      >
+                        <Delete fontSize="small" />
+                      </IconButton>
+                    </Box>
+                  ))}
+                </List>
+              </Box>
             )}
           </Grid>
 
@@ -411,6 +456,25 @@ export default function CreateOrder() {
                 onChange={(e) => setClientName(e.target.value)}
                 sx={{ mb: 2 }}
               />
+              <FormControl component="fieldset" sx={{ mb: 2 }}>
+                <FormLabel>Lloji i Shitjes</FormLabel>
+                <RadioGroup
+                  value={exchangeType}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setExchangeType(val);
+                    if (val === "exchange") {
+                      setShowAddProductModal(true);
+                    } else {
+                      // clear exchanged products when switching back to normal sale
+                      setExchangedProducts([]);
+                    }
+                  }}
+                >
+                  <FormControlLabel value="normal" control={<Radio />} label="Shitje Normale" />
+                  <FormControlLabel value="exchange" control={<Radio />} label="Shkëmbim Produkti" />
+                </RadioGroup>
+              </FormControl>
 
               <TextField
                 fullWidth
@@ -540,6 +604,72 @@ export default function CreateOrder() {
           </Button>
         </DialogActions>
       </Dialog>
+<Dialog open={showAddProductModal} onClose={() => setShowAddProductModal(false)} maxWidth="sm" fullWidth>
+  <DialogTitle>Shto Produkt për Shkëmbim</DialogTitle>
+  <DialogContent>
+    <TextField
+      label="Emri i produktit"
+      fullWidth
+      value={exchangeProductName}
+      onChange={(e) => setExchangeProductName(e.target.value)}
+      sx={{ mt: 2 }}
+    />
+    <TextField
+      label="Sasia"
+      type="number"
+      fullWidth
+      value={exchangeProductQuantity}
+      onChange={(e) => setExchangeProductQuantity(Number(e.target.value))}
+      sx={{ mt: 2 }}
+    />
+    <TextField
+      label="Çmimi"
+      type="number"
+      fullWidth
+      value={exchangeProductPrice}
+      onChange={(e) => setExchangeProductPrice(Number(e.target.value))}
+      sx={{ mt: 2 }}
+    />
+    <TextField
+      label="Ngjyra"
+      fullWidth
+      value={exchangeProductColor}
+      onChange={(e) => setExchangeProductColor(e.target.value)}
+      sx={{ mt: 2 }}
+    />
+  </DialogContent>
+  <DialogActions>
+    <Button onClick={() => setShowAddProductModal(false)} color="secondary">
+      Anulo
+    </Button>
+    <Button
+      onClick={() => {
+        if (exchangeProductName.trim() !== "") {
+          setExchangedProducts((prev) => [
+            ...prev,
+            {
+              name: exchangeProductName,
+              quantity: exchangeProductQuantity,
+              price: exchangeProductPrice,
+              color: exchangeProductColor,
+            },
+          ]);
+          // Clear fields
+          setExchangeProductName("");
+          setExchangeProductQuantity(1);
+          setExchangeProductPrice("");
+          setExchangeProductColor("");
+          setShowAddProductModal(false);
+        }
+      }}
+      color="primary"
+    >
+      Shto
+    </Button>
+  </DialogActions>
+</Dialog>
+
+
     </Container>
   );
 }
