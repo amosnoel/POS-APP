@@ -708,12 +708,14 @@ def get_orders():
             cursor.close()
         if connection:
             connection.close()
+import traceback
 
 @app.route('/close-turn', methods=['POST'])
 def close_turn():
     try:
         data = request.get_json()
         user_id = data.get("userId")
+        print("User", user_id)
 
         conn = get_db_connection()
         with conn.cursor() as cursor:
@@ -726,6 +728,10 @@ def close_turn():
 
             if not turn:
                 return jsonify({"error": "No open turn found"}), 404
+            
+            
+            if not user_id:
+                return jsonify({"error": "Missing userId"}), 400
 
             turn_id = turn["TurnID"]
             turn_balance = turn["Balance"]
@@ -751,6 +757,7 @@ def close_turn():
         return jsonify({"message": "Turn closed successfully"}), 200
 
     except Exception as e:
+        traceback.print_exc()  # 👈 Prints the full traceback to the console
         return jsonify({"error": str(e)}), 500
 
     
