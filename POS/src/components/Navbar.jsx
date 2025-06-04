@@ -53,7 +53,7 @@ export default function Navbar() {
         }}
       >
         <Toolbar>
-          <Box
+          {/* <Box
             component="img"
             src={Logo}
             alt="ECO Market"
@@ -69,7 +69,7 @@ export default function Navbar() {
                 borderColor: "primary.dark",
               },
             }}
-          />
+          /> */}
 
           <Typography
             variant="body1"
@@ -79,7 +79,7 @@ export default function Navbar() {
             fontWeight="bold"
             sx={{ ml: 1, mr: "auto" }}
           >
-            3V Fejzo POS
+            POS APP
           </Typography>
 
           {/* {authenticated && loggedUser && ( */}

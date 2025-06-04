@@ -69,7 +69,7 @@ export default function CreateOrder() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [onConfirm, setOnConfirm] = useState(() => () => { });
   const [showAddProductModal, setShowAddProductModal] = useState(false);
-  const [exchangeType, setExchangeType] = useState('');
+  const [exchangeType, setExchangeType] = useState('normal');
   const [exchangedProducts, setExchangedProducts] = useState([]);
   const [exchangeProductName, setExchangeProductName] = useState("");
   const [exchangeProductQuantity, setExchangeProductQuantity] = useState(1);
@@ -152,6 +152,12 @@ export default function CreateOrder() {
   const total = calculateTotal();
   console.log("Totali", total);
   console.log("Exchange:", exchangeType)
+
+  useEffect(() => {
+  setAmountPaid(calculateTotal().toFixed(2)); // Round to 2 decimal places
+}, [selectedProducts, customPrices, paymentMethod]);
+
+
 
   const handleCreateOrder = async () => {
     try {

@@ -85,6 +85,29 @@ const TurnPage = () => {
     fetchTurnData();
     fetchAllTurns();
   }, []);
+  const [orders, setOrders] = useState([]);
+  const [supplies, setSupplies] = useState([]);
+
+  const fetchOrdersAndSupplies = async () => {
+    try {
+      const resOrders = await axios.get(`http://localhost:5000/turn-details-sales?turnId=${turnData.TurnID}`);
+      const resSupplies = await axios.get(`http://localhost:5000/turn-details?turnId=${turnData.TurnID}`);
+      setOrders(resOrders.data);
+      setSupplies(resSupplies.data);
+    } catch (err) {
+      console.error("Error fetching orders or supplies", err);
+    }
+  };
+
+  useEffect(() => {
+  if (turnData) {
+    fetchOrdersAndSupplies();
+  }
+}, [turnData]);
+
+console.log("Porosite", orders)
+
+
 
   if (loading) return <CircularProgress />;
 
@@ -123,6 +146,7 @@ const TurnPage = () => {
       </Typography>
 
       {turnData ? (
+        <Container>
         <Card sx={{ maxWidth: 500, mt: 2, ml: 3 }}>
           <CardContent>
             <Typography>
@@ -149,6 +173,27 @@ const TurnPage = () => {
             </Button>
           </CardContent>
         </Card>
+        <Typography variant="h6" sx={{ ml: 3, mt: 4 }}>Sales (Shitje)</Typography>
+        {orders.map((order, index) => (
+          <Card key={index} sx={{ maxWidth: 600, mb: 2, ml: 3, borderLeft: '6px solid green' }}>
+            <CardContent>
+              <Typography><strong>Product:</strong> {order.ProductName}</Typography>
+              <Typography><strong>Total:</strong> {order.TotalValue} €</Typography>
+            </CardContent>
+          </Card>
+        ))}
+
+        <Typography variant="h6" sx={{ ml: 3, mt: 4 }}>Purchases (Blerje)</Typography>
+        {supplies.map((supply, index) => (
+          <Card key={index} sx={{ maxWidth: 600, mb: 2, ml: 3, borderLeft: '6px solid red' }}>
+            <CardContent>
+              <Typography><strong>Product:</strong> {supply.ProductName}</Typography>
+              <Typography><strong>Quantity:</strong> {supply.Quantity}</Typography>
+              <Typography><strong>Total Cost:</strong> {supply.TotalCost} €</Typography>
+            </CardContent>
+          </Card>
+        ))}
+        </Container>
       ) : (
         <Typography
           variant="pageHeading"

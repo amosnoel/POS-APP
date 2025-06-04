@@ -51,7 +51,7 @@ const AdminHome = () => {
         <AppSection>
           <AppTile
             title="Përdoruesit"
-            subtitle="3V Fejzo"
+            subtitle="Kompania"
             icon={<People fontSize="large" color="primary" />}
             value="1"
             onClick={() => navigate("/users")}

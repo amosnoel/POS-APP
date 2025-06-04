@@ -640,6 +640,15 @@ def create_order():
                         name, price, "EUR", color, storage, store_id, supply_id
                     ))
 
+                    update_balance_query_turn = """
+                    UPDATE sales_turns
+                    SET Balance = Balance - %s
+                    WHERE TurnID = %s
+                    """
+                    cursor.execute(update_balance_query_turn, (price, turn_id))
+
+
+
         # Update store turn balance
         update_balance_query_turn = """
         UPDATE sales_turns
@@ -810,6 +819,77 @@ def get_all_turns():
         return jsonify({"error": str(e)}), 500
     finally:
         cursor.close()
+        conn.close()
+
+@app.route('/turn-details-sales', methods=['GET'])
+def get_turn_details():
+    turn_id = request.args.get('turnId')
+    if not turn_id:
+        return jsonify({"error": "Missing turnId parameter"}), 400
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            # Get all sales (orders) for the given TurnID
+            cursor.execute("""
+                SELECT * FROM orders
+                WHERE TurnID = %s
+            """, (turn_id,))
+            sales = cursor.fetchall()
+
+            # Get order IDs
+            order_ids = [order['ID'] for order in sales]
+
+            if order_ids:
+                # Prepare placeholders for the IN clause
+                placeholders = ','.join(['%s'] * len(order_ids))
+
+                # Query order items for all orders at once
+                cursor.execute(f"""
+                    SELECT OrderID, ProductName FROM order_item WHERE OrderID IN ({placeholders})
+                """, tuple(order_ids))
+
+                all_products = cursor.fetchall()
+
+                # Group products by OrderID
+                products_by_order = {}
+                for product in all_products:
+                    product_name = product['ProductName']
+                    
+                    if product_name:  # if not None or empty
+                        products_by_order.setdefault(product['OrderID'], []).append(product_name)
+            else:
+                # No orders found, so products list is empty for each order
+                for order in sales:
+                    order['Products'] = []
+        print(all_products)
+
+        return jsonify(sales)
+    finally:
+        conn.close()
+
+
+
+
+
+@app.route('/turn-details', methods=['GET'])
+def get_turn_details_buy():
+    turn_id = request.args.get('turnId')
+    if not turn_id:
+        return jsonify({"error": "Missing turnId parameter"}), 400
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            # Get supplies
+            cursor.execute("""
+                SELECT * FROM supply
+                WHERE TurnID = %s AND Type = 'Exchange'
+            """, (turn_id,))
+            supplies = cursor.fetchall()
+
+        return jsonify(supplies)
+    finally:
         conn.close()
 
 if __name__ == "__main__":
