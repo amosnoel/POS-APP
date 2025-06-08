@@ -162,30 +162,30 @@ export default function CreateOrder() {
   const handleCreateOrder = async () => {
     try {
       const orderData = {
-  ClientName: clientName,
-  TotalValue: calculateTotal(),
-  Currency: "EUR",
-  AgentID: 1,
-  StoreID: 1,
-  TurnID: localStorage.getItem("Turn"),
-  Type: exchangeType,
-  AmountPaid: amountPaid,
-  Status: 'Paid',
-  OrderItems: selectedProducts.map((product) => ({
-    ProductID: product.ID,
-    Price: customPrices[product.ID],
-    ProductName: product.Name,
-    Color: product.Color,
-    Storage: product.Storage,
-  })),
-  ExchangedProducts: exchangedProducts.map((product) => ({
-    ProductName: product.name,
-    Quantity: product.quantity,
-    Price: product.price,
-    Color: product.color,
-    Storeage: '256GB'
-  }))
-};
+        ClientName: clientName,
+        TotalValue: calculateTotal(),
+        Currency: "EUR",
+        AgentID: 1,
+        StoreID: 1,
+        TurnID: localStorage.getItem("Turn"),
+        Type: exchangeType,
+        AmountPaid: amountPaid,
+        Status: 'Paid',
+        OrderItems: selectedProducts.map((product) => ({
+          ProductID: product.ID,
+          Price: customPrices[product.ID],
+          ProductName: product.Name,
+          Color: product.Color,
+          Storage: product.Storage,
+        })),
+        ExchangedProducts: exchangedProducts.map((product) => ({
+          ProductName: product.name,
+          Quantity: product.quantity,
+          Price: product.price,
+          Color: product.color,
+          Storage: '256GB'
+        }))
+      };
 
 
       console.log("Exchanged product")
@@ -229,9 +229,12 @@ export default function CreateOrder() {
       const orderData = {
         ClientName: clientName,
         TotalValue: calculateTotal(),
-        Currency: "EUR",
+        Currency: "EUR", // <-- Add this
         AgentID: 1,
         StoreID: 1,
+        TurnID: localStorage.getItem("Turn"), // <-- Add this
+        Type: exchangeType, // <-- Add this
+        Status: "Paid", // <-- Add this
         AmountPaid: amountPaid,
         OrderItems: selectedProducts.map((product) => ({
           ProductID: product.ID,
@@ -240,7 +243,15 @@ export default function CreateOrder() {
           Color: product.Color,
           Storage: product.Storage,
         })),
+        ExchangedProducts: exchangedProducts.map((product) => ({
+          ProductName: product.name,
+          Quantity: product.quantity,
+          Price: product.price,
+          Color: product.color,
+          Storage: '256GB'
+        }))
       };
+
 
       const response = await axios.post(
         "http://localhost:5000/create_order",
@@ -310,23 +321,6 @@ export default function CreateOrder() {
 
       {/* Add Product / Settings Toolbar */}
       <Container maxWidth="xl">
-        {/* <Toolbar
-          component={Paper}
-          sx={{ mb: 2, display: "flex", justifyContent: "space-between" }}
-        >
-          <Button
-            variant="text"
-            color="primary"
-            startIcon={<Add />}
-            onClick={handleOpenMaterialDialog}
-          >
-            Shto artikull
-          </Button>
-          {/* <Button variant="text" color="primary" endIcon={<Tune />}>
-            Konfigurimet
-          </Button> }
-        </Toolbar> */}
-
         {/* Main Grid */}
         <Grid container spacing={2}>
           {/* Left Panel: Search & Product List */}
@@ -525,66 +519,6 @@ export default function CreateOrder() {
         </Grid>
       </Container>
 
-      {/* Add Product Dialog
-      <Dialog
-        open={materialDialogOpen}
-        onClose={handleCloseMaterialDialog}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogTitle
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <Typography fontSize={24}>Artikujt</Typography>
-          <IconButton size="large" onClick={handleCloseMaterialDialog}>
-            <Clear />
-          </IconButton>
-        </DialogTitle>
-
-        <DialogContent
-          sx={{
-            marginTop: 2,
-            paddingBottom: 4,
-            display: "flex",
-            flexDirection: "column",
-            height: "80vh",
-          }}
-        >
-          <Box display="flex" mb={3}>
-            <TextField
-              fullWidth
-              variant="outlined"
-              placeholder="Kërko artikull..."
-            />
-          </Box>
-
-          <Box overflow="auto" flex={1}>
-            <List>
-              {products.map((product) => (
-                <ListItemButton
-                  key={product.ID}
-                  onClick={() => handleSelectProduct(product)}
-                >
-                  <ListItemText
-                    primary={
-                      <Typography fontWeight="bold">{product.Name}</Typography>
-                    }
-                    secondary={
-                      <Typography variant="body2" color="textSecondary">
-                        Çmimi: {product.Price} {product.Currency}
-                      </Typography>
-                    }
-                  />
-                </ListItemButton>
-              ))}
-            </List>
-          </Box>
-        </DialogContent>
-      </Dialog> */}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={4000}

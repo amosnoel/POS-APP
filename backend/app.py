@@ -551,6 +551,8 @@ def get_product_names():
 
 @app.route('/create_order', methods=['POST'])
 def create_order():
+    connection = None
+    cursor = None
     try:
         data = request.json
         client_name = data.get('ClientName')
@@ -597,7 +599,6 @@ def create_order():
         if order_type.lower() == 'exchange' and exchanged_products:
             total_exchange_value = sum(p['Price'] * p.get('Quantity', 1) for p in exchanged_products)
 
-            # Insert ONE supply record for the whole exchange
             insert_supply_query = """
             INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, Date, AmountDue, AmountPaid, SupplyStat)
             VALUES (%s, %s, %s, %s, NOW(), %s, %s, %s)
@@ -613,7 +614,6 @@ def create_order():
             ))
             supply_id = cursor.lastrowid
 
-            # Insert all exchanged items
             for exchanged in exchanged_products:
                 name = exchanged['ProductName']
                 price = exchanged['Price']
@@ -622,7 +622,6 @@ def create_order():
                 quantity = exchanged.get('Quantity', 1)
 
                 for _ in range(quantity):
-                    # Insert into supply_product
                     insert_supply_product_query = """
                     INSERT INTO supply_products (Name, Price, Currency, Color, Storage, StoreID, SupplierID)
                     VALUES (%s, %s, %s, %s, %s, %s, %s)
@@ -631,7 +630,6 @@ def create_order():
                         name, price, "EUR", color, storage, store_id, supply_id
                     ))
 
-                    # Insert into products
                     insert_product_query = """
                     INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SupplierID)
                     VALUES (%s, %s, %s, %s, %s, %s, %s)
@@ -647,9 +645,6 @@ def create_order():
                     """
                     cursor.execute(update_balance_query_turn, (price, turn_id))
 
-
-
-        # Update store turn balance
         update_balance_query_turn = """
         UPDATE sales_turns
         SET Balance = Balance + %s
@@ -669,10 +664,11 @@ def create_order():
         return jsonify({'message': f'Error creating order: {str(e)}'}), 500
 
     finally:
-        if cursor:
+        if cursor is not None:
             cursor.close()
-        if connection:
+        if connection is not None:
             connection.close()
+
 
 
 @app.route('/orders', methods=['GET'])
@@ -840,40 +836,38 @@ def get_turn_details():
             # Get order IDs
             order_ids = [order['ID'] for order in sales]
 
+            # Default: no products
+            products_by_order = {}
+
             if order_ids:
                 # Prepare placeholders for the IN clause
                 placeholders = ','.join(['%s'] * len(order_ids))
 
                 # Query order items for all orders at once
                 cursor.execute(f"""
-                    SELECT OrderID, ProductName FROM order_item WHERE OrderID IN ({placeholders})
+                    SELECT OrderID, ProductName FROM order_item
+                    WHERE OrderID IN ({placeholders})
                 """, tuple(order_ids))
 
                 all_products = cursor.fetchall()
 
                 # Group products by OrderID
-                products_by_order = {}
                 for product in all_products:
                     product_name = product['ProductName']
-                    
-                    if product_name:  # if not None or empty
+                    if product_name:
                         products_by_order.setdefault(product['OrderID'], []).append(product_name)
-            else:
-                # No orders found, so products list is empty for each order
-                for order in sales:
-                    order['Products'] = []
-        print(all_products)
+
+            # Add 'Products' to each order
+            print(products_by_order)
+            for order in sales:
+                order['Products'] = products_by_order.get(order['ID'], [])
 
         return jsonify(sales)
     finally:
         conn.close()
 
-
-
-
-
 @app.route('/turn-details', methods=['GET'])
-def get_turn_details_buy():
+def get_turn_details_supplies():
     turn_id = request.args.get('turnId')
     if not turn_id:
         return jsonify({"error": "Missing turnId parameter"}), 400
@@ -881,16 +875,43 @@ def get_turn_details_buy():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            # Get supplies
+            # Get all supplies for the given TurnID
             cursor.execute("""
                 SELECT * FROM supply
-                WHERE TurnID = %s AND Type = 'Exchange'
+                WHERE TurnID = %s
             """, (turn_id,))
             supplies = cursor.fetchall()
+
+            # Get supplier IDs from the supplies
+            supplier_ids = [supply['ID'] for supply in supplies]
+
+            products_by_supplier = {}
+
+            if supplier_ids:
+                placeholders = ','.join(['%s'] * len(supplier_ids))
+
+                # Get all supply products by SupplierID
+                cursor.execute(f"""
+                    SELECT SupplierID, Name FROM supply_products
+                    WHERE SupplierID IN ({placeholders})
+                """, tuple(supplier_ids))
+
+                all_supply_products = cursor.fetchall()
+
+                # Group product names by SupplierID
+                for prod in all_supply_products:
+                    product_name = prod['Name']
+                    if product_name:
+                        products_by_supplier.setdefault(prod['SupplierID'], []).append(product_name)
+
+            # Add 'Products' to each supply entry
+            for supply in supplies:
+                supply['Products'] = products_by_supplier.get(supply['ID'], [])
 
         return jsonify(supplies)
     finally:
         conn.close()
+
 
 if __name__ == "__main__":
     app.run(debug=True)

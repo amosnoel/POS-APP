@@ -100,12 +100,12 @@ const TurnPage = () => {
   };
 
   useEffect(() => {
-  if (turnData) {
-    fetchOrdersAndSupplies();
-  }
-}, [turnData]);
+    if (turnData) {
+      fetchOrdersAndSupplies();
+    }
+  }, [turnData]);
 
-console.log("Porosite", orders)
+  console.log("Porosite", orders)
 
 
 
@@ -146,54 +146,95 @@ console.log("Porosite", orders)
       </Typography>
 
       {turnData ? (
-        <Container>
-        <Card sx={{ maxWidth: 500, mt: 2, ml: 3 }}>
-          <CardContent>
-            <Typography>
-              <strong>User ID:</strong> {turnData.UserID}
-            </Typography>
-            <Typography>
-              <strong>Store ID:</strong> {turnData.StoreID}
-            </Typography>
-            <Typography>
-              <strong>Opened At:</strong>{" "}
-              {new Date(turnData.OpenedAt).toLocaleString()}
-            </Typography>
-            <Typography>
-              <strong>Xhiro:</strong>{turnData.Balance} €
-            </Typography>
+        <Container sx={{ display: 'flex', gap: 2, mt: 3, mb: 5, ml: 2, mr: 2 }}>
+          {/* Turn info column */}
+          <Box sx={{ flex: '1 1 25%', minWidth: 350 }}>
+            {turnData && (
+              <Card sx={{ maxWidth: 500, mt: 2, ml: 3 }}>
+                <CardContent>
+                  <Typography color="black"><strong>User ID:</strong> {turnData.UserID}</Typography>
+                  <Typography color="black"><strong>Store ID:</strong> {turnData.StoreID}</Typography>
+                  <Typography color="black">
+                    <strong>Opened At:</strong> {new Date(turnData.OpenedAt).toLocaleString()}
+                  </Typography>
+                  <Typography color="black"><strong>Xhiro:</strong> {turnData.Balance} €</Typography>
 
-            <Button
-              variant="contained"
-              color="error"
-              onClick={closeTurn}
-              sx={{ mt: 2 }}
-            >
-              Close Turn
-            </Button>
-          </CardContent>
-        </Card>
-        <Typography variant="h6" sx={{ ml: 3, mt: 4 }}>Sales (Shitje)</Typography>
-        {orders.map((order, index) => (
-          <Card key={index} sx={{ maxWidth: 600, mb: 2, ml: 3, borderLeft: '6px solid green' }}>
-            <CardContent>
-              <Typography><strong>Product:</strong> {order.ProductName}</Typography>
-              <Typography><strong>Total:</strong> {order.TotalValue} €</Typography>
-            </CardContent>
-          </Card>
-        ))}
+                  <Button
+                    variant="contained"
+                    color="error"
+                    onClick={closeTurn}
+                    sx={{ mt: 2 }}
+                  >
+                    Close Turn
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </Box>
 
-        <Typography variant="h6" sx={{ ml: 3, mt: 4 }}>Purchases (Blerje)</Typography>
-        {supplies.map((supply, index) => (
-          <Card key={index} sx={{ maxWidth: 600, mb: 2, ml: 3, borderLeft: '6px solid red' }}>
-            <CardContent>
-              <Typography><strong>Product:</strong> {supply.ProductName}</Typography>
-              <Typography><strong>Quantity:</strong> {supply.Quantity}</Typography>
-              <Typography><strong>Total Cost:</strong> {supply.TotalCost} €</Typography>
-            </CardContent>
-          </Card>
-        ))}
+          {/* Sales column */}
+          <Box sx={{ flex: '1 1 35%', minWidth: 350 }}>
+            <Typography variant="h6" sx={{ ml: 3, mb: 2, color: 'black' }}>
+              Sales (Shitje)
+            </Typography>
+            {orders.map((order, index) => (
+              <Card
+                key={index}
+                sx={{ maxWidth: 600, mb: 2, ml: 3, borderLeft: '6px solid green' }}
+              >
+                <CardContent>
+                  <Typography color="black"><strong>Total:</strong> {order.TotalValue} €</Typography>
+                  <Typography sx={{ mt: 1 }} color="black"><strong>Products:</strong></Typography>
+                  <ul style={{ margin: 0, paddingLeft: 20 }}>
+                    {order.Products && order.Products.length > 0 ? (
+                      order.Products.map((productName, i) => (
+                        <li key={i}>
+                          <Typography color="black">{productName}</Typography>
+                        </li>
+                      ))
+                    ) : (
+                      <li>
+                        <Typography color="text.secondary">No products</Typography>
+                      </li>
+                    )}
+                  </ul>
+                </CardContent>
+              </Card>
+            ))}
+          </Box>
+
+          {/* Purchases column */}
+          <Box sx={{ flex: '1 1 35%', minWidth: 350 }}>
+            <Typography variant="h6" sx={{ ml: 3, mb: 2, color: 'black' }}>
+              Purchases (Blerje)
+            </Typography>
+            {supplies.map((supply, index) => (
+              <Card
+                key={index}
+                sx={{ maxWidth: 600, mb: 2, ml: 3, borderLeft: '6px solid red' }}
+              >
+                <CardContent>
+                  <Typography color="black"><strong>Total:</strong> {supply.SupplyValue} €</Typography>
+                  <Typography sx={{mt: 1}} color="black"><strong>Products:</strong></Typography>
+                  <ul style={{margin: 0, paddingLeft: 20 }}>
+                    {supply.Products && supply.Products.length > 0 ? (
+                      supply.Products.map((Name, i) => (
+                        <li key={i}>
+                          <Typography color="black">{Name}</Typography>
+                        </li>
+                      ))
+                    ) : (
+                      <li>
+                        <Typography color="text.secondary">No products found</Typography>
+                      </li>
+                    )}
+                  </ul>
+                </CardContent>
+              </Card>
+            ))}
+          </Box>
         </Container>
+
       ) : (
         <Typography
           variant="pageHeading"
