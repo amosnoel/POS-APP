@@ -75,6 +75,7 @@ export default function CreateOrder() {
   const [exchangeProductQuantity, setExchangeProductQuantity] = useState(1);
   const [exchangeProductPrice, setExchangeProductPrice] = useState("");
   const [exchangeProductColor, setExchangeProductColor] = useState("");
+  const [status, setStatus] = useState("Paid")
 
 
 
@@ -157,7 +158,13 @@ export default function CreateOrder() {
   setAmountPaid(calculateTotal().toFixed(2)); // Round to 2 decimal places
 }, [selectedProducts, customPrices, paymentMethod]);
 
-
+  const handleUpdateStatus = () => {
+    if (total !== amountPaid) {
+      setStatus("Unpaid");
+    } else {
+      setStatus("Paid");
+    }
+  };
 
   const handleCreateOrder = async () => {
     try {
@@ -170,7 +177,7 @@ export default function CreateOrder() {
         TurnID: localStorage.getItem("Turn"),
         Type: exchangeType,
         AmountPaid: amountPaid,
-        Status: 'Paid',
+        Status: status,
         OrderItems: selectedProducts.map((product) => ({
           ProductID: product.ID,
           Price: customPrices[product.ID],
