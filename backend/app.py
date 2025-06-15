@@ -645,12 +645,25 @@ def create_order():
                     """
                     cursor.execute(update_balance_query_turn, (price, turn_id))
 
-        update_balance_query_turn = """
-        UPDATE sales_turns
-        SET Balance = Balance + %s
-        WHERE TurnID = %s
-        """
-        cursor.execute(update_balance_query_turn, (total_value, turn_id))
+       # Set status to "Unpaid" if amount paid is less than total value
+        # if amount_paid != total_value:
+        #     status = "Unpaid"
+        #     update_status_query = """
+        #     UPDATE orders
+        #     SET Status = %s
+        #     WHERE OrderID = %s
+        #     """
+        #     cursor.execute(update_status_query, (status, order_id))
+
+        # else:
+            # Only add to sales_turns balance if fully paid
+            update_balance_query_turn = """
+            UPDATE sales_turns
+            SET Balance = Balance + %s
+            WHERE TurnID = %s
+            """
+            cursor.execute(update_balance_query_turn, (total_value, turn_id))
+
 
         connection.commit()
         return jsonify({'message': 'Order created successfully!'}), 201
