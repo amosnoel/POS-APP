@@ -62,8 +62,8 @@ def login():
         else:
             # Insert a new turn
             cursor.execute("""
-                INSERT INTO sales_turns (UserID, StoreID, OpenedAt, Balance)
-                VALUES (%s, %s, NOW(), 0)
+                INSERT INTO sales_turns (UserID, StoreID, OpenedAt, Balance, Status)
+                VALUES (%s, %s, NOW(), 0, 'Open')
             """, (user_id, store_id))
             conn.commit()
 
@@ -600,7 +600,7 @@ def create_order():
             total_exchange_value = sum(p['Price'] * p.get('Quantity', 1) for p in exchanged_products)
 
             insert_supply_query = """
-            INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, Date, AmountDue, AmountPaid, SupplyStat)
+            INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, Date, AmountDue, AmountPaid, SupplyStat, TurnID, Type)
             VALUES (%s, %s, %s, %s, NOW(), %s, %s, %s)
             """
             cursor.execute(insert_supply_query, (
@@ -611,6 +611,8 @@ def create_order():
                 0,
                 total_exchange_value,
                 "Paid",
+                turn_id,
+                'Exchange'
             ))
             supply_id = cursor.lastrowid
 
@@ -657,12 +659,12 @@ def create_order():
 
         # else:
             # Only add to sales_turns balance if fully paid
-            update_balance_query_turn = """
-            UPDATE sales_turns
-            SET Balance = Balance + %s
-            WHERE TurnID = %s
-            """
-            cursor.execute(update_balance_query_turn, (total_value, turn_id))
+        update_balance_query_turn = """
+        UPDATE sales_turns
+        SET Balance = Balance + %s
+        WHERE TurnID = %s
+        """
+        cursor.execute(update_balance_query_turn, (total_value, turn_id))
 
 
         connection.commit()
@@ -726,43 +728,47 @@ def get_orders():
             cursor.close()
         if connection:
             connection.close()
-import traceback
 
 @app.route('/close-turn', methods=['POST'])
 def close_turn():
+    print("✅ /close-turn was hit!")
+
     try:
         data = request.get_json()
+        print("🔍 Raw request data:", data)
+
+        if not data or "userId" not in data:
+            print("❌ Missing userId in request body")
+            return jsonify({"error": "Missing userId"}), 400
+
         user_id = data.get("userId")
-        print("User", user_id)
+        print("👤 userId received:", user_id)
 
         conn = get_db_connection()
         with conn.cursor() as cursor:
-            # Find open turn and get its balance and StoreID
             cursor.execute("""
                 SELECT TurnID, Balance, StoreID FROM sales_turns 
                 WHERE UserID = %s AND Status = 'Open'
             """, (user_id,))
             turn = cursor.fetchone()
+            print("📦 Query result for open turn:", turn)
 
             if not turn:
+                print("❌ No open turn found for user:", user_id)
                 return jsonify({"error": "No open turn found"}), 404
-            
-            
-            if not user_id:
-                return jsonify({"error": "Missing userId"}), 400
 
             turn_id = turn["TurnID"]
             turn_balance = turn["Balance"]
             store_id = turn["StoreID"]
 
-            # Close the turn
+            print(f"✅ Found open turn: TurnID={turn_id}, Balance={turn_balance}, StoreID={store_id}")
+
             cursor.execute("""
                 UPDATE sales_turns 
                 SET Status = 'Closed', ClosedAt = NOW() 
                 WHERE TurnID = %s
             """, (turn_id,))
 
-            # Add the turn's balance to the store's balance
             cursor.execute("""
                 UPDATE stores 
                 SET Balance = Balance + %s 
@@ -772,10 +778,12 @@ def close_turn():
             conn.commit()
 
         conn.close()
+        print("✅ Turn closed successfully")
         return jsonify({"message": "Turn closed successfully"}), 200
 
     except Exception as e:
-        traceback.print_exc()  # 👈 Prints the full traceback to the console
+        print("❌ Exception occurred during close-turn:")
+        traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
     
@@ -925,6 +933,12 @@ def get_turn_details_supplies():
     finally:
         conn.close()
 
+# Debug: print all registered routes
+print("\n📍 Registered Routes:")
+for rule in app.url_map.iter_rules():
+    print(f"{rule} → methods: {rule.methods}")
+
+
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True, port=5000)

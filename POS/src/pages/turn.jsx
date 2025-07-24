@@ -28,17 +28,30 @@ const TurnPage = () => {
     message: "",
     severity: "success",
   });
+  const [orders, setOrders] = useState([]);
+  const [supplies, setSupplies] = useState([]);
   const user = localStorage.getItem("ID");
   const navigate = useNavigate();
 
   const fetchTurnData = async () => {
     try {
+      console.log("🔄 Fetching current turn for user:", user);
       const res = await axios.get(
         `http://localhost:5000/current-turn?userId=${user}`
       );
+      console.log("✅ Current turn response:", res.data);
       setTurnData(res.data.turn);
     } catch (error) {
-      console.error("Failed to fetch current turn:", error);
+      console.error("❌ Failed to fetch current turn:", error.message);
+      if (error.response) {
+        console.log("📦 Error response data:", error.response.data);
+        console.log("📡 Status:", error.response.status);
+      }
+      setSnackbar({
+        open: true,
+        message: "Gabim gjatë marrjes së të dhënave të turnit aktiv.",
+        severity: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -46,68 +59,132 @@ const TurnPage = () => {
 
   const fetchAllTurns = async () => {
     try {
+      console.log("🔄 Fetching all turns for user:", user);
       const res = await axios.get(
         `http://localhost:5000/all-turns?userId=${user}`
       );
+      console.log("✅ All turns response:", res.data);
       setAllTurns(res.data.turns || []);
     } catch (error) {
-      console.error("Failed to fetch all turns:", error);
+      console.error("❌ Failed to fetch all turns:", error.message);
+      if (error.response) {
+        console.log("📦 Error response data:", error.response.data);
+        console.log("📡 Status:", error.response.status);
+      }
+      setSnackbar({
+        open: true,
+        message: "Gabim gjatë marrjes së historikut të turneve.",
+        severity: "error",
+      });
+    }
+  };
+
+  const fetchOrdersAndSupplies = async () => {
+    if (!turnData?.TurnID) {
+      console.warn("⚠️ Nuk ka turn të hapur për të marrë të dhëna.");
+      return;
+    }
+
+    try {
+      console.log("🔄 Fetching orders and supplies for TurnID:", turnData.TurnID);
+      const resOrders = await axios.get(
+        `http://localhost:5000/turn-details-sales?turnId=${turnData.TurnID}`
+      );
+      const resSupplies = await axios.get(
+        `http://localhost:5000/turn-details?turnId=${turnData.TurnID}`
+      );
+      console.log("✅ Orders:", resOrders.data);
+      console.log("✅ Supplies:", resSupplies.data);
+      setOrders(resOrders.data);
+      setSupplies(resSupplies.data);
+    } catch (err) {
+      console.error("❌ Error fetching orders or supplies:", err.message);
+      if (err.response) {
+        console.log("📦 Error response data:", err.response.data);
+        console.log("📡 Status:", err.response.status);
+      }
+      setSnackbar({
+        open: true,
+        message: "Gabim gjatë marrjes së porosive ose furnizimeve për këtë turn.",
+        severity: "error",
+      });
     }
   };
 
   const closeTurn = async () => {
     try {
-      await axios.post(`http://localhost:5000/close-turn`, { userId: user });
+      console.log("🔐 Attempting to close turn for user:", user);
+      const response = await axios.post(
+        "http://localhost:5000/close-turn",
+        { userId: user },
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      );
+      console.log("✅ Backend response:", response.data);
       setSnackbar({
         open: true,
         message: "Turn closed successfully.",
         severity: "success",
       });
+
       setTurnData(null);
-      localStorage.removeItem("name")
-      localStorage.removeItem("ID")
-      localStorage.removeItem("StoreID")
-      localStorage.removeItem("role")
-      navigate("/")
-      window.location.reload()
+      localStorage.removeItem("name");
+      localStorage.removeItem("ID");
+      localStorage.removeItem("StoreID");
+      localStorage.removeItem("role");
+
       fetchAllTurns(); // Refresh all turns
+      navigate("/");
+      window.location.reload();
     } catch (error) {
-      console.error("Failed to close turn:", error);
+      console.error("❌ Failed to close turn:", error.message);
+      if (error.response) {
+        console.log("📦 Error response data:", error.response.data);
+        console.log("📡 Status:", error.response.status);
+      } else {
+        console.log("⚠️ No response from backend");
+      }
+
+      let errorMessage = "Gabim gjatë mbylljes së turnit.";
+
+      if (error.response?.status === 404) {
+        errorMessage = "Nuk u gjet asnjë turn aktiv për të mbyllur.";
+      } else if (error.response?.status === 400) {
+        errorMessage = "Kërkesa nuk përmban userId.";
+      }
+
       setSnackbar({
         open: true,
-        message: "Error closing turn.",
+        message: errorMessage,
         severity: "error",
       });
     }
   };
 
   useEffect(() => {
+    if (!user) {
+      console.warn("⚠️ Nuk u gjet ID e përdoruesit në localStorage.");
+      setSnackbar({
+        open: true,
+        message: "Nuk u gjet ID e përdoruesit.",
+        severity: "warning",
+      });
+      setLoading(false);
+      return;
+    }
+
     fetchTurnData();
     fetchAllTurns();
   }, []);
-  const [orders, setOrders] = useState([]);
-  const [supplies, setSupplies] = useState([]);
-
-  const fetchOrdersAndSupplies = async () => {
-    try {
-      const resOrders = await axios.get(`http://localhost:5000/turn-details-sales?turnId=${turnData.TurnID}`);
-      const resSupplies = await axios.get(`http://localhost:5000/turn-details?turnId=${turnData.TurnID}`);
-      setOrders(resOrders.data);
-      setSupplies(resSupplies.data);
-    } catch (err) {
-      console.error("Error fetching orders or supplies", err);
-    }
-  };
 
   useEffect(() => {
     if (turnData) {
       fetchOrdersAndSupplies();
     }
   }, [turnData]);
-
-  console.log("Porosite", orders)
-
-
 
   if (loading) return <CircularProgress />;
 
@@ -134,6 +211,7 @@ const TurnPage = () => {
           Turnet
         </Typography>
       </Toolbar>
+
       <Typography
         variant="pageHeading"
         component="h4"
@@ -146,45 +224,57 @@ const TurnPage = () => {
       </Typography>
 
       {turnData ? (
-        <Container sx={{ display: 'flex', gap: 2, mt: 3, mb: 5, ml: 2, mr: 2 }}>
-          {/* Turn info column */}
-          <Box sx={{ flex: '1 1 25%', minWidth: 350 }}>
-            {turnData && (
-              <Card sx={{ maxWidth: 500, mt: 2, ml: 3 }}>
-                <CardContent>
-                  <Typography color="black"><strong>User ID:</strong> {turnData.UserID}</Typography>
-                  <Typography color="black"><strong>Store ID:</strong> {turnData.StoreID}</Typography>
-                  <Typography color="black">
-                    <strong>Opened At:</strong> {new Date(turnData.OpenedAt).toLocaleString()}
-                  </Typography>
-                  <Typography color="black"><strong>Xhiro:</strong> {turnData.Balance} €</Typography>
+        <Container sx={{ display: "flex", gap: 2, mt: 3, mb: 5, ml: 2, mr: 2 }}>
+          <Box sx={{ flex: "1 1 25%", minWidth: 350 }}>
+            <Card sx={{ maxWidth: 500, mt: 2, ml: 3 }}>
+              <CardContent>
+                <Typography color="black">
+                  <strong>User ID:</strong> {turnData.UserID}
+                </Typography>
+                <Typography color="black">
+                  <strong>Store ID:</strong> {turnData.StoreID}
+                </Typography>
+                <Typography color="black">
+                  <strong>Opened At:</strong>{" "}
+                  {new Date(turnData.OpenedAt).toLocaleString()}
+                </Typography>
+                <Typography color="black">
+                  <strong>Xhiro:</strong> {turnData.Balance} €
+                </Typography>
 
-                  <Button
-                    variant="contained"
-                    color="error"
-                    onClick={closeTurn}
-                    sx={{ mt: 2 }}
-                  >
-                    Close Turn
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
+                <Button
+                  variant="contained"
+                  color="error"
+                  onClick={closeTurn}
+                  sx={{ mt: 2 }}
+                >
+                  Close Turn
+                </Button>
+              </CardContent>
+            </Card>
           </Box>
 
-          {/* Sales column */}
-          <Box sx={{ flex: '1 1 35%', minWidth: 350 }}>
-            <Typography variant="h6" sx={{ ml: 3, mb: 2, color: 'black' }}>
+          <Box sx={{ flex: "1 1 35%", minWidth: 350 }}>
+            <Typography variant="h6" sx={{ ml: 3, mb: 2, color: "black" }}>
               Sales (Shitje)
             </Typography>
             {orders.map((order, index) => (
               <Card
                 key={index}
-                sx={{ maxWidth: 600, mb: 2, ml: 3, borderLeft: '6px solid green' }}
+                sx={{
+                  maxWidth: 600,
+                  mb: 2,
+                  ml: 3,
+                  borderLeft: "6px solid green",
+                }}
               >
                 <CardContent>
-                  <Typography color="black"><strong>Total:</strong> {order.TotalValue} €</Typography>
-                  <Typography sx={{ mt: 1 }} color="black"><strong>Products:</strong></Typography>
+                  <Typography color="black">
+                    <strong>Total:</strong> {order.TotalValue} €
+                  </Typography>
+                  <Typography sx={{ mt: 1 }} color="black">
+                    <strong>Products:</strong>
+                  </Typography>
                   <ul style={{ margin: 0, paddingLeft: 20 }}>
                     {order.Products && order.Products.length > 0 ? (
                       order.Products.map((productName, i) => (
@@ -194,7 +284,9 @@ const TurnPage = () => {
                       ))
                     ) : (
                       <li>
-                        <Typography color="text.secondary">No products</Typography>
+                        <Typography color="text.secondary">
+                          No products
+                        </Typography>
                       </li>
                     )}
                   </ul>
@@ -203,20 +295,28 @@ const TurnPage = () => {
             ))}
           </Box>
 
-          {/* Purchases column */}
-          <Box sx={{ flex: '1 1 35%', minWidth: 350 }}>
-            <Typography variant="h6" sx={{ ml: 3, mb: 2, color: 'black' }}>
+          <Box sx={{ flex: "1 1 35%", minWidth: 350 }}>
+            <Typography variant="h6" sx={{ ml: 3, mb: 2, color: "black" }}>
               Purchases (Blerje)
             </Typography>
             {supplies.map((supply, index) => (
               <Card
                 key={index}
-                sx={{ maxWidth: 600, mb: 2, ml: 3, borderLeft: '6px solid red' }}
+                sx={{
+                  maxWidth: 600,
+                  mb: 2,
+                  ml: 3,
+                  borderLeft: "6px solid red",
+                }}
               >
                 <CardContent>
-                  <Typography color="black"><strong>Total:</strong> {supply.SupplyValue} €</Typography>
-                  <Typography sx={{mt: 1}} color="black"><strong>Products:</strong></Typography>
-                  <ul style={{margin: 0, paddingLeft: 20 }}>
+                  <Typography color="black">
+                    <strong>Total:</strong> {supply.SupplyValue} €
+                  </Typography>
+                  <Typography sx={{ mt: 1 }} color="black">
+                    <strong>Products:</strong>
+                  </Typography>
+                  <ul style={{ margin: 0, paddingLeft: 20 }}>
                     {supply.Products && supply.Products.length > 0 ? (
                       supply.Products.map((Name, i) => (
                         <li key={i}>
@@ -225,7 +325,9 @@ const TurnPage = () => {
                       ))
                     ) : (
                       <li>
-                        <Typography color="text.secondary">No products found</Typography>
+                        <Typography color="text.secondary">
+                          No products found
+                        </Typography>
                       </li>
                     )}
                   </ul>
@@ -234,7 +336,6 @@ const TurnPage = () => {
             ))}
           </Box>
         </Container>
-
       ) : (
         <Typography
           variant="pageHeading"

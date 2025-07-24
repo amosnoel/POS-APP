@@ -4,7 +4,6 @@ import {
   Delete,
   Inventory2,
   Payment,
-  Payments,
 } from "@mui/icons-material";
 import {
   Alert,
@@ -42,40 +41,53 @@ export default function SupplyPage() {
   const [paymentDue, setPaymentDue] = useState(0);
   const [loading, setLoading] = useState(true);
   const [stores, setStores] = useState([]);
+  const [exchangeRates, setExchangeRates] = useState({});
   const [addSupplyOpen, setAddSupplyOpen] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState(0);
   const [isPaySupplyOpen, setIsPaySupplyOpen] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
   const [supplierProducts, setSupplierProducts] = useState([]);
-  const [balance, setBalance] = useState(null)
+  const [balance, setBalance] = useState(null);
   const [supplierProductsModalOpen, setSupplierProductsModalOpen] =
     useState(false);
+
   const [newSupply, setNewSupply] = useState({
     supplierName: "",
-    supplyCurrency: "",
+    supplyCurrency: "EUR",
     storeSupplied: 0,
     date: "",
     products: [],
   });
+
   const [newProduct, setNewProduct] = useState({
     name: "",
     price: 0,
-    currency: "",
+    currency: "EUR",
     color: "",
     storage: "",
   });
+
   const [formTabValue, setFormTabValue] = useState(0);
   const [snackbar, setSnackbar] = useState({
     open: false,
     message: "",
-    severity: "success", // 'success' | 'error' | 'warning' | 'info'
+    severity: "success",
   });
+
+  const supportedCurrencies = ["EUR", "USD", "GBP", "CHF", "ALL"];
+
   const handleAddProduct = () => {
     setNewSupply((prev) => ({
       ...prev,
       products: [...prev.products, newProduct],
     }));
-    setNewProduct({ name: "", price: 0, currency: "", color: "", storage: "" });
+    setNewProduct({
+      name: "",
+      price: 0,
+      currency: newSupply.supplyCurrency,
+      color: "",
+      storage: "",
+    });
   };
 
   const handleRemoveProduct = (index) => {
@@ -85,116 +97,140 @@ export default function SupplyPage() {
     }));
   };
 
-  useEffect(() => {
-    const fetchStores = async () => {
-      try {
-        const res = await axios.get("http://127.0.0.1:5000/stores");
-        setStores(res.data); // Assuming res.data is an array of stores like [{ id, name }]
-      } catch (err) {
-        console.error("Failed to fetch stores", err);
+const fetchExchangeRates = async () => {
+  try {
+    const response = await axios.get(
+      "https://api.currencylayer.com/live",
+      {
+        params: {
+          access_key: "a73d1dcacb4e245dfb03ed929fed53ff", // Replace this with your real key
+        },
       }
-    };
-    fetchStores();
+    );
+
+    if (response.data && response.data.success) {
+      const usdRates = response.data.quotes;
+      // Convert from USD to each currency
+      const rates = {};
+      Object.keys(usdRates).forEach((key) => {
+        const currency = key.replace("USD", "");
+        rates[currency] = usdRates[key];
+      });
+      // Now rates['EUR'], rates['ALL'], etc.
+      setExchangeRates(rates);
+      console.log("Converted Rates:", rates);
+    } else {
+      console.error("CurrencyLayer Error:", response.data.error);
+    }
+  } catch (err) {
+    console.error("Failed to fetch exchange rates", err);
+  }
+};
+
+
+  useEffect(() => {
+    fetchExchangeRates();
+    axios.get("http://localhost:5000/stores")
+      .then((res) => setStores(res.data))
+      .catch((err) => console.error("Failed to fetch stores", err));
   }, []);
 
-  //   const handleSubmit = () => {
-  //     // Handle submission (POST to your API)
-  //     console.log(newSupply);
-  //     setAddSupplyOpen(false);
-  //   };
-
-  const handleSubmit = async () => {
-    try {
-      // Calculate total supply value
-      const totalValue = newSupply.products.reduce(
-        (acc, product) => acc + Number(product.price),
-        0
-      );
-
-      // Prepare final data to send
-      const finalData = {
-        ...newSupply,
-        supplyValue: totalValue,
-      };
-
-      await axios.post("http://localhost:5000/supply", finalData);
-      window.location.reload(); // Refresh the page
-    } catch (error) {
-      console.error("Error adding supply:", error);
-    }
-  };
-
-  // console.log(formTabValue);
-  // console.log("Form data", newSupply);
-
   useEffect(() => {
-    const fetchSupplies = async () => {
-      try {
-        const response = await axios.get("http://localhost:5000/supply"); // Replace with your backend URL
+    axios.get("http://localhost:5000/supply")
+      .then((response) => {
         setSupplies(response.data);
-        // Assuming the response.data is an array of supplies/suppliers
         const dueAmounts = {};
-
-        // Loop over each supplier and calculate payment due
         response.data.forEach((supply) => {
           dueAmounts[supply.ID] = supply.AmountDue;
         });
-        // console.log("Amont Due", dueAmounts);
         setPaymentDue(dueAmounts);
-      } catch (error) {
-        console.error("Error fetching supplies:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchSupplies();
+      })
+      .catch((error) => console.error("Error fetching supplies:", error))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    const fetchStores = async () => {
-      try {
-        const res = await axios.get("http://127.0.0.1:5000/stores");
-        setStores(res.data); // Assuming res.data is an array of stores like [{ id, name }]
-      } catch (err) {
-        console.error("Failed to fetch stores", err);
-      }
-    };
-    fetchStores();
+    axios.get("http://localhost:5000/balance")
+      .then((res) => setBalance(res.data))
+      .catch((err) => console.error("Error fetching balance:", err));
   }, []);
 
-  // const paySupply = async () => {
-  //   console.log(paymentAmount)
-  // }
-
-  const storeId = localStorage.getItem("StoreID"); // Or get it from your auth context
-
-const paySupply = async () => {
-  if (!selectedSupplier || !storeId) {
-    console.error("Missing supplier or store ID");
+  const handleSubmit = async () => {
+  if (Object.keys(exchangeRates).length === 0) {
+    console.error("Exchange rates not loaded yet!");
+    setSnackbar({
+      open: true,
+      message: "Kurset e këmbimit nuk janë ngarkuar ende.",
+      severity: "error",
+    });
     return;
   }
 
   try {
-    const response = await axios.post(
-      `http://localhost:5000/supply-samount-paid?supplier=${selectedSupplier.ID}&store=${storeId}`,
-      { amountPaid: paymentAmount }
-    );
-
-    setSnackbar({
-      severity: "success",
-      message: "Pagesa u krye me sukses!",
-      open: true,
+    let totalInEUR = 0;
+    const convertedProducts = newSupply.products.map((product) => {
+      const rate = exchangeRates[product.currency];
+      if (!rate) {
+        throw new Error(`Missing exchange rate for: ${product.currency}`);
+        console.log(rate)
+      }
+      const priceInEUR = product.price / rate;
+      totalInEUR += priceInEUR;
+      return { ...product, priceInEUR };
     });
 
-    setTimeout(() => {
-      window.location.reload();
-    }, 2000);
+    const finalData = {
+      ...newSupply,
+      supplyValue: totalInEUR.toFixed(2),
+      products: convertedProducts,
+    };
+
+    await axios.post("http://localhost:5000/supply", finalData);
+
+    setSnackbar({
+      open: true,
+      message: "Furnizimi u shtua me sukses!",
+      severity: "success",
+    });
+
+    setTimeout(() => window.location.reload(), 1500);
   } catch (error) {
-    console.error("Payment failed:", error);
+    console.error("Error adding supply:", error);
+    setSnackbar({
+      open: true,
+      message: "Gabim gjatë shtimit të furnizimit.",
+      severity: "error",
+    });
   }
 };
 
+  const storeId = localStorage.getItem("StoreID");
+
+  const paySupply = async () => {
+    if (!selectedSupplier || !storeId) {
+      console.error("Missing supplier or store ID");
+      return;
+    }
+
+    try {
+      await axios.post(
+        `http://localhost:5000/supply-samount-paid?supplier=${selectedSupplier.ID}&store=${storeId}`,
+        { amountPaid: paymentAmount }
+      );
+
+      setSnackbar({
+        severity: "success",
+        message: "Pagesa u krye me sukses!",
+        open: true,
+      });
+
+      setTimeout(() => {
+        window.location.reload();
+      }, 2000);
+    } catch (error) {
+      console.error("Payment failed:", error);
+    }
+  };
 
   const handleOpenSupplyPay = (supply) => {
     setIsPaySupplyOpen(true);
@@ -213,22 +249,6 @@ const paySupply = async () => {
       console.error("Error fetching supplier's products:", error);
     }
   };
-
-  useEffect(() => {
-    axios.get('http://localhost:5000/balance')
-      .then(response => {
-        setBalance(response.data);
-      })
-      .catch(error => {
-        console.error('Error fetching balance:', error);
-      });
-  }, []);
-
-  console.log("Produktet", supplierProducts);
-
-  // console.log("Dyqanet: ", stores);
-  // console.log("Pagesa", paymentAmount);
-  // console.log("Supplier: ", selectedSupplier);
 
   return (
     <>
@@ -407,18 +427,23 @@ const paySupply = async () => {
                     setNewSupply({ ...newSupply, supplierName: e.target.value })
                   }
                 />
-                <TextField
-                  label="Monedha"
-                  fullWidth
-                  margin="dense"
-                  value={newSupply.supplyCurrency}
-                  onChange={(e) =>
-                    setNewSupply({
-                      ...newSupply,
-                      supplyCurrency: e.target.value,
-                    })
-                  }
-                />
+                 <TextField
+        label="Monedha"
+        fullWidth
+        margin="dense"
+        select
+        value={newSupply.supplyCurrency}
+        onChange={(e) =>
+          setNewSupply({ ...newSupply, supplyCurrency: e.target.value })
+        }
+      >
+        {supportedCurrencies.map((cur) => (
+          <MenuItem key={cur} value={cur}>
+            {cur}
+          </MenuItem>
+        ))}
+      </TextField>
+
                 <TextField
                   select
                   label="Zgjedh Dyqanin"
@@ -466,14 +491,21 @@ const paySupply = async () => {
                   }
                 />
                 <TextField
-                  label="Monedha"
-                  fullWidth
-                  margin="dense"
-                  value={newProduct.currency}
-                  onChange={(e) =>
-                    setNewProduct({ ...newProduct, currency: e.target.value })
-                  }
-                />
+        label="Monedha"
+        fullWidth
+        select
+        margin="dense"
+        value={newProduct.currency}
+        onChange={(e) =>
+          setNewProduct({ ...newProduct, currency: e.target.value })
+        }
+      >
+        {supportedCurrencies.map((cur) => (
+          <MenuItem key={cur} value={cur}>
+            {cur}
+          </MenuItem>
+        ))}
+      </TextField>
                 <TextField
                   label="Ngjyra"
                   fullWidth
