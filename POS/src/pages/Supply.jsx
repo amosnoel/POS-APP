@@ -97,35 +97,35 @@ export default function SupplyPage() {
     }));
   };
 
-const fetchExchangeRates = async () => {
-  try {
-    const response = await axios.get(
-      "https://api.currencylayer.com/live",
-      {
-        params: {
-          access_key: "a73d1dcacb4e245dfb03ed929fed53ff", // Replace this with your real key
-        },
-      }
-    );
+  const fetchExchangeRates = async () => {
+    try {
+      const response = await axios.get(
+        "https://api.currencylayer.com/live",
+        {
+          params: {
+            access_key: "a73d1dcacb4e245dfb03ed929fed53ff", // Replace this with your real key
+          },
+        }
+      );
 
-    if (response.data && response.data.success) {
-      const usdRates = response.data.quotes;
-      // Convert from USD to each currency
-      const rates = {};
-      Object.keys(usdRates).forEach((key) => {
-        const currency = key.replace("USD", "");
-        rates[currency] = usdRates[key];
-      });
-      // Now rates['EUR'], rates['ALL'], etc.
-      setExchangeRates(rates);
-      console.log("Converted Rates:", rates);
-    } else {
-      console.error("CurrencyLayer Error:", response.data.error);
+      if (response.data && response.data.success) {
+        const usdRates = response.data.quotes;
+        // Convert from USD to each currency
+        const rates = {};
+        Object.keys(usdRates).forEach((key) => {
+          const currency = key.replace("USD", "");
+          rates[currency] = usdRates[key];
+        });
+        // Now rates['EUR'], rates['ALL'], etc.
+        setExchangeRates(rates);
+        console.log("Converted Rates:", rates);
+      } else {
+        console.error("CurrencyLayer Error:", response.data.error);
+      }
+    } catch (err) {
+      console.error("Failed to fetch exchange rates", err);
     }
-  } catch (err) {
-    console.error("Failed to fetch exchange rates", err);
-  }
-};
+  };
 
 
   useEffect(() => {
@@ -156,53 +156,53 @@ const fetchExchangeRates = async () => {
   }, []);
 
   const handleSubmit = async () => {
-  if (Object.keys(exchangeRates).length === 0) {
-    console.error("Exchange rates not loaded yet!");
-    setSnackbar({
-      open: true,
-      message: "Kurset e këmbimit nuk janë ngarkuar ende.",
-      severity: "error",
-    });
-    return;
-  }
+    if (Object.keys(exchangeRates).length === 0) {
+      console.error("Exchange rates not loaded yet!");
+      setSnackbar({
+        open: true,
+        message: "Kurset e këmbimit nuk janë ngarkuar ende.",
+        severity: "error",
+      });
+      return;
+    }
 
-  try {
-    let totalInEUR = 0;
-    const convertedProducts = newSupply.products.map((product) => {
-      const rate = exchangeRates[product.currency];
-      if (!rate) {
-        throw new Error(`Missing exchange rate for: ${product.currency}`);
-        console.log(rate)
-      }
-      const priceInEUR = product.price / rate;
-      totalInEUR += priceInEUR;
-      return { ...product, priceInEUR };
-    });
+    try {
+      let totalInEUR = 0;
+      const convertedProducts = newSupply.products.map((product) => {
+        const rate = exchangeRates[product.currency];
+        if (!rate) {
+          throw new Error(`Missing exchange rate for: ${product.currency}`);
+          console.log(rate)
+        }
+        const priceInEUR = product.price / rate;
+        totalInEUR += priceInEUR;
+        return { ...product, priceInEUR };
+      });
 
-    const finalData = {
-      ...newSupply,
-      supplyValue: totalInEUR.toFixed(2),
-      products: convertedProducts,
-    };
+      const finalData = {
+        ...newSupply,
+        supplyValue: totalInEUR.toFixed(2),
+        products: convertedProducts,
+      };
 
-    await axios.post("http://localhost:5000/supply", finalData);
+      await axios.post("http://localhost:5000/supply", finalData);
 
-    setSnackbar({
-      open: true,
-      message: "Furnizimi u shtua me sukses!",
-      severity: "success",
-    });
+      setSnackbar({
+        open: true,
+        message: "Furnizimi u shtua me sukses!",
+        severity: "success",
+      });
 
-    setTimeout(() => window.location.reload(), 1500);
-  } catch (error) {
-    console.error("Error adding supply:", error);
-    setSnackbar({
-      open: true,
-      message: "Gabim gjatë shtimit të furnizimit.",
-      severity: "error",
-    });
-  }
-};
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (error) {
+      console.error("Error adding supply:", error);
+      setSnackbar({
+        open: true,
+        message: "Gabim gjatë shtimit të furnizimit.",
+        severity: "error",
+      });
+    }
+  };
 
   const storeId = localStorage.getItem("StoreID");
 
@@ -250,6 +250,29 @@ const fetchExchangeRates = async () => {
     }
   };
 
+  const handleDownloadExcel = async () => {
+    try {
+      const response = await axios.get("http://localhost:5000/export-supply-excel", {
+        responseType: "blob", // Important for downloading files
+      });
+
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", "paid_supplies.xlsx");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      console.error("Failed to download Excel:", error);
+      setSnackbar({
+        open: true,
+        message: "Gabim gjatë shkarkimit të Excel-it",
+        severity: "error",
+      });
+    }
+  };
+
   return (
     <>
       <Container
@@ -284,6 +307,15 @@ const fetchExchangeRates = async () => {
           >
             Furnizim i ri
           </Button>
+          <Button
+            variant="outlined"
+            color="primary"
+            sx={{ ml: 2 }}
+            onClick={handleDownloadExcel}
+          >
+            Shkarko Excel
+          </Button>
+
         </Toolbar>
         <Box
           display="flex"
@@ -427,22 +459,22 @@ const fetchExchangeRates = async () => {
                     setNewSupply({ ...newSupply, supplierName: e.target.value })
                   }
                 />
-                 <TextField
-        label="Monedha"
-        fullWidth
-        margin="dense"
-        select
-        value={newSupply.supplyCurrency}
-        onChange={(e) =>
-          setNewSupply({ ...newSupply, supplyCurrency: e.target.value })
-        }
-      >
-        {supportedCurrencies.map((cur) => (
-          <MenuItem key={cur} value={cur}>
-            {cur}
-          </MenuItem>
-        ))}
-      </TextField>
+                <TextField
+                  label="Monedha"
+                  fullWidth
+                  margin="dense"
+                  select
+                  value={newSupply.supplyCurrency}
+                  onChange={(e) =>
+                    setNewSupply({ ...newSupply, supplyCurrency: e.target.value })
+                  }
+                >
+                  {supportedCurrencies.map((cur) => (
+                    <MenuItem key={cur} value={cur}>
+                      {cur}
+                    </MenuItem>
+                  ))}
+                </TextField>
 
                 <TextField
                   select
@@ -491,21 +523,21 @@ const fetchExchangeRates = async () => {
                   }
                 />
                 <TextField
-        label="Monedha"
-        fullWidth
-        select
-        margin="dense"
-        value={newProduct.currency}
-        onChange={(e) =>
-          setNewProduct({ ...newProduct, currency: e.target.value })
-        }
-      >
-        {supportedCurrencies.map((cur) => (
-          <MenuItem key={cur} value={cur}>
-            {cur}
-          </MenuItem>
-        ))}
-      </TextField>
+                  label="Monedha"
+                  fullWidth
+                  select
+                  margin="dense"
+                  value={newProduct.currency}
+                  onChange={(e) =>
+                    setNewProduct({ ...newProduct, currency: e.target.value })
+                  }
+                >
+                  {supportedCurrencies.map((cur) => (
+                    <MenuItem key={cur} value={cur}>
+                      {cur}
+                    </MenuItem>
+                  ))}
+                </TextField>
                 <TextField
                   label="Ngjyra"
                   fullWidth

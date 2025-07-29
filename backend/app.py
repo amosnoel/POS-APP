@@ -4,6 +4,11 @@ import pymysql
 from pymysql.cursors import DictCursor
 import logging
 import traceback
+import pandas as pd
+from flask import send_file
+import io
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
 # import mariadb
 
 app = Flask(__name__)
@@ -933,10 +938,159 @@ def get_turn_details_supplies():
     finally:
         conn.close()
 
-# Debug: print all registered routes
-print("\n📍 Registered Routes:")
-for rule in app.url_map.iter_rules():
-    print(f"{rule} → methods: {rule.methods}")
+@app.route('/export-supply-excel', methods=['GET'])
+def export_paid_supplies_with_products():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT 
+            s.ID AS SupplyID,
+            s.SupplierName,
+            s.Date,
+            s.SupplyCurrency,
+            s.SupplyValue,
+            p.Name AS ProductName,
+            p.Price,
+            p.Currency AS ProductCurrency,
+            p.Color,
+            p.Storage
+        FROM supply s
+        JOIN supply_products p ON s.ID = p.SupplierID
+        WHERE s.SupplyStat = 'paid'
+        ORDER BY s.ID
+    """)
+
+    rows = cursor.fetchall()
+    columns = [desc[0] for desc in cursor.description]
+    df = pd.DataFrame(rows, columns=columns)
+
+    total_value = df['SupplyValue'].sum()
+    total_row = pd.DataFrame([{
+        'SupplierName': 'TOTAL',
+        'SupplyValue': total_value
+    }])
+
+    df_total = pd.concat([df, total_row], ignore_index=True)
+
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        df_total.to_excel(writer, index=False, sheet_name="Paid Supplies")
+        workbook = writer.book
+        worksheet = writer.sheets["Paid Supplies"]
+
+        # Define styles
+        header_font = Font(bold=True, color="FFFFFF")
+        header_fill = PatternFill("solid", fgColor="4F81BD")
+        total_fill = PatternFill("solid", fgColor="D9E1F2")
+        zebra_fill = PatternFill("solid", fgColor="F2F2F2")
+        center_alignment = Alignment(horizontal="center", vertical="center")
+        border = Border(left=Side(style='thin'),
+                        right=Side(style='thin'),
+                        top=Side(style='thin'),
+                        bottom=Side(style='thin'))
+
+        # Apply styles
+        for col_num, column_title in enumerate(df_total.columns, 1):
+            cell = worksheet.cell(row=1, column=col_num)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = center_alignment
+            cell.border = border
+
+        for row in range(2, worksheet.max_row + 1):
+            for col in range(1, worksheet.max_column + 1):
+                cell = worksheet.cell(row=row, column=col)
+                cell.border = border
+                if row % 2 == 0:
+                    cell.fill = zebra_fill
+                if row == worksheet.max_row:
+                    cell.fill = total_fill
+                    cell.font = Font(bold=True)
+
+        # Auto-adjust column widths
+        for col in worksheet.columns:
+            max_length = max(len(str(cell.value)) if cell.value else 0 for cell in col)
+            adjusted_width = (max_length + 2)
+            worksheet.column_dimensions[get_column_letter(col[0].column)].width = adjusted_width
+
+    output.seek(0)
+    return send_file(output, download_name="paid_supplies_styled.xlsx", as_attachment=True)
+
+@app.route('/export-stock-excel', methods=['GET'])
+def export_stock_excel():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT 
+            p.ID,
+            p.Name,
+            p.Price,
+            p.Currency,
+            p.Color,
+            p.Storage,
+            s.StoreName,
+            sp.SupplierName
+        FROM products p
+        LEFT JOIN stores s ON p.StoreID = s.StoreID
+        LEFT JOIN supply sp ON p.SupplierID = sp.ID
+        ORDER BY p.ID
+    """)
+
+    rows = cursor.fetchall()
+    columns = [desc[0] for desc in cursor.description]
+    df = pd.DataFrame(rows, columns=columns)
+
+    # Optional: add total number of products
+    total_row = pd.DataFrame([{
+        "Name": "TOTAL PRODUCTS",
+        "ID": len(df)
+    }])
+    df_total = pd.concat([df, total_row], ignore_index=True)
+
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        df_total.to_excel(writer, index=False, sheet_name="Stock")
+
+        # Styling
+        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+        from openpyxl.utils import get_column_letter
+
+        ws = writer.sheets["Stock"]
+
+        header_font = Font(bold=True, color="FFFFFF")
+        header_fill = PatternFill("solid", fgColor="4F81BD")
+        zebra_fill = PatternFill("solid", fgColor="F9F9F9")
+        total_fill = PatternFill("solid", fgColor="DDEBF7")
+        border = Border(left=Side(style='thin'),
+                        right=Side(style='thin'),
+                        top=Side(style='thin'),
+                        bottom=Side(style='thin'))
+
+        for col_num, col_name in enumerate(df_total.columns, 1):
+            cell = ws.cell(row=1, column=col_num)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = Alignment(horizontal="center")
+            cell.border = border
+
+        for row in range(2, ws.max_row + 1):
+            for col in range(1, ws.max_column + 1):
+                cell = ws.cell(row=row, column=col)
+                cell.border = border
+                if row % 2 == 0:
+                    cell.fill = zebra_fill
+                if row == ws.max_row:
+                    cell.fill = total_fill
+                    cell.font = Font(bold=True)
+
+        for col in ws.columns:
+            max_len = max(len(str(cell.value or "")) for cell in col)
+            ws.column_dimensions[get_column_letter(col[0].column)].width = max_len + 2
+
+    output.seek(0)
+    return send_file(output, download_name="stock.xlsx", as_attachment=True)
 
 
 

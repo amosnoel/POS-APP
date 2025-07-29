@@ -111,6 +111,26 @@ export default function ProductsPage() {
     }
   };
 
+  const handleDownloadStock = async () => {
+  try {
+    const response = await axios.get("http://localhost:5000/export-stock-excel", {
+      responseType: "blob",
+    });
+
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", "stock.xlsx");
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } catch (err) {
+    console.error("Error downloading stock:", err);
+    alert("Gabim gjatë shkarkimit të Excel-it.");
+  }
+};
+
+
   return (
     <Container
       maxWidth={false}
@@ -133,6 +153,15 @@ export default function ProductsPage() {
         >
           Produktet
         </Typography>
+        <Button
+  variant="contained"
+  color="success"
+  sx={{ ml: "auto", fontWeight: "bold" }}
+  onClick={handleDownloadStock}
+>
+  Shkarko Stokun
+</Button>
+
       </Toolbar>
       {loading ? (
         <CircularProgress />
