@@ -67,8 +67,8 @@ def login():
         else:
             # Insert a new turn
             cursor.execute("""
-                INSERT INTO sales_turns (UserID, StoreID, OpenedAt, Balance, Status)
-                VALUES (%s, %s, NOW(), 0, 'Open')
+                INSERT INTO sales_turns (UserID, StoreID, OpenedAt, Balance, Status, ALL_Balance)
+                VALUES (%s, %s, NOW(), 0, 'Open', 0)
             """, (user_id, store_id))
             conn.commit()
 
@@ -664,12 +664,23 @@ def create_order():
 
         # else:
             # Only add to sales_turns balance if fully paid
-        update_balance_query_turn = """
-        UPDATE sales_turns
-        SET Balance = Balance + %s
-        WHERE TurnID = %s
-        """
-        cursor.execute(update_balance_query_turn, (total_value, turn_id))
+        # Update the correct balance column based on currency
+        if currency.upper() == "EUR":
+            update_balance_query = """
+            UPDATE sales_turns
+            SET Balance = Balance + %s
+            WHERE TurnID = %s
+            """
+        elif currency.upper() == "ALL":
+            update_balance_query = """
+            UPDATE sales_turns
+            SET ALL_Balance = ALL_Balance + %s
+            WHERE TurnID = %s
+            """
+        else:
+            return jsonify({'message': 'Unsupported currency'}), 400
+
+        cursor.execute(update_balance_query, (total_value, turn_id))
 
 
         connection.commit()
@@ -752,7 +763,7 @@ def close_turn():
         conn = get_db_connection()
         with conn.cursor() as cursor:
             cursor.execute("""
-                SELECT TurnID, Balance, StoreID FROM sales_turns 
+                SELECT TurnID, Balance, ALL_Balance, StoreID FROM sales_turns 
                 WHERE UserID = %s AND Status = 'Open'
             """, (user_id,))
             turn = cursor.fetchone()
@@ -764,6 +775,7 @@ def close_turn():
 
             turn_id = turn["TurnID"]
             turn_balance = turn["Balance"]
+            ALL_Balance = turn["ALL_Balance"]
             store_id = turn["StoreID"]
 
             print(f"✅ Found open turn: TurnID={turn_id}, Balance={turn_balance}, StoreID={store_id}")
@@ -779,6 +791,12 @@ def close_turn():
                 SET Balance = Balance + %s 
                 WHERE StoreID = %s
             """, (turn_balance, store_id))
+
+            cursor.execute("""
+                UPDATE stores 
+                SET ALL_Balance = ALL_Balance + %s 
+                WHERE StoreID = %s
+            """, (ALL_Balance, store_id))
 
             conn.commit()
 

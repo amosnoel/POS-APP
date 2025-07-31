@@ -239,7 +239,10 @@ const TurnPage = () => {
                   {new Date(turnData.OpenedAt).toLocaleString()}
                 </Typography>
                 <Typography color="black">
-                  <strong>Xhiro:</strong> {turnData.Balance} €
+                  <strong>Xhiro EUR:</strong> {turnData.Balance} €
+                </Typography>
+                <Typography color="black">
+                  <strong>Xhiro ALL:</strong> {turnData.ALL_Balance} ALL
                 </Typography>
 
                 <Button
@@ -270,7 +273,7 @@ const TurnPage = () => {
               >
                 <CardContent>
                   <Typography color="black">
-                    <strong>Total:</strong> {order.TotalValue} €
+                    <strong>Total:</strong> {order.TotalValue} {order.Currency}
                   </Typography>
                   <Typography sx={{ mt: 1 }} color="black">
                     <strong>Products:</strong>

@@ -76,8 +76,9 @@ export default function CreateOrder() {
   const [exchangeProductPrice, setExchangeProductPrice] = useState("");
   const [exchangeProductColor, setExchangeProductColor] = useState("");
   const [status, setStatus] = useState("Paid")
+  const [currency, setCurrency] = useState("EUR");
 
-
+ console.log(currency)
 
   const showConfirmDialog = (message, onConfirmAction) => {
     setConfirmOpen(true);
@@ -171,7 +172,7 @@ export default function CreateOrder() {
       const orderData = {
         ClientName: clientName,
         TotalValue: calculateTotal(),
-        Currency: "EUR",
+        Currency: currency,
         AgentID: 1,
         StoreID: 1,
         TurnID: localStorage.getItem("Turn"),
@@ -236,7 +237,7 @@ export default function CreateOrder() {
       const orderData = {
         ClientName: clientName,
         TotalValue: calculateTotal(),
-        Currency: "EUR", // <-- Add this
+        Currency: currency, // <-- Add this
         AgentID: 1,
         StoreID: 1,
         TurnID: localStorage.getItem("Turn"), // <-- Add this
@@ -512,14 +513,29 @@ export default function CreateOrder() {
                 <MenuItem value="Cash">Cash</MenuItem>
                 <MenuItem value="Card">Kartë</MenuItem>
               </TextField>
+              <TextField
+  select
+  fullWidth
+  label="Monedha"
+  variant="outlined"
+  size="small"
+  value={currency}
+  onChange={(e) => setCurrency(e.target.value)}
+  sx={{ mb: 2 }}
+>
+  <MenuItem value="EUR">EUR (€)</MenuItem>
+  <MenuItem value="ALL">ALL (ALL)</MenuItem>
+</TextField>
+
 
               <Box mt={3}>
                 <Typography variant="subtitle1" fontWeight="bold">
                   Totali:
                 </Typography>
                 <Typography variant="h5" color="primary">
-                  {calculateTotal().toFixed(2)} €
-                </Typography>
+  {calculateTotal().toFixed(2)} {currency}
+</Typography>
+
               </Box>
             </Paper>
           </Grid>

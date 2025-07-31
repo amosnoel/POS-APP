@@ -175,7 +175,8 @@ export default function StoresPage() {
                 <TableCell>NR</TableCell>
                 <TableCell>Emri</TableCell>
                 <TableCell>Vendndodhja</TableCell>
-                <TableCell>Balanca</TableCell>
+                <TableCell>Balanca EUR</TableCell>
+                <TableCell>Balanca ALL</TableCell>
                 <TableCell></TableCell>
               </TableRow>
             </TableHead>
@@ -186,6 +187,7 @@ export default function StoresPage() {
                   <TableCell>{store.StoreName}</TableCell>
                   <TableCell>{store.Location}</TableCell>
                   <TableCell>{store.Balance}</TableCell>
+                  <TableCell>{store.ALL_Balance}</TableCell>
                   <TableCell>
                   <IconButton 
                   key={store.id}
