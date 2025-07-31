@@ -107,6 +107,20 @@ def get_total_balance():
         return jsonify(total)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+    
+@app.route('/ALL_balance', methods=['GET'])
+def get_total_ALLbalance():
+    try:
+        connection = get_db_connection()
+        with connection.cursor() as cursor:
+            sql = "SELECT SUM(ALL_Balance) AS total_ALL_balance FROM stores"
+            cursor.execute(sql)
+            result = cursor.fetchone()
+            total = result['total_ALL_balance'] or 0
+        connection.close()
+        return jsonify(total)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route('/stores', methods=['GET'])
 def get_stores_bal():
@@ -339,16 +353,14 @@ def get_dueamount_by_supplier():
 @app.route('/supply-samount-paid', methods=['POST'])
 def update_amount_paid():
     try:
-        # Get supplier ID and store ID from request
         supplier_id = request.args.get('supplier')
-        store_id = request.args.get('store')  # You must pass this from frontend
+        store_id = request.args.get('store')
         data = request.get_json()
         amount_paid = data.get('amountPaid')
 
         if not supplier_id or not store_id or amount_paid is None:
             return jsonify({"error": "Supplier ID, store ID and amountPaid are required"}), 400
 
-        # Convert amountPaid to float
         try:
             amount_paid = float(amount_paid)
         except ValueError:
@@ -356,50 +368,63 @@ def update_amount_paid():
 
         connection = get_db_connection()
         with connection.cursor() as cursor:
-            # 1. Check the store balance
-            cursor.execute("SELECT Balance FROM stores WHERE StoreID = %s", (store_id,))
-            store = cursor.fetchone()
-            if not store:
-                return jsonify({"error": "Store not found"}), 404
-
-            store_balance = float(store["Balance"])
-            if store_balance < amount_paid:
-                return jsonify({"error": "Insufficient store balance"}), 400
-
-            # 2. Fetch the current supply values
-            cursor.execute("SELECT AmountPaid, AmountDue FROM supply WHERE ID = %s", (supplier_id,))
+            # 1. Fetch the currency of the supply
+            cursor.execute("SELECT AmountPaid, AmountDue, SupplyCurrency FROM supply WHERE ID = %s", (supplier_id,))
             supply = cursor.fetchone()
             if not supply:
                 return jsonify({"error": "Supplier not found"}), 404
 
             current_amount_paid = float(supply["AmountPaid"])
             current_amount_due = float(supply["AmountDue"])
-            new_amount_due = current_amount_due - amount_paid
+            currency = supply["SupplyCurrency"]
 
+            new_amount_due = current_amount_due - amount_paid
             if new_amount_due < 0:
                 return jsonify({"error": "Amount paid exceeds amount due"}), 400
 
-            # 3. Update supply payment info
+            # 2. Fetch the store balances
+            cursor.execute("SELECT Balance, ALL_Balance FROM stores WHERE StoreID = %s", (store_id,))
+            store = cursor.fetchone()
+            if not store:
+                return jsonify({"error": "Store not found"}), 404
+
+            store_balance = float(store["Balance"])
+            store_all_balance = float(store["ALL_Balance"])
+
+            # 3. Check balance and update the correct one based on currency
+            if currency == "ALL":
+                if store_all_balance < amount_paid:
+                    return jsonify({"error": "Insufficient ALL_Balance"}), 400
+                new_all_balance = store_all_balance - amount_paid
+                cursor.execute("""
+                    UPDATE stores SET ALL_Balance = %s WHERE StoreID = %s
+                """, (new_all_balance, store_id))
+
+            elif currency == "EUR":
+                if store_balance < amount_paid:
+                    return jsonify({"error": "Insufficient Balance"}), 400
+                new_balance = store_balance - amount_paid
+                cursor.execute("""
+                    UPDATE stores SET Balance = %s WHERE StoreID = %s
+                """, (new_balance, store_id))
+
+            else:
+                return jsonify({"error": f"Unsupported currency: {currency}"}), 400
+
+            # 4. Update supply table
             cursor.execute("""
                 UPDATE supply 
                 SET AmountPaid = %s, AmountDue = %s 
                 WHERE ID = %s
             """, (current_amount_paid + amount_paid, new_amount_due, supplier_id))
 
-            # 4. Update store balance
-            cursor.execute("""
-                UPDATE stores 
-                SET Balance = %s 
-                WHERE StoreID = %s
-            """, (store_balance - amount_paid, store_id))
-
-            # 5. Optional: Update supply status
+            # 5. Optional: mark as Paid if due is 0
             if new_amount_due == 0:
                 cursor.execute("UPDATE supply SET SupplyStat = 'Paid' WHERE ID = %s", (supplier_id,))
 
             connection.commit()
-        connection.close()
 
+        connection.close()
         return jsonify({"message": "Payment and store balance updated successfully"}), 200
 
     except Exception as e:
@@ -983,14 +1008,19 @@ def export_paid_supplies_with_products():
     columns = [desc[0] for desc in cursor.description]
     df = pd.DataFrame(rows, columns=columns)
 
-    total_value = df['SupplyValue'].sum()
-    total_row = pd.DataFrame([{
-        'SupplierName': 'TOTAL',
-        'SupplyValue': total_value
-    }])
+    # Calculate separate totals
+    total_all = df[df['SupplyCurrency'] == 'ALL']['SupplyValue'].sum()
+    total_eur = df[df['SupplyCurrency'] == 'EUR']['SupplyValue'].sum()
 
-    df_total = pd.concat([df, total_row], ignore_index=True)
+    # Create total rows for each currency
+    total_rows = pd.DataFrame([
+        {'SupplierName': 'TOTAL ALL', 'SupplyValue': total_all},
+        {'SupplierName': 'TOTAL EUR', 'SupplyValue': total_eur}
+    ])
 
+    df_total = pd.concat([df, total_rows], ignore_index=True)
+
+    # Create Excel file
     output = io.BytesIO()
     with pd.ExcelWriter(output, engine='openpyxl') as writer:
         df_total.to_excel(writer, index=False, sheet_name="Paid Supplies")
@@ -1008,7 +1038,7 @@ def export_paid_supplies_with_products():
                         top=Side(style='thin'),
                         bottom=Side(style='thin'))
 
-        # Apply styles
+        # Style header
         for col_num, column_title in enumerate(df_total.columns, 1):
             cell = worksheet.cell(row=1, column=col_num)
             cell.font = header_font
@@ -1016,20 +1046,22 @@ def export_paid_supplies_with_products():
             cell.alignment = center_alignment
             cell.border = border
 
+        # Style rows
         for row in range(2, worksheet.max_row + 1):
             for col in range(1, worksheet.max_column + 1):
                 cell = worksheet.cell(row=row, column=col)
                 cell.border = border
                 if row % 2 == 0:
                     cell.fill = zebra_fill
-                if row == worksheet.max_row:
+                # Highlight total rows
+                if worksheet.cell(row=row, column=2).value in ["TOTAL ALL", "TOTAL EUR"]:
                     cell.fill = total_fill
                     cell.font = Font(bold=True)
 
         # Auto-adjust column widths
         for col in worksheet.columns:
             max_length = max(len(str(cell.value)) if cell.value else 0 for cell in col)
-            adjusted_width = (max_length + 2)
+            adjusted_width = max_length + 2
             worksheet.column_dimensions[get_column_letter(col[0].column)].width = adjusted_width
 
     output.seek(0)
