@@ -606,8 +606,8 @@ def create_order():
 
         # Insert the main order
         insert_order_query = """
-        INSERT INTO orders (ClientName, TotalValue, Currency, AgentID, StoreID, TurnID, AmountPaid, Status)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO orders (ClientName, TotalValue, Currency, AgentID, StoreID, TurnID, AmountPaid, Status, OrderDate)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
         """
         cursor.execute(insert_order_query, (client_name, total_value, currency, agent_id, store_id, turn_id, amount_paid, status))
         order_id = cursor.lastrowid
@@ -738,7 +738,7 @@ def get_orders():
 
         # Fetch all orders from the database
         fetch_orders_query = """
-        SELECT o.ID, o.ClientName, o.TotalValue, o.Currency, o.AgentID, o.StoreID, o.AmountPaid, o.Status
+        SELECT o.ID, o.ClientName, o.TotalValue, o.Currency, o.AgentID, o.StoreID, o.AmountPaid, o.Status, o.OrderDate
         FROM orders o
         """
         cursor.execute(fetch_orders_query)

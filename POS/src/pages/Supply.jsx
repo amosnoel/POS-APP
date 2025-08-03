@@ -52,6 +52,8 @@ export default function SupplyPage() {
   const [supplierProductsModalOpen, setSupplierProductsModalOpen] =
     useState(false);
   const [currency, setCurrency] = useState("EUR")
+  const [duplicateCount, setDuplicateCount] = useState(1);
+
 
   const [newSupply, setNewSupply] = useState({
     supplierName: "",
@@ -80,19 +82,26 @@ export default function SupplyPage() {
 
   const supportedCurrencies = ["EUR", "USD", "GBP", "CHF", "ALL"];
 
-  const handleAddProduct = () => {
-    setNewSupply((prev) => ({
-      ...prev,
-      products: [...prev.products, newProduct],
-    }));
-    setNewProduct({
-      name: "",
-      price: 0,
-      currency: newSupply.supplyCurrency,
-      color: "",
-      storage: "",
-    });
-  };
+const handleAddProduct = () => {
+  const newProducts = Array.from({ length: duplicateCount }, () => ({
+    ...newProduct,
+  }));
+
+  setNewSupply((prevSupply) => ({
+    ...prevSupply,
+    products: [...prevSupply.products, ...newProducts],
+  }));
+
+  setNewProduct({
+    name: "",
+    price: 0,
+    currency: currency,
+    color: "",
+    storage: "",
+  });
+  setDuplicateCount(1); // Reset count
+};
+
 
   const handleRemoveProduct = (index) => {
     setNewSupply((prev) => ({
@@ -488,6 +497,15 @@ export default function SupplyPage() {
                     })
                   }
                 />
+                <TextField
+  label="Numri i produkteve"
+  type="number"
+  fullWidth
+  margin="dense"
+  value={duplicateCount}
+  onChange={(e) => setDuplicateCount(Number(e.target.value))}
+/>
+
                 <TextField
                   label="Monedha"
                   fullWidth

@@ -83,7 +83,9 @@ export default function Orders() {
         const storeMatch = filters.store === "" || stores.find((s) => s.StoreID === order.StoreID)?.StoreName === filters.store;
         const statusMatch = filters.status === "" || order.Status.toLowerCase() === filters.status.toLowerCase();
         const salesmanMatch = filters.salesman === "" || users.find((u) => u.ID === order.AgentID)?.Name === filters.salesman;
-        const dateMatch = !filters.date || order.Date?.slice(0, 10) === dayjs(filters.date).format("YYYY-MM-DD");
+const dateMatch =
+    !filters.date ||
+    (order.OrderDate && dayjs(order.OrderDate).isSame(dayjs(filters.date), 'day'));
 
         return clientMatch && storeMatch && statusMatch && salesmanMatch && dateMatch;
     });
