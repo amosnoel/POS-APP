@@ -42,6 +42,9 @@ import {
   RadioGroup,
   FormControlLabel,
   Radio,
+  Card,
+  CardContent,
+  Divider
 } from "@mui/material";
 import axios from "axios";
 import { useEffect, useState } from "react";
@@ -78,7 +81,8 @@ export default function CreateOrder() {
   const [status, setStatus] = useState("Paid")
   const [currency, setCurrency] = useState("EUR");
 
- console.log(currency)
+  console.log(currency)
+  console.log("paguar", amountPaid)
 
   const showConfirmDialog = (message, onConfirmAction) => {
     setConfirmOpen(true);
@@ -116,10 +120,24 @@ export default function CreateOrder() {
       showSnackbar("Ky produkt është shtuar tashmë!", "warning");
       return;
     }
+
+    // Automatically set the currency to the product's currency if it's the first product,
+    // or if all selected products have the same currency.
+    if (
+      selectedProducts.length === 0 ||
+      selectedProducts.every((p) => p.Currency === product.Currency)
+    ) {
+      setCurrency(product.Currency);
+    } else {
+      showSnackbar("Produktet kanë monedha të ndryshme!", "warning");
+      return; // prevent adding mixed-currency products
+    }
+
     setSelectedProducts((prev) => [...prev, { ...product }]);
     setCustomPrices((prev) => ({ ...prev, [product.ID]: product.Price }));
     handleCloseMaterialDialog();
   };
+
 
   const handlePriceChange = (productId, newPrice) => {
     const originalPrice = products.find((p) => p.ID === productId)?.Price;
@@ -156,8 +174,8 @@ export default function CreateOrder() {
   console.log("Exchange:", exchangeType)
 
   useEffect(() => {
-  setAmountPaid(calculateTotal().toFixed(2)); // Round to 2 decimal places
-}, [selectedProducts, customPrices, paymentMethod]);
+    setAmountPaid(calculateTotal().toFixed(2)); // Round to 2 decimal places
+  }, [selectedProducts, customPrices, paymentMethod]);
 
   const handleUpdateStatus = () => {
     if (total !== amountPaid) {
@@ -381,6 +399,7 @@ export default function CreateOrder() {
                   <TableHead>
                     <TableRow>
                       <TableCell>Emri i produktit</TableCell>
+                      <TableCell>Memoria</TableCell>
                       <TableCell>Çmimi</TableCell>
                       <TableCell>Veprime</TableCell>
                     </TableRow>
@@ -390,6 +409,7 @@ export default function CreateOrder() {
                     {selectedProducts.map((product) => (
                       <TableRow key={product.ID}>
                         <TableCell>{product.Name}</TableCell>
+                        <TableCell>{product.Storage}</TableCell>
                         <TableCell>
                           <TextField
                             type="number"
@@ -419,25 +439,37 @@ export default function CreateOrder() {
             )}
             {exchangedProducts.length > 0 && (
               <Box mt={4}>
-                <Typography variant="h6">Produkte për Shkëmbim</Typography>
-                <List>
+                <Typography variant="h5" fontWeight="bold" gutterBottom>
+                  Produkte për Shkëmbim
+                </Typography>
+
+                <Grid container spacing={2}>
                   {exchangedProducts.map((prod, index) => (
-                    <Box key={index} display="flex" alignItems="center" justifyContent="space-between" mb={1}>
-                      <Typography>{prod.name} - Sasia: {prod.quantity} - Cmimi: {prod.price}</Typography>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        onClick={() => {
-                          setExchangedProducts(prev =>
-                            prev.filter((_, i) => i !== index)
-                          );
-                        }}
-                      >
-                        <Delete fontSize="small" />
-                      </IconButton>
-                    </Box>
+                    <Grid item xs={12} key={index}>
+                      <Card variant="outlined" sx={{ borderRadius: 2, boxShadow: 1 }}>
+                        <CardContent sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <Box>
+                            <Typography variant="subtitle1" fontWeight={600}>
+                              {prod.name}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              Sasia: {prod.quantity} | Çmimi: {prod.price}
+                            </Typography>
+                          </Box>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            onClick={() => {
+                              setExchangedProducts(prev => prev.filter((_, i) => i !== index));
+                            }}
+                          >
+                            <Delete />
+                          </IconButton>
+                        </CardContent>
+                      </Card>
+                    </Grid>
                   ))}
-                </List>
+                </Grid>
               </Box>
             )}
           </Grid>
@@ -514,18 +546,18 @@ export default function CreateOrder() {
                 <MenuItem value="Card">Kartë</MenuItem>
               </TextField>
               <TextField
-  select
-  fullWidth
-  label="Monedha"
-  variant="outlined"
-  size="small"
-  value={currency}
-  onChange={(e) => setCurrency(e.target.value)}
-  sx={{ mb: 2 }}
->
-  <MenuItem value="EUR">EUR (€)</MenuItem>
-  <MenuItem value="ALL">ALL (ALL)</MenuItem>
-</TextField>
+                select
+                fullWidth
+                label="Monedha"
+                variant="outlined"
+                size="small"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                sx={{ mb: 2 }}
+              >
+                <MenuItem value="EUR">EUR (€)</MenuItem>
+                <MenuItem value="ALL">ALL (ALL)</MenuItem>
+              </TextField>
 
 
               <Box mt={3}>
@@ -533,8 +565,8 @@ export default function CreateOrder() {
                   Totali:
                 </Typography>
                 <Typography variant="h5" color="primary">
-  {calculateTotal().toFixed(2)} {currency}
-</Typography>
+                  {calculateTotal().toFixed(2)} {currency}
+                </Typography>
 
               </Box>
             </Paper>
@@ -572,70 +604,70 @@ export default function CreateOrder() {
           </Button>
         </DialogActions>
       </Dialog>
-<Dialog open={showAddProductModal} onClose={() => setShowAddProductModal(false)} maxWidth="sm" fullWidth>
-  <DialogTitle>Shto Produkt për Shkëmbim</DialogTitle>
-  <DialogContent>
-    <TextField
-      label="Emri i produktit"
-      fullWidth
-      value={exchangeProductName}
-      onChange={(e) => setExchangeProductName(e.target.value)}
-      sx={{ mt: 2 }}
-    />
-    <TextField
-      label="Sasia"
-      type="number"
-      fullWidth
-      value={exchangeProductQuantity}
-      onChange={(e) => setExchangeProductQuantity(Number(e.target.value))}
-      sx={{ mt: 2 }}
-    />
-    <TextField
-      label="Çmimi"
-      type="number"
-      fullWidth
-      value={exchangeProductPrice}
-      onChange={(e) => setExchangeProductPrice(Number(e.target.value))}
-      sx={{ mt: 2 }}
-    />
-    <TextField
-      label="Ngjyra"
-      fullWidth
-      value={exchangeProductColor}
-      onChange={(e) => setExchangeProductColor(e.target.value)}
-      sx={{ mt: 2 }}
-    />
-  </DialogContent>
-  <DialogActions>
-    <Button onClick={() => setShowAddProductModal(false)} color="secondary">
-      Anulo
-    </Button>
-    <Button
-      onClick={() => {
-        if (exchangeProductName.trim() !== "") {
-          setExchangedProducts((prev) => [
-            ...prev,
-            {
-              name: exchangeProductName,
-              quantity: exchangeProductQuantity,
-              price: exchangeProductPrice,
-              color: exchangeProductColor,
-            },
-          ]);
-          // Clear fields
-          setExchangeProductName("");
-          setExchangeProductQuantity(1);
-          setExchangeProductPrice("");
-          setExchangeProductColor("");
-          setShowAddProductModal(false);
-        }
-      }}
-      color="primary"
-    >
-      Shto
-    </Button>
-  </DialogActions>
-</Dialog>
+      <Dialog open={showAddProductModal} onClose={() => setShowAddProductModal(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Shto Produkt për Shkëmbim</DialogTitle>
+        <DialogContent>
+          <TextField
+            label="Emri i produktit"
+            fullWidth
+            value={exchangeProductName}
+            onChange={(e) => setExchangeProductName(e.target.value)}
+            sx={{ mt: 2 }}
+          />
+          <TextField
+            label="Sasia"
+            type="number"
+            fullWidth
+            value={exchangeProductQuantity}
+            onChange={(e) => setExchangeProductQuantity(Number(e.target.value))}
+            sx={{ mt: 2 }}
+          />
+          <TextField
+            label="Çmimi"
+            type="number"
+            fullWidth
+            value={exchangeProductPrice}
+            onChange={(e) => setExchangeProductPrice(Number(e.target.value))}
+            sx={{ mt: 2 }}
+          />
+          <TextField
+            label="Ngjyra"
+            fullWidth
+            value={exchangeProductColor}
+            onChange={(e) => setExchangeProductColor(e.target.value)}
+            sx={{ mt: 2 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowAddProductModal(false)} color="secondary">
+            Anulo
+          </Button>
+          <Button
+            onClick={() => {
+              if (exchangeProductName.trim() !== "") {
+                setExchangedProducts((prev) => [
+                  ...prev,
+                  {
+                    name: exchangeProductName,
+                    quantity: exchangeProductQuantity,
+                    price: exchangeProductPrice,
+                    color: exchangeProductColor,
+                  },
+                ]);
+                // Clear fields
+                setExchangeProductName("");
+                setExchangeProductQuantity(1);
+                setExchangeProductPrice("");
+                setExchangeProductColor("");
+                setShowAddProductModal(false);
+              }
+            }}
+            color="primary"
+          >
+            Shto
+          </Button>
+        </DialogActions>
+      </Dialog>
 
 
     </Container>

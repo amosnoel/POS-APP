@@ -9,6 +9,7 @@ from flask import send_file
 import io
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+import random
 # import mariadb
 
 app = Flask(__name__)
@@ -597,8 +598,20 @@ def create_order():
         status = data.get('Status')
         exchanged_products = data.get('ExchangedProducts', [])
 
-        if not client_name or not total_value or not currency or not agent_id or not store_id or not order_items:
+        print(f"""
+        🔎 DEBUG:
+        client_name: {client_name}
+        total_value: {total_value}
+        amount_paid: {amount_paid}
+        currency: {currency}
+        agent_id: {agent_id}
+        store_id: {store_id}
+        order_items: {order_items}
+        """)
+
+        if not client_name or amount_paid is None or not currency or not agent_id or not store_id or not order_items:
             return jsonify({'message': 'Missing required fields'}), 400
+
 
         connection = get_db_connection()
         cursor = connection.cursor()
@@ -631,7 +644,7 @@ def create_order():
 
             insert_supply_query = """
             INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, Date, AmountDue, AmountPaid, SupplyStat, TurnID, Type)
-            VALUES (%s, %s, %s, %s, NOW(), %s, %s, %s)
+            VALUES (%s, %s, %s, %s, NOW(), %s, %s, %s, %s, %s)
             """
             cursor.execute(insert_supply_query, (
                 client_name,
@@ -644,6 +657,7 @@ def create_order():
                 turn_id,
                 'Exchange'
             ))
+
             supply_id = cursor.lastrowid
 
             for exchanged in exchanged_products:
@@ -678,34 +692,33 @@ def create_order():
                     cursor.execute(update_balance_query_turn, (price, turn_id))
 
        # Set status to "Unpaid" if amount paid is less than total value
-        # if amount_paid != total_value:
-        #     status = "Unpaid"
-        #     update_status_query = """
-        #     UPDATE orders
-        #     SET Status = %s
-        #     WHERE OrderID = %s
-        #     """
-        #     cursor.execute(update_status_query, (status, order_id))
+        if amount_paid != total_value:
+            status = "Unpaid"
+            update_status_query = """
+            UPDATE orders
+            SET Status = %s
+            WHERE ID = %s
+            """
+            cursor.execute(update_status_query, (status, order_id))
 
-        # else:
-            # Only add to sales_turns balance if fully paid
-        # Update the correct balance column based on currency
-        if currency.upper() == "EUR":
-            update_balance_query = """
-            UPDATE sales_turns
-            SET Balance = Balance + %s
-            WHERE TurnID = %s
-            """
-        elif currency.upper() == "ALL":
-            update_balance_query = """
-            UPDATE sales_turns
-            SET ALL_Balance = ALL_Balance + %s
-            WHERE TurnID = %s
-            """
         else:
-            return jsonify({'message': 'Unsupported currency'}), 400
+        # Update the correct balance column based on currency
+            if currency.upper() == "EUR":
+                update_balance_query = """
+                UPDATE sales_turns
+                SET Balance = Balance + %s
+                WHERE TurnID = %s
+                """
+            elif currency.upper() == "ALL":
+                update_balance_query = """
+                UPDATE sales_turns
+                SET ALL_Balance = ALL_Balance + %s
+                WHERE TurnID = %s
+                """
+            else:
+                return jsonify({'message': 'Unsupported currency'}), 400
 
-        cursor.execute(update_balance_query, (total_value, turn_id))
+            cursor.execute(update_balance_query, (amount_paid, turn_id))
 
 
         connection.commit()
@@ -1141,6 +1154,114 @@ def export_stock_excel():
 
     output.seek(0)
     return send_file(output, download_name="stock.xlsx", as_attachment=True)
+
+@app.route('/order/<int:order_id>', methods=['GET'])
+def get_single_order(order_id):
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(pymysql.cursors.DictCursor)
+        cursor.execute("SELECT * FROM orders WHERE ID = %s", (order_id,))
+        order = cursor.fetchone()
+        if not order:
+            return jsonify({'message': 'Order not found'}), 404
+        return jsonify(order), 200
+    except Exception as e:
+        return jsonify({'message': f'Error: {str(e)}'}), 500
+    finally:
+        cursor.close()
+        connection.close()
+
+@app.route('/pay-order', methods=['POST'])
+def pay_order():
+    data = request.json
+    order_id = data.get('order_id')
+    amount = float(data.get('amount', 0))
+
+    if not order_id or amount <= 0:
+        return jsonify({'message': 'Invalid data'}), 400
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        # Get current paid amount and currency + TurnID
+        cursor.execute("SELECT * FROM orders WHERE ID = %s", (order_id,))
+        order = cursor.fetchone()
+        if not order:
+            return jsonify({'message': 'Order not found'}), 404
+        
+        print("🧾 Incoming order:", order)
+
+
+        paid = float(order["AmountPaid"])
+        total = float(order["TotalValue"])
+        currency = order["Currency"]
+        turn_id = order["TurnID"]
+
+        new_paid = paid + amount
+        status = "Paid" if new_paid >= total else "Unpaid"
+
+        # Update order payment
+        cursor.execute("""
+            UPDATE orders
+            SET AmountPaid = %s, Status = %s
+            WHERE ID = %s
+        """, (new_paid, status, order_id))
+
+        # Update balance in sales_turns
+        if currency.upper() == "EUR":
+            cursor.execute("UPDATE sales_turns SET Balance = Balance + %s WHERE TurnID = %s", (amount, turn_id))
+        elif currency.upper() == "ALL":
+            cursor.execute("UPDATE sales_turns SET ALL_Balance = ALL_Balance + %s WHERE TurnID = %s", (amount, turn_id))
+        else:
+            return jsonify({'message': 'Unsupported currency'}), 400
+
+        connection.commit()
+        return jsonify({'message': 'Payment successful'}), 200
+
+    except Exception as e:
+        print("🔥 Error:", e)
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+    finally:
+        cursor.close()
+        connection.close()
+
+@app.route('/accesories-supply', methods=['POST'])
+def add_Acc_supply():
+    data = request.json
+    supplier_name = data['supplierName']
+    supply_value = data['supplyValue']
+    supply_currency = data['supplyCurrency']
+    store_id = data['storeSupplied']
+    date = data['date']
+    products = data['products']
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        # Insert supply record
+        cursor.execute("INSERT INTO supply (SupplierName, SupplyValue, SupplyCurrency, StoreID, DATE, AmountDue, AmountPaid, SupplyStat) VALUES (%s, %s, %s, %s, NOW(), %s, %s, %s)",
+                       (supplier_name, supply_value, supply_currency, store_id, supply_value, 0, "unpaid"))
+        supply_id = cursor.lastrowid  # Get newly inserted supply ID
+
+        # Insert products linked to the supply
+        for product in products:
+            cursor.execute("INSERT INTO accessories (Name, Price, Currency, StoreID, SupplierID) VALUES (%s, %s, %s, %s, %s)",
+                           (product['name'], product['price'], product['currency'], store_id, supply_id))
+
+        conn.commit()
+        return jsonify({"message": "Supply and products added successfully"}), 201
+
+    except Exception as e:
+        conn.rollback()
+        traceback.print_exc()  # This will print the full error trace to the console
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cursor.close()
+        conn.close()  
 
 
 

@@ -14,6 +14,7 @@ import Orders from "./pages/orders/Orders";
 import CreateOrder from "./pages/orders/Create";
 import Requests from "./pages/Requests";
 import TurnPage from "./pages/turn";
+import PayOrderForm from "./pages/orders/PayOrder";
 
 // MUI Theme
 const theme = createTheme({
@@ -173,6 +174,7 @@ function App() {
             <TurnPage />
           }
         />
+        <Route path="/pay-order/:orderId" element={<PayOrderForm />} />
       </Routes>
     </ThemeProvider>
   );

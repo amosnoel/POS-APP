@@ -273,7 +273,7 @@ const TurnPage = () => {
               >
                 <CardContent>
                   <Typography color="black">
-                    <strong>Total:</strong> {order.TotalValue} {order.Currency}
+                    <strong>Total:</strong> {order.AmountPaid} {order.Currency}
                   </Typography>
                   <Typography sx={{ mt: 1 }} color="black">
                     <strong>Products:</strong>

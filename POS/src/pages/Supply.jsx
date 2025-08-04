@@ -53,6 +53,15 @@ export default function SupplyPage() {
     useState(false);
   const [currency, setCurrency] = useState("EUR")
   const [duplicateCount, setDuplicateCount] = useState(1);
+  const [addAccessoriesOpen, setAddAccessoriesOpen] = useState(false);
+
+  const [newAccessory, setNewAccessory] = useState({
+    name: "",
+    price: 0,
+    Currency: currency,
+    imei: "",  // you can generate or input manually
+  });
+
 
 
   const [newSupply, setNewSupply] = useState({
@@ -61,6 +70,14 @@ export default function SupplyPage() {
     storeSupplied: 0,
     date: "",
     products: [],
+  });
+
+  const [newAccesoriesSupply, setNewAccesoriesSupply] = useState({
+    supplierName: "",
+    supplyCurrency: currency,
+    storeSupplied: 0,
+    date: "",
+    accesories: [],
   });
 
   const [newProduct, setNewProduct] = useState({
@@ -82,25 +99,44 @@ export default function SupplyPage() {
 
   const supportedCurrencies = ["EUR", "USD", "GBP", "CHF", "ALL"];
 
-const handleAddProduct = () => {
-  const newProducts = Array.from({ length: duplicateCount }, () => ({
-    ...newProduct,
-  }));
+  const handleAddProduct = () => {
+    const newProducts = Array.from({ length: duplicateCount }, () => ({
+      ...newProduct,
+    }));
 
-  setNewSupply((prevSupply) => ({
-    ...prevSupply,
-    products: [...prevSupply.products, ...newProducts],
-  }));
+    setNewSupply((prevSupply) => ({
+      ...prevSupply,
+      products: [...prevSupply.products, ...newProducts],
+    }));
 
-  setNewProduct({
-    name: "",
-    price: 0,
-    currency: currency,
-    color: "",
-    storage: "",
-  });
-  setDuplicateCount(1); // Reset count
-};
+    setNewProduct({
+      name: "",
+      price: 0,
+      currency: currency,
+      color: "",
+      storage: "",
+    });
+    setDuplicateCount(1); // Reset count
+  };
+
+  const handleAddAccesories = () => {
+    const newAccessories = Array.from({ length: duplicateCount }, () => ({
+      ...newAccessory,
+    }));
+
+    setNewAccesoriesSupply((prevAccesorySupply) => ({
+      ...prevAccesorySupply,
+      accesories: [...prevAccesorySupply.accesories, ...newAccessories],
+    }));
+
+    setNewAccessory({
+      name: "",
+      price: 0,
+      currency: currency,
+      imei: "",
+    });
+    setDuplicateCount(1); // Reset count
+  };
 
 
   const handleRemoveProduct = (index) => {
@@ -111,7 +147,7 @@ const handleAddProduct = () => {
   };
 
   useEffect(() => {
-      axios.get("http://localhost:5000/stores")
+    axios.get("http://localhost:5000/stores")
       .then((res) => setStores(res.data))
       .catch((err) => console.error("Failed to fetch stores", err));
   }, []);
@@ -143,36 +179,72 @@ const handleAddProduct = () => {
   }, []);
 
   const handleSubmit = async () => {
-  try {
-    let total = 0;
-    newSupply.products.forEach((product) => {
-      total += product.price;
-    });
+    try {
+      let total = 0;
+      newSupply.products.forEach((product) => {
+        total += product.price;
+      });
 
-    const finalData = {
-      ...newSupply,
-      supplyValue: total.toFixed(2),
-      products: newSupply.products,
-    };
+      const finalData = {
+        ...newSupply,
+        supplyValue: total.toFixed(2),
+        products: newSupply.products,
+      };
 
-    await axios.post("http://localhost:5000/supply", finalData);
+      await axios.post("http://localhost:5000/supply", finalData);
 
-    setSnackbar({
-      open: true,
-      message: "Furnizimi u shtua me sukses!",
-      severity: "success",
-    });
+      setSnackbar({
+        open: true,
+        message: "Furnizimi u shtua me sukses!",
+        severity: "success",
+      });
 
-    setTimeout(() => window.location.reload(), 1500);
-  } catch (error) {
-    console.error("Error adding supply:", error);
-    setSnackbar({
-      open: true,
-      message: "Gabim gjatë shtimit të furnizimit.",
-      severity: "error",
-    });
-  }
-};
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (error) {
+      console.error("Error adding supply:", error);
+      setSnackbar({
+        open: true,
+        message: "Gabim gjatë shtimit të furnizimit.",
+        severity: "error",
+      });
+    }
+  };
+
+  const handleAddAccessory = async () => {
+    try {
+      let total = 0;
+      newAccesoriesSupply.accesories.forEach((item) => {
+        total += item.price;
+      });
+
+      const finalData = {
+        supplierName: newAccesoriesSupply.supplierName,
+        supplyCurrency: newAccesoriesSupply.supplyCurrency,
+        storeSupplied: newAccesoriesSupply.storeSupplied,
+        date: new Date().toISOString().split('T')[0], // optional if backend uses NOW()
+        products: newAccesoriesSupply.accesories,
+        supplyValue: total.toFixed(2),
+      };
+
+      await axios.post("http://localhost:5000/accesories-supply", finalData);
+
+      setSnackbar({
+        open: true,
+        message: "Furnizimi me aksesorë u shtua me sukses!",
+        severity: "success",
+      });
+
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (error) {
+      console.error("Gabim gjatë shtimit të aksesorëve:", error);
+      setSnackbar({
+        open: true,
+        message: "Gabim gjatë shtimit të furnizimit të aksesorëve.",
+        severity: "error",
+      });
+    }
+  };
+
 
 
   const storeId = localStorage.getItem("StoreID");
@@ -245,9 +317,14 @@ const handleAddProduct = () => {
   };
 
   useEffect(() => {
-  setNewSupply((prev) => ({ ...prev, supplyCurrency: currency }));
-  setNewProduct((prev) => ({ ...prev, currency }));
-}, [currency]);
+    setNewSupply((prev) => ({ ...prev, supplyCurrency: currency }));
+    setNewProduct((prev) => ({ ...prev, currency }));
+  }, [currency]);
+
+  useEffect(() => {
+  console.log("🧾 Current accessories in supply:", newAccesoriesSupply.accesories);
+}, [newAccesoriesSupply.accesories]);
+
 
 
   return (
@@ -284,6 +361,15 @@ const handleAddProduct = () => {
           >
             Furnizim i ri
           </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => setAddAccessoriesOpen(true)}
+            sx={{ ml: 2 }}
+          >
+            Furnizim Aksesorësh
+          </Button>
+
           <Button
             variant="outlined"
             color="primary"
@@ -454,15 +540,15 @@ const handleAddProduct = () => {
                 </TextField>
 
                 <TextField
-  select
-  label="Zgjedh Dyqanin"
-  fullWidth
-  margin="dense"
-  value={newSupply.storeSupplied}
-  onChange={(e) =>
-    setNewSupply({ ...newSupply, storeSupplied: e.target.value })
-  }
->
+                  select
+                  label="Zgjedh Dyqanin"
+                  fullWidth
+                  margin="dense"
+                  value={newSupply.storeSupplied}
+                  onChange={(e) =>
+                    setNewSupply({ ...newSupply, storeSupplied: e.target.value })
+                  }
+                >
 
                   {stores.map((store) => (
                     <MenuItem key={store.StoreID} value={store.StoreID}>
@@ -498,13 +584,13 @@ const handleAddProduct = () => {
                   }
                 />
                 <TextField
-  label="Numri i produkteve"
-  type="number"
-  fullWidth
-  margin="dense"
-  value={duplicateCount}
-  onChange={(e) => setDuplicateCount(Number(e.target.value))}
-/>
+                  label="Numri i produkteve"
+                  type="number"
+                  fullWidth
+                  margin="dense"
+                  value={duplicateCount}
+                  onChange={(e) => setDuplicateCount(Number(e.target.value))}
+                />
 
                 <TextField
                   label="Monedha"
@@ -584,6 +670,139 @@ const handleAddProduct = () => {
             )}
           </DialogActions>
         </Dialog>
+        <Dialog
+          open={addAccessoriesOpen}
+          onClose={() => setAddAccessoriesOpen(false)}
+          fullWidth
+          maxWidth="sm"
+        >
+          <DialogTitle>Shto Furnizim Aksesorësh</DialogTitle>
+          <DialogContent>
+            <TextField
+              label="Emri i furnitorit"
+              fullWidth
+              margin="dense"
+              value={newAccesoriesSupply.supplierName}
+              onChange={(e) =>
+                setNewAccesoriesSupply({ ...newAccesoriesSupply, supplierName: e.target.value })
+              }
+            />
+            <TextField
+              select
+              label="Monedha"
+              fullWidth
+              margin="dense"
+              value={newAccesoriesSupply.supplyCurrency}
+              onChange={(e) =>
+                setNewAccesoriesSupply({ ...newAccesoriesSupply, supplyCurrency: e.target.value })
+              }
+            >
+              {supportedCurrencies.map((cur) => (
+                <MenuItem key={cur} value={cur}>
+                  {cur}
+                </MenuItem>
+              ))}
+            </TextField>
+
+            <TextField
+              select
+              label="Zgjedh Dyqanin"
+              fullWidth
+              margin="dense"
+              value={newAccesoriesSupply.storeSupplied}
+              onChange={(e) =>
+                setNewAccesoriesSupply({ ...newAccesoriesSupply, storeSupplied: e.target.value })
+              }
+            >
+              {stores.map((store) => (
+                <MenuItem key={store.StoreID} value={store.StoreID}>
+                  {store.StoreName}
+                </MenuItem>
+              ))}
+            </TextField>
+
+            <Box mt={2}>
+              <TextField
+                label="Emri i aksesorit"
+                fullWidth
+                margin="dense"
+                value={newAccessory.name}
+                onChange={(e) =>
+                  setNewAccessory({ ...newAccessory, name: e.target.value })
+                }
+              />
+              <TextField
+                label="Çmimi"
+                type="number"
+                fullWidth
+                margin="dense"
+                value={newAccessory.price}
+                onChange={(e) =>
+                  setNewAccessory({
+                    ...newAccessory,
+                    price: parseFloat(e.target.value),
+                  })
+                }
+              />
+              <TextField
+                label="Numri i aksesorëve"
+                type="number"
+                fullWidth
+                margin="dense"
+                value={duplicateCount}
+                onChange={(e) => setDuplicateCount(Number(e.target.value))}
+              />
+              <TextField
+                select
+                label="Monedha"
+                fullWidth
+                margin="dense"
+                value={newAccessory.currency}
+                onChange={(e) => setCurrency(e.target.value)}
+              >
+                {supportedCurrencies.map((cur) => (
+                  <MenuItem key={cur} value={cur}>
+                    {cur}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                label="IMEI (opsionale)"
+                fullWidth
+                margin="dense"
+                value={newAccessory.imei}
+                onChange={(e) =>
+                  setNewAccessory({ ...newAccessory, imei: e.target.value })
+                }
+              />
+              <Button
+                variant="outlined"
+                startIcon={<Add />}
+                sx={{ mt: 1 }}
+                onClick={handleAddAccesories}
+              >
+                Shto Aksesorin
+              </Button>
+            </Box>
+
+            <ul>
+              {newAccesoriesSupply.accesories.map((acc, index) => (
+                <li key={index}>
+                  {acc.name} - {acc.price} {acc.currency}
+                </li>
+              ))}
+            </ul>
+          </DialogContent>
+
+          <DialogActions>
+            <Button onClick={() => setAddAccessoriesOpen(false)}>Anulo</Button>
+            <Button variant="contained" color="success" onClick={handleAddAccessory}>
+              Shto Furnizim
+            </Button>
+          </DialogActions>
+
+        </Dialog>
+
         <Dialog
           open={isPaySupplyOpen}
           onClose={() => setIsPaySupplyOpen(false)}
