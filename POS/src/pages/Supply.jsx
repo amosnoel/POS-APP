@@ -86,6 +86,7 @@ export default function SupplyPage() {
     currency: currency,
     color: "",
     storage: "",
+    sale_price: "",
   });
 
   console.log(currency)
@@ -580,6 +581,19 @@ export default function SupplyPage() {
                     setNewProduct({
                       ...newProduct,
                       price: parseFloat(e.target.value),
+                    })
+                  }
+                />
+                <TextField
+                  label="Çmimi i Shitjes"
+                  fullWidth
+                  type="number"
+                  margin="dense"
+                  value={newProduct.sale_price}
+                  onChange={(e) =>
+                    setNewProduct({
+                      ...newProduct,
+                      sale_price: parseFloat(e.target.value),
                     })
                   }
                 />

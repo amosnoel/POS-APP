@@ -288,8 +288,8 @@ def add_supply():
 
         # Insert products linked to the supply
         for product in products:
-            cursor.execute("INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SupplierID) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                           (product['name'], product['price'], product['currency'], product['color'], product['storage'], store_id, supply_id))
+            cursor.execute("INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SupplierID, SalePrice) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                           (product['name'], product['price'], product['currency'], product['color'], product['storage'], store_id, supply_id, product['sale_price']))
         for product in products:
             cursor.execute("INSERT INTO supply_products (Name, Price, Currency, Color, Storage, StoreID, SupplierID) VALUES (%s, %s, %s, %s, %s, %s, %s)",
                            (product['name'], product['price'], product['currency'], product['color'], product['storage'], store_id, supply_id))
@@ -595,8 +595,12 @@ def create_order():
         order_items = data.get('OrderItems')
         order_type = data.get('Type')
         amount_paid = data.get('AmountPaid')
-        status = data.get('Status')
         exchanged_products = data.get('ExchangedProducts', [])
+        if round(float(amount_paid), 2) >= round(float(total_value), 2):
+            status = "Paid"
+        else:
+            status = "Unpaid"
+
 
         print(f"""
         🔎 DEBUG:
@@ -690,16 +694,6 @@ def create_order():
                     WHERE TurnID = %s
                     """
                     cursor.execute(update_balance_query_turn, (price, turn_id))
-
-       # Set status to "Unpaid" if amount paid is less than total value
-        if amount_paid != total_value:
-            status = "Unpaid"
-            update_status_query = """
-            UPDATE orders
-            SET Status = %s
-            WHERE ID = %s
-            """
-            cursor.execute(update_status_query, (status, order_id))
 
         else:
         # Update the correct balance column based on currency
@@ -1262,6 +1256,182 @@ def add_Acc_supply():
     finally:
         cursor.close()
         conn.close()  
+
+@app.route('/download/<report_type>/<int:store_id>', methods=['GET'])
+def download_excel(report_type, store_id):
+    try:
+        conn = get_db_connection()
+        with conn.cursor() as cursor:
+            if report_type == 'paid_orders':
+                sql = """
+                    SELECT ID, ClientName, AmountPaid, Currency
+                    FROM orders
+                    WHERE StoreID = %s AND Status = 'paid'
+                    ORDER BY ID
+                """
+                filename = f"paid_orders_store_{store_id}.xlsx"
+                amount_column = 'AmountPaid'
+                currency_column = 'Currency'
+                label_column = 'Balanca'  # Where to put TOTAL ALL/EUR label
+
+            elif report_type == 'paid_supplies':
+                sql = """
+                    SELECT ID AS SupplyID, SupplierName, Date, SupplyCurrency AS Currency, SupplyValue AS AmountPaid
+                    FROM supply
+                    WHERE StoreID = %s AND SupplyStat = 'Paid'
+                    ORDER BY ID
+                """
+                filename = f"paid_supplies_store_{store_id}.xlsx"
+                amount_column = 'AmountPaid'
+                currency_column = 'Currency'
+                label_column = 'SupplierName'
+
+            elif report_type == 'balance':
+                # Total of all paid orders (any currency)
+                cursor.execute(
+                    "SELECT SUM(AmountPaid) as total_orders_all FROM orders WHERE StoreID = %s AND Status = 'Paid'",
+                    (store_id,)
+                )
+                total_orders_all = cursor.fetchone()['total_orders_all'] or 0
+
+                # Total of paid supplies (any currency)
+                cursor.execute(
+                    "SELECT SUM(AmountPaid) as total_supplies_all FROM supply WHERE StoreID = %s AND SupplyStat = 'Paid'",
+                    (store_id,)
+                )
+                total_supplies_all = cursor.fetchone()['total_supplies_all'] or 0
+
+                # Total EUR orders
+                cursor.execute(
+                    "SELECT SUM(AmountPaid) as total_orders_eur FROM orders WHERE StoreID = %s AND Status = 'Paid' AND Currency = 'EUR'",
+                    (store_id,)
+                )
+                total_orders_eur = cursor.fetchone()['total_orders_eur'] or 0
+
+                # Total EUR supplies
+                cursor.execute(
+                    "SELECT SUM(AmountPaid) as total_supplies_eur FROM supply WHERE StoreID = %s AND SupplyStat = 'Paid' AND SupplyCurrency = 'EUR'",
+                    (store_id,)
+                )
+                total_supplies_eur = cursor.fetchone()['total_supplies_eur'] or 0
+
+                # Balances
+                balance_all = total_orders_all - total_supplies_all
+                balance_eur = total_orders_eur - total_supplies_eur
+
+                # Prepare data for Excel
+                data = [{
+                    "StoreID": store_id,
+                    "TotalPaidOrders (ALL)": total_orders_all,
+                    "TotalPaidSupplies (ALL)": total_supplies_all,
+                    "Balance (ALL)": balance_all,
+                    "TotalPaidOrders (EUR)": total_orders_eur,
+                    "TotalPaidSupplies (EUR)": total_supplies_eur,
+                    "Balance (EUR)": balance_eur
+                }]
+
+                filename = f"balance_store_{store_id}.xlsx"
+                amount_column = None  # no column-wise totals
+                label_column = 'Balance (ALL)'  # will be ignored in balance type but needed for structure
+
+            else:
+                return jsonify({"error": "Invalid report type"}), 400
+
+            if report_type != 'balance':
+                cursor.execute(sql, (store_id,))
+                data = cursor.fetchall()
+
+        df = pd.DataFrame(data)
+
+        if amount_column and amount_column in df.columns and len(df) > 1:
+            # Two separate totals if currency exists
+            if currency_column and currency_column in df.columns:
+                total_all = df.loc[df[currency_column] == 'ALL', amount_column].sum()
+                total_eur = df.loc[df[currency_column] == 'EUR', amount_column].sum()
+
+                # Create two total rows with labels
+                total_rows = pd.DataFrame([
+                    {col: "" for col in df.columns},
+                    {col: "" for col in df.columns},
+                ])
+
+                total_rows.at[0, label_column] = "TOTAL ALL"
+                total_rows.at[0, amount_column] = total_all
+                total_rows.at[1, label_column] = "TOTAL EUR"
+                total_rows.at[1, amount_column] = total_eur
+
+                # Append total rows
+                df = pd.concat([df, total_rows], ignore_index=True)
+
+            else:
+                # Single total row if no currency column
+                totals = {col: "" for col in df.columns}
+                totals[amount_column] = df[amount_column].sum()
+                df = pd.concat([df, pd.DataFrame([totals])], ignore_index=True)
+
+        output = io.BytesIO()
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            df.to_excel(writer, index=False, sheet_name='Report')
+            workbook = writer.book
+            worksheet = writer.sheets['Report']
+
+            header_font = Font(bold=True, color="FFFFFF")
+            header_fill = PatternFill("solid", fgColor="4F81BD")
+            total_fill = PatternFill("solid", fgColor="D9E1F2")
+            zebra_fill = PatternFill("solid", fgColor="F2F2F2")
+            center_alignment = Alignment(horizontal="center", vertical="center")
+            border = Border(left=Side(style='thin'),
+                            right=Side(style='thin'),
+                            top=Side(style='thin'),
+                            bottom=Side(style='thin'))
+
+            # Style header
+            for col_num, column_title in enumerate(df.columns, 1):
+                cell = worksheet.cell(row=1, column=col_num)
+                cell.font = header_font
+                cell.fill = header_fill
+                cell.alignment = center_alignment
+                cell.border = border
+
+            # Style data and totals rows
+            for row in range(2, worksheet.max_row + 1):
+                is_total_row = False
+                # Check if label column contains TOTAL ALL or TOTAL EUR
+                label_val = worksheet.cell(row=row, column=df.columns.get_loc(label_column) + 1).value if label_column else None
+                if label_val in ("TOTAL ALL", "TOTAL EUR"):
+                    is_total_row = True
+
+                for col in range(1, worksheet.max_column + 1):
+                    cell = worksheet.cell(row=row, column=col)
+                    cell.border = border
+                    if row % 2 == 0 and not is_total_row:
+                        cell.fill = zebra_fill
+                    if is_total_row:
+                        cell.fill = total_fill
+                        cell.font = Font(bold=True)
+
+            # Auto-adjust column widths
+            for col in worksheet.columns:
+                max_length = max(len(str(cell.value)) if cell.value else 0 for cell in col)
+                adjusted_width = max_length + 2
+                worksheet.column_dimensions[get_column_letter(col[0].column)].width = adjusted_width
+
+        output.seek(0)
+
+        return send_file(
+            output,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=filename
+        )
+
+    except Exception as e:
+        print("Error:", e)
+        return jsonify({"error": "Server error"}), 500
+
+    finally:
+        if conn:
+            conn.close()
 
 
 
