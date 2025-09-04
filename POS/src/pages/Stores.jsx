@@ -21,6 +21,8 @@ import {
   TextField,
   MenuItem,
   DialogContentText,
+  Box,
+  Card, CardContent, Divider
 } from "@mui/material";
 import {
   Add,
@@ -29,6 +31,8 @@ import {
 } from "@mui/icons-material";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import { LineChart } from '@mui/x-charts/LineChart';
+
 
 export default function StoresPage() {
   const [stores, setStores] = useState([]);
@@ -90,6 +94,24 @@ export default function StoresPage() {
     setSelectedStore(id);
     setIsConfirmOpen(true);
   };
+
+  const [dailySales, setDailySales] = useState([]);
+const [weeklySales, setWeeklySales] = useState([]);
+
+useEffect(() => {
+  const fetchSales = async () => {
+    try {
+      const daily = await axios.get("http://127.0.0.1:5000/sales_turns/daily");
+      const weekly = await axios.get("http://127.0.0.1:5000/sales_turns/weekly");
+      setDailySales(daily.data);
+      setWeeklySales(weekly.data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+  fetchSales();
+}, []);
+
 
   const handleDeleteStore = async (id) => {
     try {
@@ -225,6 +247,67 @@ export default function StoresPage() {
           </Button>
         </DialogActions>
       </Dialog>
+    <Box sx={{ width: "100%", mt: 4, display: "grid", gap: 3 }}>
+      <Typography variant="h5" fontWeight="bold" gutterBottom color="dark.dark" align="center">
+        Shitjet Ditore
+      </Typography>
+
+      {/* EUR Chart */}
+      <Card sx={{ borderRadius: 3, boxShadow: 4, margin: 5 }}>
+        <CardContent>
+          <Typography variant="subtitle1" gutterBottom color="primary">
+            EUR
+          </Typography>
+          <Divider sx={{ mb: 2 }} />
+          <LineChart
+            xAxis={[
+              {
+                dataKey: "day",
+                scaleType: "band",
+                label: "Data",
+                tickPlacement: "middle",
+              },
+            ]}
+            series={[
+              { dataKey: "total_eur", label: "Shitje EUR", color: "#1976d2" },
+            ]}
+            dataset={dailySales}
+            height={250}
+            margin={{ top: 20, right: 20, bottom: 40, left: 50 }}
+            sx={{ ".MuiLineElement-root": { strokeWidth: 2.5 } }}
+          />
+        </CardContent>
+      </Card>
+
+      {/* ALL Chart */}
+      <Card sx={{ borderRadius: 3, boxShadow: 4, margin: 5 }}>
+        <CardContent>
+          <Typography variant="subtitle1" gutterBottom color="success.main">
+            ALL
+          </Typography>
+          <Divider sx={{ mb: 2 }} />
+          <LineChart
+            xAxis={[
+              {
+                dataKey: "day",
+                scaleType: "band",
+                label: "Data",
+                tickPlacement: "middle",
+              },
+            ]}
+            series={[
+              { dataKey: "total_all", label: "Shitje ALL", color: "#2e7d32" },
+            ]}
+            dataset={dailySales}
+            height={250}
+            margin={{ top: 20, right: 20, bottom: 40, left: 50 }}
+            sx={{ ".MuiLineElement-root": { strokeWidth: 2.5 } }}
+          />
+        </CardContent>
+      </Card>
+    </Box>
+
+
     </Container>
   );
 }

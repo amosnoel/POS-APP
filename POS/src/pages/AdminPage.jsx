@@ -16,6 +16,7 @@ import {
   ShoppingCart,
   Store,
 } from "@mui/icons-material";
+import CurrencyExchangeIcon from '@mui/icons-material/CurrencyExchange';
 
 import { Box, Grid, Typography, Paper, useMediaQuery } from "@mui/material";
 import { AppSection, AppTile, DashboardContainer } from "./Dashboard";
@@ -91,6 +92,11 @@ const AdminHome = () => {
             title="Turnet"
             icon={<LockClock fontSize="large" color="primary" />}
             onClick={() => navigate("/turn")}
+          />
+          <AppTile
+            title="Levizje Stoku"
+            icon={<CurrencyExchangeIcon fontSize="large" color="primary" />}
+            onClick={() => navigate("/stockmove")}
           />
         </AppSection>
       </DashboardContainer>

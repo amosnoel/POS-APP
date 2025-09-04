@@ -10,6 +10,8 @@ import io
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 import random
+from decimal import Decimal
+
 # import mariadb
 
 app = Flask(__name__)
@@ -1432,6 +1434,103 @@ def download_excel(report_type, store_id):
     finally:
         if conn:
             conn.close()
+
+
+@app.route("/sales_turns/daily")
+def sales_turns_daily():
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("""
+            SELECT DATE(OpenedAt) as day,
+                   SUM(Balance) as total_eur,
+                   SUM(ALL_Balance) as total_all
+            FROM sales_turns
+            GROUP BY DATE(OpenedAt)
+            ORDER BY day
+        """)
+        result = cursor.fetchall()
+
+    conn.close()
+
+    # Convert Decimal/None to float for JSON
+    formatted = []
+    for row in result:
+        formatted.append({
+            "day": str(row["day"]),  # keep date as string
+            "total_eur": float(row["total_eur"]) if row["total_eur"] is not None else None,
+            "total_all": float(row["total_all"]) if row["total_all"] is not None else None
+        })
+
+    return jsonify(formatted)
+
+
+@app.route("/sales_turns/weekly")
+def sales_turns_weekly():
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("""
+            SELECT YEARWEEK(OpenedAt, 1) as week,
+                   SUM(Balance) as total_eur,
+                   SUM(ALL_Balance) as total_all
+            FROM sales_turns
+            GROUP BY YEARWEEK(OpenedAt, 1)
+            ORDER BY week
+        """)
+        result = cursor.fetchall()
+
+    conn.close()
+
+    # Convert Decimal/None to float for JSON
+    formatted = []
+    for row in result:
+        formatted.append({
+            "week": int(row["week"]),
+            "total_eur": float(row["total_eur"]) if row["total_eur"] is not None else None,
+            "total_all": float(row["total_all"]) if row["total_all"] is not None else None
+        })
+
+    return jsonify(formatted)
+
+
+# ---- SEARCH PRODUCTS ----
+@app.route("/products/search", methods=["GET"])
+def search_products():
+    query = request.args.get("q", "")
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        sql = """
+        SELECT p.ID, p.Name, p.Price, p.Currency, p.Color, p.Storage, 
+               p.SalePrice, 
+               s.StoreName, sup.SupplierName
+        FROM products p
+        JOIN stores s ON p.StoreID = s.StoreID
+        JOIN supply sup ON p.SupplierID = sup.ID
+        WHERE p.Name LIKE %s OR p.ID LIKE %s
+        """
+        cursor.execute(sql, (f"%{query}%", f"%{query}%"))
+        result = cursor.fetchall()
+    conn.close()
+    return jsonify(result)
+
+# ---- UPDATE PRODUCT ----
+@app.route("/products/update/<int:product_id>", methods=["PUT"])
+def update_product(product_id):
+    data = request.json
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        sql = """
+        UPDATE products
+        SET Name=%s, Price=%s, Currency=%s, Color=%s, Storage=%s, SalePrice=%s
+        WHERE ID=%s
+        """
+        cursor.execute(sql, (
+            data["Name"], data["Price"], data["Currency"],
+            data["Color"], data["Storage"], data["SalePrice"], product_id
+        ))
+        conn.commit()
+    conn.close()
+    return jsonify({"message": "Product updated successfully!"})
+
 
 
 

@@ -102,18 +102,28 @@ export default function CreateOrder() {
     setSnackbar({ ...snackbar, open: false });
   };
 
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const response = await axios.get("http://localhost:5000/products");
-        setProducts(response.data);
-      } catch (error) {
-        console.error("Error fetching products:", error);
-      }
-    };
-    fetchProducts();
-  }, []);
+useEffect(() => {
+  const fetchProducts = async () => {
+    try {
+      const storeId = localStorage.getItem("StoreID"); // 👈 get StoreID from sessionStorage
+      const response = await axios.get("http://localhost:5000/products");
 
+      // Filter products for this store
+      const filtered = response.data.filter(
+        (product) => String(product.StoreID) === String(storeId)
+      );
+
+      setProducts(filtered);
+    } catch (error) {
+      console.error("Error fetching products:", error);
+    }
+  };
+
+  fetchProducts();
+}, []);
+
+
+  console.log(products)
   const handleOpenMaterialDialog = () => setMaterialDialogOpen(true);
   const handleCloseMaterialDialog = () => setMaterialDialogOpen(false);
 
