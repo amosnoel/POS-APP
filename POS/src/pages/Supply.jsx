@@ -2,6 +2,8 @@ import {
   Add,
   ArrowBack,
   Delete,
+  Download,
+  DownloadForOffline,
   Inventory2,
   Payment,
 } from "@mui/icons-material";
@@ -34,6 +36,8 @@ import {
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import jsPDF from "jspdf";
+
 
 export default function SupplyPage() {
   const navigate = useNavigate();
@@ -323,8 +327,188 @@ export default function SupplyPage() {
   }, [currency]);
 
   useEffect(() => {
-  console.log("🧾 Current accessories in supply:", newAccesoriesSupply.accesories);
-}, [newAccesoriesSupply.accesories]);
+    console.log("🧾 Current accessories in supply:", newAccesoriesSupply.accesories);
+  }, [newAccesoriesSupply.accesories]);
+
+  const handleDownloadUnpaidExcel = async () => {
+    try {
+      const response = await axios.get("http://localhost:5000/export-unpaid-supply-excel", {
+        responseType: "blob",
+      });
+
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", "unpaid_supplies.xlsx");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      console.error("Failed to download Excel:", error);
+      setSnackbar({
+        open: true,
+        message: "Gabim gjatë shkarkimit të Excel-it",
+        severity: "error",
+      });
+    }
+  };
+
+  const handleDownloadInvoice = async (supply) => {
+    try {
+      // Fetch products for this supply
+      const response = await axios.get(
+        `http://localhost:5000/supply-products?supplier=${supply.ID}`
+      );
+      const products = response.data;
+
+      const doc = new jsPDF();
+
+      // ===== HEADER =====
+      doc.setFontSize(18);
+      doc.text(`Fatura për Furnizimin #${supply.ID}`, 14, 20);
+
+      doc.setFontSize(12);
+      doc.text(`Furnitori: ${supply.SupplierName}`, 14, 30);
+      doc.text(`Data: ${supply.Date}`, 14, 38);
+      doc.text(`Monedha: ${supply.SupplyCurrency}`, 14, 46);
+
+      // ===== TABLE HEADERS =====
+      const startY = 60;
+      const rowHeight = 10;
+      const headers = ["Emri", "Çmimi", "Monedha", "Ngjyra", "Memoria"];
+      const colWidths = [60, 25, 25, 30, 30];
+      let x = 14;
+
+      doc.setFillColor(220, 0, 0);
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(12);
+
+      headers.forEach((h, i) => {
+        doc.rect(x, startY, colWidths[i], rowHeight, "F");
+        doc.text(h, x + 2, startY + 7);
+        x += colWidths[i];
+      });
+
+      // ===== TABLE BODY =====
+      doc.setTextColor(0, 0, 0);
+      let y = startY + rowHeight;
+
+      products.forEach((p) => {
+        x = 14;
+        const row = [p.Name, p.Price, p.Currency, p.Color, p.Storage];
+
+        row.forEach((val, i) => {
+          doc.rect(x, y, colWidths[i], rowHeight);
+          doc.text(String(val), x + 2, y + 7);
+          x += colWidths[i];
+        });
+
+        y += rowHeight;
+
+        if (y > 270) {
+          doc.addPage();
+          y = 20;
+        }
+      });
+
+      // ===== TOTAL =====
+      doc.setFontSize(14);
+      doc.setTextColor(220, 0, 0);
+      doc.text(
+        `Totali: ${supply.SupplyValue} ${supply.SupplyCurrency}`,
+        14,
+        y + 15
+      );
+
+      doc.save(`invoice_${supply.ID}.pdf`);
+    } catch (error) {
+      console.error("Error generating invoice:", error);
+    }
+  };
+
+
+const handleDownloadAllInvoices = async () => {
+  if (!supply || supply.length === 0) {
+    alert("Nuk ka furnizime për të shkarkuar.");
+    return;
+  }
+
+  const doc = new jsPDF();
+
+  for (let i = 0; i < supply.length; i++) {
+    const s = supply[i];
+
+    // Fetch products for this supply
+    const response = await axios.get(
+      `http://localhost:5000/supply-products?supplier=${s.ID}`
+    );
+    const products = response.data;
+
+    // ===== HEADER =====
+    doc.setFontSize(18);
+    doc.text(`Fatura për Furnizimin #${s.ID}`, 14, 20);
+
+    doc.setFontSize(12);
+    doc.text(`Furnitori: ${s.SupplierName}`, 14, 30);
+    doc.text(`Data: ${s.Date}`, 14, 38);
+    doc.text(`Monedha: ${s.SupplyCurrency}`, 14, 46);
+
+    // ===== TABLE HEADERS =====
+    const startY = 60;
+    const rowHeight = 10;
+    const headers = ["Emri", "Çmimi", "Monedha", "Ngjyra", "Memoria"];
+    const colWidths = [60, 25, 25, 30, 30];
+    let x = 14;
+
+    doc.setFillColor(220, 0, 0);
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(12);
+
+    headers.forEach((h, j) => {
+      doc.rect(x, startY, colWidths[j], rowHeight, "F");
+      doc.text(h, x + 2, startY + 7);
+      x += colWidths[j];
+    });
+
+    // ===== TABLE BODY =====
+    doc.setTextColor(0, 0, 0);
+    let y = startY + rowHeight;
+
+    products.forEach((p) => {
+      x = 14;
+      const row = [p.Name, p.Price, p.Currency, p.Color, p.Storage];
+
+      row.forEach((val, j) => {
+        doc.rect(x, y, colWidths[j], rowHeight);
+        doc.text(String(val), x + 2, y + 7);
+        x += colWidths[j];
+      });
+
+      y += rowHeight;
+
+      if (y > 270) {
+        doc.addPage();
+        y = 20;
+      }
+    });
+
+    // ===== TOTAL =====
+    doc.setFontSize(14);
+    doc.setTextColor(220, 0, 0);
+    doc.text(
+      `Totali: ${s.SupplyValue} ${s.SupplyCurrency}`,
+      14,
+      y + 15
+    );
+
+    // Add new page except after the last invoice
+    if (i < supply.length - 1) {
+      doc.addPage();
+    }
+  }
+
+  doc.save("all_invoices.pdf");
+};
 
 
 
@@ -352,32 +536,58 @@ export default function SupplyPage() {
             Furnizim
           </Typography>
 
+          {/* Furnizim i ri */}
           <Button
             variant="contained"
             color="secondary"
             endIcon={<Add />}
-            //   onClick={handleCreate}
             onClick={() => setAddSupplyOpen(true)}
             sx={{ ml: "auto" }}
           >
             Furnizim i ri
           </Button>
+
+          {/* Furnizim Aksesorësh */}
           <Button
             variant="contained"
             color="primary"
+            endIcon={<Inventory2 />}
             onClick={() => setAddAccessoriesOpen(true)}
             sx={{ ml: 2 }}
           >
             Furnizim Aksesorësh
           </Button>
 
+          {/* Shkarko Excel (Paid) */}
           <Button
             variant="outlined"
             color="primary"
+            endIcon={<Download />}
             sx={{ ml: 2 }}
             onClick={handleDownloadExcel}
           >
-            Shkarko Excel
+            Shkarko Furnizimet (Pag)
+          </Button>
+
+          {/* Shkarko Unpaid Excel */}
+          <Button
+            variant="outlined"
+            color="error"
+            endIcon={<DownloadForOffline />}
+            sx={{ ml: 2 }}
+            onClick={handleDownloadUnpaidExcel}
+          >
+            Shkarko Furnizimet (PaPag)
+          </Button>
+
+          <Button
+            variant="contained"
+            color="error"
+            startIcon={<Download />}
+            sx={{ ml: 2 }}
+            onClick={handleDownloadAllInvoices}
+          >
+            Shkarko të gjitha Faturat
           </Button>
 
         </Toolbar>
@@ -427,6 +637,7 @@ export default function SupplyPage() {
                 <TableCell>Pa Paguar</TableCell>
                 <TableCell>Paguar</TableCell>
                 <TableCell>Furnitor</TableCell>
+                <TableCell></TableCell>
                 <TableCell></TableCell>
                 <TableCell></TableCell>
               </TableRow>
@@ -490,6 +701,18 @@ export default function SupplyPage() {
                     >
                       Shih produktet
                     </Button>
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      variant="outlined"
+                      color="error"
+                      startIcon={<Download />}
+                      onClick={() => handleDownloadInvoice(supply)}
+                    >
+                      Shkarko Faturë
+                    </Button>
+
+
                   </TableCell>
                 </TableRow>
               ))}

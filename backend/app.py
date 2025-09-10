@@ -1018,8 +1018,12 @@ def export_paid_supplies_with_products():
     df = pd.DataFrame(rows, columns=columns)
 
     # Calculate separate totals
-    total_all = df[df['SupplyCurrency'] == 'ALL']['SupplyValue'].sum()
-    total_eur = df[df['SupplyCurrency'] == 'EUR']['SupplyValue'].sum()
+    unique_supplies = df.drop_duplicates(subset=["SupplyID", "SupplyCurrency", "SupplyValue"])
+    totals = unique_supplies.groupby("SupplyCurrency")["SupplyValue"].sum()
+
+    total_all = totals.get("ALL", 0)
+    total_eur = totals.get("EUR", 0)
+
 
     # Create total rows for each currency
     total_rows = pd.DataFrame([
@@ -1075,6 +1079,89 @@ def export_paid_supplies_with_products():
 
     output.seek(0)
     return send_file(output, download_name="paid_supplies_styled.xlsx", as_attachment=True)
+
+@app.route('/export-unpaid-supply-excel', methods=['GET'])
+def export_unpaid_supplies_with_products():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT 
+            s.ID AS SupplyID,
+            s.SupplierName,
+            s.Date,
+            s.SupplyCurrency,
+            s.SupplyValue,
+            p.Name AS ProductName,
+            p.Price,
+            p.Currency AS ProductCurrency,
+            p.Color,
+            p.Storage
+        FROM supply s
+        JOIN supply_products p ON s.ID = p.SupplierID
+        WHERE s.SupplyStat = 'unpaid'
+        ORDER BY s.ID
+    """)
+
+    rows = cursor.fetchall()
+    columns = [desc[0] for desc in cursor.description]
+    df = pd.DataFrame(rows, columns=columns)
+
+    # Totals
+    unique_supplies = df.drop_duplicates(subset=["SupplyID", "SupplyCurrency", "SupplyValue"])
+    totals = unique_supplies.groupby("SupplyCurrency")["SupplyValue"].sum()
+
+    total_all = totals.get("ALL", 0)
+    total_eur = totals.get("EUR", 0)
+
+    total_rows = pd.DataFrame([
+        {'SupplierName': 'TOTAL ALL', 'SupplyValue': total_all},
+        {'SupplierName': 'TOTAL EUR', 'SupplyValue': total_eur}
+    ])
+    df_total = pd.concat([df, total_rows], ignore_index=True)
+
+    # Save to Excel with styling
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        df_total.to_excel(writer, index=False, sheet_name="UnpaidSupplies")
+        workbook = writer.book
+        worksheet = writer.sheets["UnpaidSupplies"]
+
+        # Red header style
+        header_fill = PatternFill(start_color="FF0000", end_color="FF0000", fill_type="solid")
+        header_font = Font(color="FFFFFF", bold=True)
+        for cell in worksheet[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+
+        # Auto column width
+        for col in worksheet.columns:
+            max_length = 0
+            col_name = col[0].column_letter
+            for cell in col:
+                try:
+                    if cell.value:
+                        max_length = max(max_length, len(str(cell.value)))
+                except:
+                    pass
+            worksheet.column_dimensions[col_name].width = max_length + 2
+
+        # Style totals rows (last 2 rows in red)
+        last_row = worksheet.max_row
+        for r in range(last_row - 1, last_row + 1):
+            for cell in worksheet[r]:
+                cell.fill = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
+                cell.font = Font(color="9C0006", bold=True)
+
+    output.seek(0)
+
+    return send_file(
+        output,
+        download_name="unpaid_supplies.xlsx",
+        as_attachment=True,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
 
 @app.route('/export-stock-excel', methods=['GET'])
 def export_stock_excel():
@@ -1291,14 +1378,14 @@ def download_excel(report_type, store_id):
             elif report_type == 'balance':
                 # Total of all paid orders (any currency)
                 cursor.execute(
-                    "SELECT SUM(AmountPaid) as total_orders_all FROM orders WHERE StoreID = %s AND Status = 'Paid'",
+                    "SELECT SUM(AmountPaid) as total_orders_all FROM orders WHERE StoreID = %s AND Status = 'Paid' AND Currency = 'ALL'",
                     (store_id,)
                 )
                 total_orders_all = cursor.fetchone()['total_orders_all'] or 0
 
                 # Total of paid supplies (any currency)
                 cursor.execute(
-                    "SELECT SUM(AmountPaid) as total_supplies_all FROM supply WHERE StoreID = %s AND SupplyStat = 'Paid'",
+                    "SELECT SUM(AmountPaid) as total_supplies_all FROM supply WHERE StoreID = %s AND SupplyStat = 'Paid' AND SupplyCurrency = 'ALL'",
                     (store_id,)
                 )
                 total_supplies_all = cursor.fetchone()['total_supplies_all'] or 0
