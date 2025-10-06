@@ -1333,7 +1333,7 @@ def add_Acc_supply():
         # Insert products linked to the supply
         for product in products:
             cursor.execute("INSERT INTO accessories (Name, Price, Currency, StoreID, SupplierID) VALUES (%s, %s, %s, %s, %s)",
-                           (product['name'], product['price'], product['currency'], store_id, supply_id))
+                           (product['name'], product['price'], product['Currency'], store_id, supply_id))
 
         conn.commit()
         return jsonify({"message": "Supply and products added successfully"}), 201
