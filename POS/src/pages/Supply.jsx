@@ -63,6 +63,9 @@ export default function SupplyPage() {
     name: "",
     price: 0,
     Currency: currency,
+    color: 'white',
+    storage: '25W',
+    salePrice: '4000',
     imei: "",  // you can generate or input manually
   });
 

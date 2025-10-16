@@ -1332,8 +1332,11 @@ def add_Acc_supply():
 
         # Insert products linked to the supply
         for product in products:
-            cursor.execute("INSERT INTO accessories (Name, Price, Currency, StoreID, SupplierID) VALUES (%s, %s, %s, %s, %s)",
-                           (product['name'], product['price'], product['Currency'], store_id, supply_id))
+            cursor.execute("INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SupplierID, SalePrice) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                           (product['name'], product['price'], product['Currency'],  product['color'], product['storage'], store_id, supply_id, product['salePrice']))
+        for product in products:
+                    cursor.execute("INSERT INTO supply_products (Name, Price, Currency, Color, Storage, StoreID, SupplierID) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                                (product['name'], product['price'], product['Currency'],  product['color'], product['storage'], store_id, supply_id))
 
         conn.commit()
         return jsonify({"message": "Supply and products added successfully"}), 201
@@ -1619,6 +1622,37 @@ def update_product(product_id):
     return jsonify({"message": "Product updated successfully!"})
 
 
+#phone models section
+@app.route('/api/phone-models', methods=['GET'])
+def get_phone_models():
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM phone_models")
+            models = cursor.fetchall()
+        return jsonify(models), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/phone-models', methods=['POST'])
+def add_phone_model():
+    data = request.get_json()
+    brand = data.get('brand')
+    model_name = data.get('model_name')
+    conn = get_db_connection()
+
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO phone_models (brand, model_name) VALUES (%s, %s)",
+                (brand, model_name)
+            )
+            conn.commit()
+        return jsonify({'message': 'Model added'}), 201
+    except pymysql.err.IntegrityError:
+        return jsonify({'error': 'Model already exists'}), 409
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 if __name__ == "__main__":

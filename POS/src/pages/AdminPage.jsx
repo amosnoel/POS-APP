@@ -10,6 +10,7 @@ import {
   MyLocation,
   People,
   PeopleAltOutlined,
+  PhoneAndroid,
   ProductionQuantityLimits,
   Route,
   Shop,
@@ -98,6 +99,12 @@ const AdminHome = () => {
             icon={<CurrencyExchangeIcon fontSize="large" color="primary" />}
             onClick={() => navigate("/stockmove")}
           />
+          <AppTile
+            title="Modelet"
+            icon={<PhoneAndroid fontSize="large" color="primary" />}
+            onClick={() => navigate("/models")}
+          />
+
         </AppSection>
       </DashboardContainer>
     </>
