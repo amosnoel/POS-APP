@@ -591,6 +591,7 @@ def create_order():
         client_name = data.get('ClientName')
         total_value = data.get('TotalValue')
         currency = data.get('Currency')
+        currency_order = data.get('Currency')
         agent_id = data.get('AgentID')
         store_id = data.get('StoreID')
         turn_id = data.get('TurnID')
@@ -598,6 +599,8 @@ def create_order():
         order_type = data.get('Type')
         amount_paid = data.get('AmountPaid')
         exchanged_products = data.get('ExchangedProducts', [])
+        for exchanged in exchanged_products:
+            currency = exchanged.get('Currency')
         if round(float(amount_paid), 2) >= round(float(total_value), 2):
             status = "Paid"
         else:
@@ -655,7 +658,7 @@ def create_order():
             cursor.execute(insert_supply_query, (
                 client_name,
                 total_exchange_value,
-                "EUR",
+                currency,
                 store_id,
                 0,
                 total_exchange_value,
@@ -671,7 +674,9 @@ def create_order():
                 price = exchanged['Price']
                 color = exchanged.get('Color', '')
                 storage = exchanged.get('Storage', '')
+                sale_price = exchanged.get('SalePrice', 0)
                 quantity = exchanged.get('Quantity', 1)
+                currency = exchanged.get('Currency', '')
 
                 for _ in range(quantity):
                     insert_supply_product_query = """
@@ -679,33 +684,42 @@ def create_order():
                     VALUES (%s, %s, %s, %s, %s, %s, %s)
                     """
                     cursor.execute(insert_supply_product_query, (
-                        name, price, "EUR", color, storage, store_id, supply_id
+                        name, price, currency, color, storage, store_id, supply_id
                     ))
 
                     insert_product_query = """
-                    INSERT INTO products (Name, Price, Currency, Color, Storage, StoreID, SupplierID)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    INSERT INTO products (Name, Price, Currency, Color, Storage, SalePrice, StoreID, SupplierID)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     """
                     cursor.execute(insert_product_query, (
-                        name, price, "EUR", color, storage, store_id, supply_id
+                        name, price, currency, color, storage, sale_price, store_id, supply_id
                     ))
 
-                    update_balance_query_turn = """
-                    UPDATE sales_turns
-                    SET Balance = Balance - %s
-                    WHERE TurnID = %s
-                    """
+                    if currency_order.upper() == "EUR":
+                        update_balance_query_turn = """
+                        UPDATE sales_turns
+                        SET Balance = Balance - %s
+                        WHERE TurnID = %s
+                        """
+                    elif currency_order.upper() == "ALL":
+                        update_balance_query_turn = """
+                        UPDATE sales_turns
+                        SET ALL_Balance = ALL_Balance - %s
+                        WHERE TurnID = %s
+                        """
+                    else:
+                        return jsonify({'message': 'Unsupported currency'}), 400
                     cursor.execute(update_balance_query_turn, (price, turn_id))
 
         else:
         # Update the correct balance column based on currency
-            if currency.upper() == "EUR":
+            if currency_order.upper() == "EUR":
                 update_balance_query = """
                 UPDATE sales_turns
                 SET Balance = Balance + %s
                 WHERE TurnID = %s
                 """
-            elif currency.upper() == "ALL":
+            elif currency_order.upper() == "ALL":
                 update_balance_query = """
                 UPDATE sales_turns
                 SET ALL_Balance = ALL_Balance + %s

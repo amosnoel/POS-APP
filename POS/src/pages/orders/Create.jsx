@@ -79,7 +79,9 @@ export default function CreateOrder() {
   const [exchangeProductName, setExchangeProductName] = useState("");
   const [exchangeProductQuantity, setExchangeProductQuantity] = useState(1);
   const [exchangeProductPrice, setExchangeProductPrice] = useState("");
+  const [exchangeCurrency, setExchangeCurrency] = useState("EUR");
   const [exchangeProductColor, setExchangeProductColor] = useState("");
+  const [exchangeProductSalePrice, setExchangeProductSalePrice] = useState("");
   const [status, setStatus] = useState("Paid")
   const [currency, setCurrency] = useState("EUR");
 
@@ -221,7 +223,9 @@ useEffect(() => {
           Quantity: product.quantity,
           Price: product.price,
           Color: product.color,
-          Storage: '256GB'
+          Storage: '256GB',
+          SalePrice: product.salePrice,
+          Currency: product.Currency
         }))
       };
 
@@ -289,6 +293,8 @@ useEffect(() => {
           Storage: '256GB'
         }))
       };
+
+      console.log(orderData)
 
 
       const response = await axios.post(
@@ -475,6 +481,7 @@ useEffect(() => {
     window.open(doc.output("bloburl"), "_blank");
   };
 
+  console.log(exchangedProducts)
 
   return (
     <Container
@@ -805,6 +812,19 @@ useEffect(() => {
             sx={{ mt: 2 }}
           />
           <TextField
+            select
+            fullWidth
+            label="Monedha"
+            variant="outlined"
+            size="small"
+            value={exchangeCurrency}
+            onChange={(e) => setExchangeCurrency(e.target.value)}
+            sx={{ mb: 2 }}
+          >
+            <MenuItem value="EUR">EUR (€)</MenuItem>
+            <MenuItem value="ALL">ALL (ALL)</MenuItem>
+          </TextField>
+          <TextField
             label="Çmimi"
             type="number"
             fullWidth
@@ -817,6 +837,14 @@ useEffect(() => {
             fullWidth
             value={exchangeProductColor}
             onChange={(e) => setExchangeProductColor(e.target.value)}
+            sx={{ mt: 2 }}
+          />
+          <TextField
+            label="Çmimi i Shitjes"
+            type="number"
+            fullWidth
+            value={exchangeProductSalePrice}
+            onChange={(e) => setExchangeProductSalePrice(Number(e.target.value))}
             sx={{ mt: 2 }}
           />
         </DialogContent>
@@ -834,6 +862,8 @@ useEffect(() => {
                     quantity: exchangeProductQuantity,
                     price: exchangeProductPrice,
                     color: exchangeProductColor,
+                    salePrice: exchangeProductSalePrice,
+                    Currency: exchangeCurrency
                   },
                 ]);
                 // Clear fields
