@@ -599,13 +599,15 @@ def create_order():
         order_type = data.get('Type')
         amount_paid = data.get('AmountPaid')
         exchanged_products = data.get('ExchangedProducts', [])
+
         for exchanged in exchanged_products:
-            currency = exchanged.get('Currency')
+            currency = exchanged.get('Currency', currency)
+
+        # Determine payment status
         if round(float(amount_paid), 2) >= round(float(total_value), 2):
             status = "Paid"
         else:
             status = "Unpaid"
-
 
         print(f"""
         🔎 DEBUG:
@@ -616,11 +618,12 @@ def create_order():
         agent_id: {agent_id}
         store_id: {store_id}
         order_items: {order_items}
+        order_type: {order_type}
+        exchanged_products: {exchanged_products}
         """)
 
         if not client_name or amount_paid is None or not currency or not agent_id or not store_id or not order_items:
             return jsonify({'message': 'Missing required fields'}), 400
-
 
         connection = get_db_connection()
         cursor = connection.cursor()
@@ -631,10 +634,12 @@ def create_order():
         INSERT INTO orders (ClientName, TotalValue, Currency, AgentID, StoreID, TurnID, AmountPaid, Status, OrderDate)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
         """
-        cursor.execute(insert_order_query, (client_name, total_value, currency, agent_id, store_id, turn_id, amount_paid, status))
+        cursor.execute(insert_order_query, (
+            client_name, total_value, currency, agent_id, store_id, turn_id, amount_paid, status
+        ))
         order_id = cursor.lastrowid
 
-        # Insert order items & remove products from inventory
+        # Insert order items and remove them from inventory
         for item in order_items:
             insert_item_query = """
             INSERT INTO order_item (OrderID, Price, ProductName, Color, ProductSpec)
@@ -648,7 +653,7 @@ def create_order():
             cursor.execute(delete_product_query, (item['ProductID'],))
 
         # Handle exchanged products (if type is 'Exchange')
-        if order_type.lower() == 'exchange' and exchanged_products:
+        if order_type and order_type.lower() == 'exchange' and exchanged_products:
             total_exchange_value = sum(p['Price'] * p.get('Quantity', 1) for p in exchanged_products)
 
             insert_supply_query = """
@@ -666,9 +671,9 @@ def create_order():
                 turn_id,
                 'Exchange'
             ))
-
             supply_id = cursor.lastrowid
 
+            # Add exchanged products back into inventory
             for exchanged in exchanged_products:
                 name = exchanged['ProductName']
                 price = exchanged['Price']
@@ -695,31 +700,33 @@ def create_order():
                         name, price, currency, color, storage, sale_price, store_id, supply_id
                     ))
 
-                    if currency_order.upper() == "EUR":
-                        update_balance_query_turn = """
-                        UPDATE sales_turns
-                        SET Balance = Balance - %s
-                        WHERE TurnID = %s
-                        """
-                    elif currency_order.upper() == "ALL":
-                        update_balance_query_turn = """
-                        UPDATE sales_turns
-                        SET ALL_Balance = ALL_Balance - %s
-                        WHERE TurnID = %s
-                        """
-                    else:
-                        return jsonify({'message': 'Unsupported currency'}), 400
-                    cursor.execute(update_balance_query_turn, (price, turn_id))
+            # ✅ Update balance correctly: subtract exchanged value and add payment
+            if currency.upper() == "EUR":
+                update_balance_query_turn = """
+                UPDATE sales_turns
+                SET Balance = Balance - %s + %s
+                WHERE TurnID = %s
+                """
+            elif currency.upper() == "ALL":
+                update_balance_query_turn = """
+                UPDATE sales_turns
+                SET ALL_Balance = ALL_Balance - %s + %s
+                WHERE TurnID = %s
+                """
+            else:
+                return jsonify({'message': 'Unsupported currency'}), 400
+
+            cursor.execute(update_balance_query_turn, (total_exchange_value, amount_paid, turn_id))
 
         else:
-        # Update the correct balance column based on currency
-            if currency_order.upper() == "EUR":
+            # Normal order: just add payment
+            if currency.upper() == "EUR":
                 update_balance_query = """
                 UPDATE sales_turns
                 SET Balance = Balance + %s
                 WHERE TurnID = %s
                 """
-            elif currency_order.upper() == "ALL":
+            elif currency.upper() == "ALL":
                 update_balance_query = """
                 UPDATE sales_turns
                 SET ALL_Balance = ALL_Balance + %s
@@ -730,16 +737,19 @@ def create_order():
 
             cursor.execute(update_balance_query, (amount_paid, turn_id))
 
-
         connection.commit()
         return jsonify({'message': 'Order created successfully!'}), 201
 
     except pymysql.MySQLError as db_error:
         print(f"MySQL error: {db_error}")
+        if connection:
+            connection.rollback()
         return jsonify({'message': f'MySQL error: {str(db_error)}'}), 500
 
     except Exception as e:
         print(f"General error: {e}")
+        if connection:
+            connection.rollback()
         return jsonify({'message': f'Error creating order: {str(e)}'}), 500
 
     finally:
@@ -747,6 +757,7 @@ def create_order():
             cursor.close()
         if connection is not None:
             connection.close()
+
 
 
 

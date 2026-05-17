@@ -314,7 +314,7 @@ const TurnPage = () => {
               >
                 <CardContent>
                   <Typography color="black">
-                    <strong>Total:</strong> {supply.SupplyValue} €
+                    <strong>Total:</strong> {supply.SupplyValue} {supply.SupplyCurrency}
                   </Typography>
                   <Typography sx={{ mt: 1 }} color="black">
                     <strong>Products:</strong>
@@ -380,6 +380,12 @@ const TurnPage = () => {
               </Typography>
               <Typography>
                 <strong>Store ID:</strong> {turn.StoreID}
+              </Typography>
+              <Typography>
+                <strong>ALL Balance:</strong> {turn.ALL_Balance}
+              </Typography>
+              <Typography>
+                <strong>EUR Balance:</strong> {turn.Balance}
               </Typography>
             </CardContent>
           </Card>
