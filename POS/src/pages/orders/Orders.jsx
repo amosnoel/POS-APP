@@ -1,266 +1,159 @@
-import { Add, ArrowBack } from "@mui/icons-material";
+import { Add } from "@mui/icons-material";
 import {
-    Button, Container, IconButton, MenuItem, Paper,
-    Table, TableBody, TableCell, TableContainer,
-    TableHead, TableRow, TextField, Toolbar, Tooltip, Typography
+  Button, MenuItem, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableRow, TextField, Box, Card, CardContent, Chip,
 } from "@mui/material";
-import axios from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
+import { getOrders, getUsers, getStores } from "../../services/api";
+import PageHeader from "../../components/PageHeader";
+
+const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
 
 export default function Orders() {
-    const navigate = useNavigate();
-    const handleBackClick = () => {
-        navigate("/");
-    };
+  const navigate = useNavigate();
+  const [orders, setOrders] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [stores, setStores] = useState([]);
+  const initialFilters = { clientName: "", store: "", status: "", salesman: "", date: null };
+  const [filters, setFilters] = useState(initialFilters);
 
-    const [orders, setOrders] = useState([]);
-    const [users, setUsers] = useState([]);
-    const [stores, setStores] = useState([]);
+  useEffect(() => {
+    Promise.all([getOrders(), getUsers(), getStores()])
+      .then(([o, u, s]) => { setOrders(o); setUsers(u); setStores(s); })
+      .catch(console.error);
+  }, []);
 
-    useEffect(() => {
-        const fetchOrders = async () => {
-            try {
-                const response = await axios.get(`http://localhost:5000/orders`);
-                setOrders(response.data.orders);
-            } catch (error) {
-                console.error("Error fetching orders:", error);
-            }
-        };
-        fetchOrders();
-    }, []);
+  const handleFilterChange = (e) => {
+    const { name, value } = e.target;
+    setFilters((prev) => ({ ...prev, [name]: value }));
+  };
 
-    useEffect(() => {
-        const fetchUsers = async () => {
-            try {
-                const response = await axios.get(`http://localhost:5000/users`);
-                setUsers(response.data);
-            } catch (error) {
-                console.error("Error fetching users:", error);
-            }
-        };
-        fetchUsers();
-    }, []);
+  const filteredOrders = orders.filter((order) => {
+    const clientMatch = order.ClientName?.toLowerCase().includes(filters.clientName.toLowerCase());
+    const storeMatch = !filters.store || stores.find((s) => s.StoreID === order.StoreID)?.StoreName === filters.store;
+    const statusMatch = !filters.status || order.Status?.toLowerCase() === filters.status.toLowerCase();
+    const salesmanMatch = !filters.salesman || users.find((u) => u.ID === order.AgentID)?.Name === filters.salesman;
+    const dateMatch = !filters.date || (order.OrderDate && dayjs(order.OrderDate).isSame(dayjs(filters.date), "day"));
+    return clientMatch && storeMatch && statusMatch && salesmanMatch && dateMatch;
+  });
 
-    useEffect(() => {
-        const fetchStores = async () => {
-            try {
-                const response = await axios.get(`http://localhost:5000/stores`);
-                setStores(response.data);
-            } catch (error) {
-                console.error("Error fetching stores:", error);
-            }
-        };
-        fetchStores();
-    }, []);
+  return (
+    <Box>
+      <PageHeader title="Porositë" subtitle={`${filteredOrders.length} porosi`}>
+        <Button variant="contained" startIcon={<Add />} onClick={() => navigate("/orders-create")}>
+          Krijo Porosi
+        </Button>
+      </PageHeader>
 
-    // Initial empty filter state
-    const initialFilters = {
-        clientName: "",
-        store: "",
-        status: "",
-        salesman: "",
-        date: null,
-    };
-
-    const [filters, setFilters] = useState(initialFilters);
-
-    const handleFilterChange = (e) => {
-        const { name, value } = e.target;
-        setFilters(prev => ({ ...prev, [name]: value }));
-    };
-
-    const handleDateChange = (newValue) => {
-        setFilters(prev => ({ ...prev, date: newValue }));
-    };
-
-    const filteredOrders = orders.filter((order) => {
-        const clientMatch = order.ClientName.toLowerCase().includes(filters.clientName.toLowerCase());
-        const storeMatch = filters.store === "" || stores.find((s) => s.StoreID === order.StoreID)?.StoreName === filters.store;
-        const statusMatch = filters.status === "" || order.Status.toLowerCase() === filters.status.toLowerCase();
-        const salesmanMatch = filters.salesman === "" || users.find((u) => u.ID === order.AgentID)?.Name === filters.salesman;
-        const dateMatch =
-            !filters.date ||
-            (order.OrderDate && dayjs(order.OrderDate).isSame(dayjs(filters.date), 'day'));
-
-        return clientMatch && storeMatch && statusMatch && salesmanMatch && dateMatch;
-    });
-
-
-
-    const clearFilters = () => {
-        setFilters(initialFilters);
-    };
-
-
-    return (
-        <Container
-            maxWidth={false}
-            disableGutters
-            sx={{ height: "100%", display: "flex", flexDirection: "column" }}
-        >
-            <Toolbar component={Paper} square sx={{ mb: 3, paddingBlock: 1 }}>
-                <Tooltip title="Faqja kryesore">
-                    <IconButton color="dark" onClick={handleBackClick}>
-                        <ArrowBack />
-                    </IconButton>
-                </Tooltip>
-
-                <Typography variant="pageHeading" component="h1" ml={3} mr={1}>
-                    Porositë
-                </Typography>
-
-                <Button
-                    variant="contained"
-                    color="success"
-                    endIcon={<Add />}
-                    onClick={() => navigate("/orders-create")}
-                    sx={{ ml: "auto" }}
-                >
-                    Krijo Porosi
-                </Button>
-            </Toolbar>
-
-            <Paper
-                sx={{
-                    width: "80%",
-                    mx: "auto",
-                    mb: 2,
-                    p: 2,
-                    display: "flex",
-                    gap: 2,
-                    flexWrap: "wrap"
-                }}
+      {/* Filters */}
+      <Card sx={{ mb: 2 }}>
+        <CardContent>
+          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+            <TextField
+              label="Klienti" name="clientName" value={filters.clientName} onChange={handleFilterChange}
+              sx={{ flex: "2 1 180px" }}
+            />
+            <TextField
+              label="Dyqani" name="store" select value={filters.store} onChange={handleFilterChange}
+              sx={{ flex: "1 1 150px" }}
             >
-                <TextField
-                    label="Klienti"
-                    name="clientName"
-                    value={filters.clientName}
-                    onChange={handleFilterChange}
-                    size="small"
-                />
-                <TextField
-                    label="Dyqani"
-                    name="store"
-                    select
-                    value={filters.store}
-                    onChange={handleFilterChange}
-                    size="small"
-                    sx={{ minWidth: 120 }}
-                >
-                    <MenuItem value="">Të gjitha</MenuItem>
-                    {stores.map((store) => (
-                        <MenuItem key={store.StoreID} value={store.StoreName}>
-                            {store.StoreName}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
-                    label="Statusi"
-                    name="status"
-                    select
-                    value={filters.status}
-                    onChange={handleFilterChange}
-                    size="small"
-                    sx={{ minWidth: 120 }}
-                >
-                    <MenuItem value="">Të gjitha</MenuItem>
-                    <MenuItem value="paid">Paguar</MenuItem>
-                    <MenuItem value="unpaid">Papaguar</MenuItem>
-                </TextField>
-                <TextField
-                    label="Shitësi"
-                    name="salesman"
-                    select
-                    value={filters.salesman}
-                    onChange={handleFilterChange}
-                    size="small"
-                    sx={{ minWidth: 120 }}
-                >
-                    <MenuItem value="">Të gjithë</MenuItem>
-                    {users.map((user) => (
-                        <MenuItem key={user.ID} value={user.Name}>
-                            {user.Name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <LocalizationProvider dateAdapter={AdapterDayjs}>
-                    <DatePicker
-                        label="Data"
-                        value={filters.date}
-                        onChange={handleDateChange}
-                        slotProps={{
-                            textField: {
-                                size: "small",
-                                sx: { minWidth: 150 }
-                            }
-                        }}
-                    />
-                </LocalizationProvider>
-                <Button
-                    variant="outlined"
-                    color="secondary"
-                    onClick={clearFilters}
-                    sx={{ minWidth: 120 }}
-                >
-                    Clear Filters
-                </Button>
+              <MenuItem value="">Të gjitha</MenuItem>
+              {stores.map((s) => <MenuItem key={s.StoreID} value={s.StoreName}>{s.StoreName}</MenuItem>)}
+            </TextField>
+            <TextField
+              label="Statusi" name="status" select value={filters.status} onChange={handleFilterChange}
+              sx={{ flex: "1 1 140px" }}
+            >
+              <MenuItem value="">Të gjitha</MenuItem>
+              <MenuItem value="paid">Paguar</MenuItem>
+              <MenuItem value="unpaid">Papaguar</MenuItem>
+            </TextField>
+            <TextField
+              label="Shitësi" name="salesman" select value={filters.salesman} onChange={handleFilterChange}
+              sx={{ flex: "1 1 150px" }}
+            >
+              <MenuItem value="">Të gjithë</MenuItem>
+              {users.map((u) => <MenuItem key={u.ID} value={u.Name}>{u.Name}</MenuItem>)}
+            </TextField>
+            <LocalizationProvider dateAdapter={AdapterDayjs}>
+              <DatePicker
+                label="Data"
+                value={filters.date}
+                onChange={(v) => setFilters((prev) => ({ ...prev, date: v }))}
+                slotProps={{ textField: { sx: { flex: "1 1 160px" } } }}
+              />
+            </LocalizationProvider>
+            <Button variant="outlined" color="inherit" onClick={() => setFilters(initialFilters)} sx={{ flex: "0 0 auto", height: 40 }}>
+              Pastro
+            </Button>
+          </Box>
+        </CardContent>
+      </Card>
 
-            </Paper>
-
-            <TableContainer component={Paper} sx={{ width: "80%", justifySelf: "center", alignSelf: "center" }}>
-                <Table>
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>Nr. Porosi</TableCell>
-                            <TableCell>Klienti</TableCell>
-                            <TableCell>Vlera e Porosisë</TableCell>
-                            <TableCell>Monedha</TableCell>
-                            <TableCell>Shitësi</TableCell>
-                            <TableCell>Dyqani</TableCell>
-                            <TableCell>Shuma e Paguar</TableCell>
-                            <TableCell>Statusi</TableCell>
-                            <TableCell></TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {filteredOrders.map((order, index) => (
-                            <TableRow key={index}>
-                                <TableCell>{order.ID}</TableCell>
-                                <TableCell>{order.ClientName}</TableCell>
-                                <TableCell>{order.TotalValue}</TableCell>
-                                <TableCell>{order.Currency}</TableCell>
-                                <TableCell>
-                                    {users.find((user) => user.ID === order.AgentID)?.Name || "Unknown"}
-                                </TableCell>
-                                <TableCell>
-                                    {stores.find((store) => store.StoreID === order.StoreID)?.StoreName || "Unknown"}
-                                </TableCell>
-                                <TableCell>{order.AmountPaid}</TableCell>
-                                <TableCell>{order.Status}</TableCell>
-                                <TableCell></TableCell>
-                                <TableCell>
-                                    {order.Status.toLowerCase() === "unpaid" && (
-                                        <Button
-                                            variant="contained"
-                                            color="primary"
-                                            size="small"
-                                            onClick={() => navigate(`/pay-order/${order.ID}`)}
-                                        >
-                                            Paguaj
-                                        </Button>
-                                    )}
-                                </TableCell>
-
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </TableContainer>
-        </Container>
-    );
+      {/* Table */}
+      <Card>
+        <CardContent sx={{ p: 0 }}>
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Nr</TableCell>
+                  <TableCell>Klienti</TableCell>
+                  <TableCell>Vlera</TableCell>
+                  <TableCell>Paguar</TableCell>
+                  <TableCell>Shitësi</TableCell>
+                  <TableCell>Dyqani</TableCell>
+                  <TableCell>Statusi</TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredOrders.map((order) => (
+                  <TableRow key={order.ID}>
+                    <TableCell sx={{ color: "text.secondary" }}>#{order.ID}</TableCell>
+                    <TableCell sx={{ fontWeight: 500 }}>{order.ClientName}</TableCell>
+                    <TableCell>{order.TotalValue} {order.Currency}</TableCell>
+                    <TableCell>{order.AmountPaid} {order.Currency}</TableCell>
+                    <TableCell sx={{ color: "text.secondary" }}>
+                      {users.find((u) => u.ID === order.AgentID)?.Name ?? "—"}
+                    </TableCell>
+                    <TableCell sx={{ color: "text.secondary" }}>
+                      {stores.find((s) => s.StoreID === order.StoreID)?.StoreName ?? "—"}
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={order.Status}
+                        size="small"
+                        color={STATUS_COLOR[order.Status] ?? "default"}
+                        variant="outlined"
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      {order.Status?.toLowerCase() === "unpaid" && (
+                        <Button size="small" variant="contained" onClick={() => navigate(`/pay-order/${order.ID}`)}>
+                          Paguaj
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {filteredOrders.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={8} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                      Nuk ka porosi.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </CardContent>
+      </Card>
+    </Box>
+  );
 }

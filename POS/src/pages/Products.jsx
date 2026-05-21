@@ -1,84 +1,30 @@
 import { useState, useEffect } from "react";
 import {
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  Typography,
-  IconButton,
-  Container,
-  Toolbar,
-  Tooltip,
-  Paper,
-  TableContainer,
-  CircularProgress,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  DialogActions,
+  Table, TableHead, TableRow, TableCell, TableBody, Typography, IconButton,
+  Paper, TableContainer, CircularProgress, Button, Dialog, DialogTitle,
+  DialogContent, FormControl, InputLabel, Select, MenuItem, DialogActions,
+  Box, Card, CardContent, Chip, Snackbar, Alert,
 } from "@mui/material";
-import axios from "axios";
-import { ArrowBack, ChangeCircle, CurrencyExchange } from "@mui/icons-material";
-import { useNavigate } from "react-router-dom";
+import { ChangeCircle, Download } from "@mui/icons-material";
+import { getProducts, getStores, getSupply, createRequest, downloadStockExcel } from "../services/api";
+import PageHeader from "../components/PageHeader";
 
 export default function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [stores, setStores] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
   const [supplies, setSupplies] = useState([]);
-
-  useEffect(() => {
-    const fetchStores = async () => {
-      try {
-        const res = await axios.get("http://127.0.0.1:5000/stores");
-        setStores(res.data); // Assuming res.data is an array of stores like [{ id, name }]
-      } catch (err) {
-        console.error("Failed to fetch stores", err);
-      }
-    };
-    fetchStores();
-  }, []);
-
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const response = await axios.get("http://localhost:5000/products");
-        setProducts(response.data);
-      } catch (error) {
-        console.error("Error fetching users:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProducts();
-  }, []);
-
-  useEffect(() => {
-    const fetchSupplies = async () => {
-      try {
-        const response = await axios.get("http://localhost:5000/supply"); // Replace with your backend URL
-        setSupplies(response.data);
-      } catch (error) {
-        console.error("Error fetching supplies:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchSupplies();
-  }, []);
-
+  const [loading, setLoading] = useState(true);
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [targetProductId, setTargetProductId] = useState("");
+  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
+
+  useEffect(() => {
+    Promise.all([getProducts(), getStores(), getSupply()])
+      .then(([p, s, sup]) => { setProducts(p); setStores(s); setSupplies(sup); })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
 
   const handleOpenDialog = (product) => {
     setSelectedProduct(product);
@@ -94,223 +40,145 @@ export default function ProductsPage() {
 
   const handleSubmitRequest = async () => {
     if (!targetProductId || !selectedProduct) return;
-
+    const userId = parseInt(localStorage.getItem("ID"));
     try {
-      await axios.post("http://localhost:5000/requests", {
-        admin_id: 1, // Replace with actual logged-in admin/user ID
-        user_id: 2, // Replace with actual user ID if needed
+      await createRequest({
+        admin_id: userId,
+        user_id: userId,
         product1_id: selectedProduct.ID,
         product2_id: parseInt(targetProductId),
       });
-
-      alert("Kerkesa u dergua me sukses!");
+      setSnackbar({ open: true, message: "Kërkesa u dërgua me sukses!", severity: "success" });
       handleCloseDialog();
-    } catch (error) {
-      console.error("Error sending request:", error);
-      alert("Deshtoi kerkesa.");
+    } catch (err) {
+      setSnackbar({ open: true, message: "Dështoi kërkesa: " + err.message, severity: "error" });
     }
   };
 
   const handleDownloadStock = async () => {
-  try {
-    const response = await axios.get("http://localhost:5000/export-stock-excel", {
-      responseType: "blob",
-    });
-
-    const url = window.URL.createObjectURL(new Blob([response.data]));
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", "stock.xlsx");
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } catch (err) {
-    console.error("Error downloading stock:", err);
-    alert("Gabim gjatë shkarkimit të Excel-it.");
-  }
-};
-
+    try {
+      await downloadStockExcel();
+    } catch (err) {
+      setSnackbar({ open: true, message: "Gabim gjatë shkarkimit.", severity: "error" });
+    }
+  };
 
   return (
-    <Container
-      maxWidth={false}
-      disableGutters
-      sx={{ height: "100%", display: "flex", flexDirection: "column" }}
-    >
-      <Toolbar component={Paper} square sx={{ mb: 3, paddingBlock: 1 }}>
-        <Tooltip title="Faqja kryesore">
-          <IconButton color="dark" onClick={() => navigate("/")}>
-            <ArrowBack />
-          </IconButton>
-        </Tooltip>
+    <Box>
+      <PageHeader title="Produktet" subtitle={`${products.length} produkte gjithsej`}>
+        <Button variant="outlined" startIcon={<Download />} onClick={handleDownloadStock}>
+          Shkarko Stokun
+        </Button>
+      </PageHeader>
 
-        <Typography
-          variant="pageHeading"
-          component="h1"
-          ml={3}
-          mr={1}
-          color="dark.dark"
-        >
-          Produktet
-        </Typography>
-        <Button
-  variant="contained"
-  color="success"
-  sx={{ ml: "auto", fontWeight: "bold" }}
-  onClick={handleDownloadStock}
->
-  Shkarko Stokun
-</Button>
-
-      </Toolbar>
       {loading ? (
-        <CircularProgress />
+        <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
+          <CircularProgress />
+        </Box>
       ) : (
         stores.map((store) => {
-          const filteredProducts = products.filter(
-            (product) => product.StoreID === store.StoreID
-          );
-
+          const filtered = products.filter((p) => p.StoreID === store.StoreID);
           return (
-            <div key={store.StoreID} style={{ marginBottom: "40px" }}>
-              <Typography
-                variant="h6"
-                component="h2"
-                sx={{ textAlign: "center", mt: 2, mb: 1 }}
-              >
-                {store.StoreName}
-              </Typography>
-
-              <TableContainer
-                component={Paper}
-                sx={{
-                  minHeight: 350,
-                  maxHeight: "calc(100vh - 200px)",
-                  width: "80%",
-                  justifySelf: "center",
-                  alignSelf: "center",
-                  margin: "auto",
-                }}
-              >
-                <Table stickyHeader>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>NR</TableCell>
-                      <TableCell>Emri</TableCell>
-                      <TableCell>Cmimi</TableCell>
-                      <TableCell>Monedha</TableCell>
-                      <TableCell>Ngjyra</TableCell>
-                      <TableCell>Memoria</TableCell>
-                      <TableCell>Dyqani</TableCell>
-                      <TableCell>Furnitori</TableCell>
-                      <TableCell></TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {filteredProducts.map((product, index) => (
-                      <TableRow key={index}>
-                        <TableCell>{product.ID}</TableCell>
-                        <TableCell>{product.Name}</TableCell>
-                        <TableCell>{product.Price}</TableCell>
-                        <TableCell>{product.Currency}</TableCell>
-                        <TableCell>{product.Color}</TableCell>
-                        <TableCell>{product.Storage}</TableCell>
-                        <TableCell>{store.StoreName}</TableCell>
-                        <TableCell>
-                          {supplies.find((s) => s.ID === product.SupplierID)
-                            ?.SupplierName || "Unknown"}
-                        </TableCell>
-                        <TableCell>
-                          <Button
-                            variant="contained"
-                            color="primary"
-                            startIcon={<ChangeCircle />}
-                            sx={{
-                              borderRadius: "12px",
-                              padding: "10px 20px",
-                              fontWeight: "bold",
-                              fontSize: "16px",
-                              textTransform: "none",
-                              boxShadow: "0 4px 10px rgba(0, 0, 0, 0.1)",
-                              transition: "all 0.3s ease",
-                            }}
-                            onClick={() => handleOpenDialog(product)}
-                          >
-                            Nderro produkt
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </div>
+            <Box key={store.StoreID} sx={{ mb: 3 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
+                <Typography fontWeight={700} fontSize={16} color="#0f172a">
+                  {store.StoreName}
+                </Typography>
+                <Chip label={`${filtered.length} produkte`} size="small" variant="outlined" />
+              </Box>
+              <Card>
+                <CardContent sx={{ p: 0 }}>
+                  <TableContainer>
+                    <Table size="small">
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>NR</TableCell>
+                          <TableCell>Emri</TableCell>
+                          <TableCell>Çmimi</TableCell>
+                          <TableCell>Ngjyra</TableCell>
+                          <TableCell>Memoria</TableCell>
+                          <TableCell>Furnitori</TableCell>
+                          <TableCell />
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {filtered.map((product) => (
+                          <TableRow key={product.ID}>
+                            <TableCell sx={{ color: "text.secondary" }}>{product.ID}</TableCell>
+                            <TableCell sx={{ fontWeight: 500 }}>{product.Name}</TableCell>
+                            <TableCell>{product.Price} {product.Currency}</TableCell>
+                            <TableCell>{product.Color || "—"}</TableCell>
+                            <TableCell>{product.Storage || "—"}</TableCell>
+                            <TableCell sx={{ color: "text.secondary" }}>
+                              {supplies.find((s) => s.ID === product.SupplierID)?.SupplierName ?? "—"}
+                            </TableCell>
+                            <TableCell align="right">
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                startIcon={<ChangeCircle fontSize="small" />}
+                                onClick={() => handleOpenDialog(product)}
+                              >
+                                Ndrysho
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                        {filtered.length === 0 && (
+                          <TableRow>
+                            <TableCell colSpan={7} align="center" sx={{ py: 3, color: "text.secondary" }}>
+                              Nuk ka produkte në këtë dyqan.
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                </CardContent>
+              </Card>
+            </Box>
           );
         })
       )}
-      <Dialog
-        open={openDialog}
-        onClose={handleCloseDialog}
-        maxWidth="xs"
-        fullWidth
-      >
-        <Paper sx={{ padding: 4 }}>
-          <DialogTitle sx={{ p: 0, mb: 4 }}>
-            <Typography variant="h6">
-              Zgjidh produktin me të cilin do të ndërrosh:
-            </Typography>
-          </DialogTitle>
 
-          <DialogContent sx={{ p: 0 }}>
-            <FormControl fullWidth sx={{ mb: 3 }}>
-              <InputLabel id="select-product-label">
-                Zgjidh produktin
-              </InputLabel>
-              <Select
-                labelId="select-product-label"
-                value={targetProductId}
-                label="Zgjidh produktin"
-                onChange={(e) => setTargetProductId(e.target.value)}
-              >
-                <MenuItem value="">
-                  <em>-- Zgjidh produktin --</em>
-                </MenuItem>
-                {products
-                  .filter(
-                    (p) =>
-                      p.StoreID !== selectedProduct?.StoreID && // different store
-                      p.ID !== selectedProduct?.ID // not same product
-                  )
-                  .map((product) => (
-                    <MenuItem key={product.ID} value={product.ID}>
-                      {product.Name} - {product.Price} {product.Currency} (
-                      {
-                        stores.find((s) => s.StoreID === product.StoreID)
-                          ?.StoreName
-                      }
-                      )
-                    </MenuItem>
-                  ))}
-              </Select>
-            </FormControl>
-          </DialogContent>
-
-          <DialogActions
-            sx={{ p: 0, display: "flex", justifyContent: "flex-end", gap: 2 }}
-          >
-            <Button variant="outlined" onClick={handleCloseDialog}>
-              Anulo
-            </Button>
-            <Button
-              variant="contained"
-              onClick={handleSubmitRequest}
-              disabled={!targetProductId}
+      {/* Swap request dialog */}
+      <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 600 }}>Ndrysho Produkt</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" mb={2}>
+            Zgjidhni produktin me të cilin doni të ndërroni <strong>{selectedProduct?.Name}</strong>:
+          </Typography>
+          <FormControl fullWidth>
+            <InputLabel>Zgjidh produktin</InputLabel>
+            <Select
+              value={targetProductId}
+              label="Zgjidh produktin"
+              onChange={(e) => setTargetProductId(e.target.value)}
             >
-              Dërgo Kërkesën
-            </Button>
-          </DialogActions>
-        </Paper>
+              <MenuItem value=""><em>— Zgjidh —</em></MenuItem>
+              {products
+                .filter((p) => p.StoreID !== selectedProduct?.StoreID && p.ID !== selectedProduct?.ID)
+                .map((product) => (
+                  <MenuItem key={product.ID} value={product.ID}>
+                    {product.Name} — {product.Price} {product.Currency} ({stores.find((s) => s.StoreID === product.StoreID)?.StoreName})
+                  </MenuItem>
+                ))}
+            </Select>
+          </FormControl>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={handleCloseDialog} color="inherit">Anulo</Button>
+          <Button variant="contained" onClick={handleSubmitRequest} disabled={!targetProductId}>
+            Dërgo Kërkesën
+          </Button>
+        </DialogActions>
       </Dialog>
-    </Container>
+
+      <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar({ ...snackbar, open: false })} anchorOrigin={{ vertical: "top", horizontal: "center" }}>
+        <Alert severity={snackbar.severity} onClose={() => setSnackbar({ ...snackbar, open: false })}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+    </Box>
   );
 }

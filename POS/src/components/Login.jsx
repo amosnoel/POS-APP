@@ -1,205 +1,134 @@
 import { useState } from "react";
 import {
-  Box,
-  Typography,
-  FormControl,
-  Input,
-  InputLabel,
-  InputAdornment,
-  Button,
-  CircularProgress,
-  Alert,
-  Container,
-  Divider,
+  Box, Typography, TextField, Button, CircularProgress,
+  Alert, InputAdornment, IconButton,
 } from "@mui/material";
-import { Person, Lock, LoginOutlined } from "@mui/icons-material";
-import { Snackbar } from "@mui/material";
-import axios from "axios";
+import { Visibility, VisibilityOff, LoginOutlined } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
+import { loginUser } from "../services/api";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [loginResponse, setLoginResponse] = useState({
-    loading: false,
-    error: "",
-  });
-  const [snackbar, setSnackbar] = useState({
-    open: false,
-    message: "",
-    severity: "success", // 'success' | 'error' | 'warning' | 'info'
-  });   
-
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") {
-      handleLogin(e);
-    }
-  };
-
   const handleLogin = async (e) => {
-    e.preventDefault();
-    setLoginResponse({ loading: true, error: "" });
-
+    e?.preventDefault();
+    setError("");
+    setLoading(true);
     try {
-      console.log("Sending Data:", { username, password });
-
-      const res = await axios.post("http://127.0.0.1:5000/login", {
-        username,
-        password,
-      });
-
-      const user = res.data;
-      console.log("Res Data", res.data);
-
-      if (user.authenticated) {
-        localStorage.setItem("role", res.data.Role);
-        localStorage.setItem("name", res.data.Name);
-        localStorage.setItem("ID", res.data.ID);
-        localStorage.setItem("StoreID", res.data.StoreID);
-        localStorage.setItem("Turn", res.data.TurnID)
-
-        setSnackbar({
-          open: true,
-          message: "Login successful! Redirecting...",
-          severity: "success",
-        });
-
-        navigate("/");
-      } else {
-        setSnackbar({
-          open: true,
-          message: "Invalid credentials, please try again.",
-          severity: "error",
-        });
+      const user = await loginUser(username, password);
+      if (!user.authenticated) {
+        setError("Emri ose fjalëkalimi është i gabuar.");
+        return;
       }
-    } catch (error) {
-      const errorMessage =
-        error.response && error.response.data && error.response.data.message
-          ? error.response.data.message
-          : "Error logging in. Please try again.";
-
-      setSnackbar({
-        open: true,
-        message: errorMessage,
-        severity: "error",
-      });
+      localStorage.setItem("role", user.Role);
+      localStorage.setItem("name", user.Name);
+      localStorage.setItem("ID", user.ID);
+      localStorage.setItem("StoreID", user.StoreID);
+      localStorage.setItem("Turn", user.TurnID);
+      setTimeout(() => navigate("/"), 300);
+    } catch (err) {
+      setError(err.message || "Gabim gjatë hyrjes. Provoni përsëri.");
     } finally {
-      setLoginResponse({ loading: false, error: "" });
+      setLoading(false);
     }
   };
 
   return (
-    <Container maxWidth="lg">
+    <Box
+      sx={{
+        minHeight: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        bgcolor: "#f1f5f9",
+        p: 2,
+      }}
+    >
       <Box
-        display="flex"
-        justifyContent="center"
-        alignItems="center"
-        paddingBlock="calc(1rem + 10vh)"
+        sx={{
+          width: "100%",
+          maxWidth: 420,
+          bgcolor: "#fff",
+          borderRadius: 3,
+          border: "1px solid #e2e8f0",
+          p: 4,
+          boxShadow: "0 4px 24px rgba(15,23,42,0.08)",
+        }}
       >
-        <Box
-          display="flex"
-          flexDirection="column"
-          maxWidth={500}
-          width="100%"
-          border="1px solid lightgray"
-          borderRadius={2}
-          boxShadow="0 2px 10px lightgray"
-          backgroundColor="#fff"
-        >
-          <Typography
-            variant="h6"
-            paddingInline={3}
-            paddingBlock={2}
-            color="black"
+        {/* Header */}
+        <Box sx={{ mb: 4, textAlign: "center" }}>
+          <Box
+            sx={{
+              width: 48, height: 48, borderRadius: 2, bgcolor: "#2563eb",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              mx: "auto", mb: 2,
+            }}
           >
-            Plotësoni kredencialet
-          </Typography>
-
-          <Divider />
-
-          <Box component="form" paddingInline={3} paddingBlock={2}>
-            <FormControl size="small" fullWidth variant="standard">
-              <InputLabel htmlFor="username">Emri</InputLabel>
-              <Input
-                id="username"
-                name="username"
-                type="text"
-                value={username}
-                onInput={(e) => setUsername(e.target.value)}
-                onKeyDown={handleKeyDown}
-                spellCheck={false}
-                startAdornment={
-                  <InputAdornment position="start">
-                    <Person />
-                  </InputAdornment>
-                }
-              />
-            </FormControl>
-
-            <Box marginBottom={2} />
-
-            <FormControl size="small" fullWidth variant="standard">
-              <InputLabel htmlFor="password">Fjalëkalimi</InputLabel>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                value={password}
-                onInput={(e) => setPassword(e.target.value)}
-                onKeyDown={handleKeyDown}
-                spellCheck={false}
-                startAdornment={
-                  <InputAdornment position="start">
-                    <Lock />
-                  </InputAdornment>
-                }
-              />
-            </FormControl>
-
-            {loginResponse.error && (
-              <Box>
-                <Alert severity="error" sx={{ mt: 2 }}>
-                  {loginResponse.error}
-                </Alert>
-              </Box>
-            )}
-
-            <Box display="flex" justifyContent="center" marginTop={4}>
-              {loginResponse.loading ? (
-                <CircularProgress />
-              ) : (
-                <Button
-                  type="submit"
-                  variant="contained"
-                  color="success"
-                  sx={{ px: 5 }}
-                  endIcon={<LoginOutlined />}
-                  onClick={handleLogin}
-                  disabled={username === "" || password === ""}
-                >
-                  Hyr
-                </Button>
-              )}
-            </Box>
+            <LoginOutlined sx={{ color: "#fff", fontSize: 24 }} />
           </Box>
+          <Typography variant="h5" fontWeight={700} color="#0f172a">
+            POS App
+          </Typography>
+          <Typography variant="body2" color="text.secondary" mt={0.5}>
+            Hyni në llogarinë tuaj
+          </Typography>
+        </Box>
+
+        {/* Form */}
+        <Box component="form" onSubmit={handleLogin}>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>
+              {error}
+            </Alert>
+          )}
+
+          <TextField
+            label="Emri"
+            fullWidth
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleLogin()}
+            sx={{ mb: 2 }}
+            autoComplete="username"
+          />
+
+          <TextField
+            label="Fjalëkalimi"
+            type={showPassword ? "text" : "password"}
+            fullWidth
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleLogin()}
+            sx={{ mb: 3 }}
+            autoComplete="current-password"
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton size="small" onClick={() => setShowPassword((v) => !v)} edge="end">
+                    {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
+          />
+
+          <Button
+            type="submit"
+            variant="contained"
+            fullWidth
+            size="large"
+            disabled={loading || !username || !password}
+            sx={{ py: 1.25, fontSize: 15 }}
+          >
+            {loading ? <CircularProgress size={22} color="inherit" /> : "Hyr"}
+          </Button>
         </Box>
       </Box>
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={3000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: "top", horizontal: "center" }}
-      >
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: "100%" }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-    </Container>
+    </Box>
   );
 }

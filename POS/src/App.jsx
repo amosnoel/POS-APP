@@ -1,10 +1,8 @@
-import { useState } from "react";
-import { Routes, Route, Navigate, Router } from "react-router-dom";
-import { Box, ThemeProvider, createTheme, useMediaQuery } from "@mui/material";
-import { amber, blue, grey } from "@mui/material/colors";
+import { Routes, Route, Navigate } from "react-router-dom";
+import { ThemeProvider, createTheme } from "@mui/material";
 
+import Layout from "./components/Layout";
 import LoginPage from "./components/Login";
-import Navbar from "./components/Navbar";
 import AdminHome from "./pages/AdminPage";
 import UsersPage from "./pages/Users";
 import StoresPage from "./pages/Stores";
@@ -17,179 +15,205 @@ import TurnPage from "./pages/turn";
 import PayOrderForm from "./pages/orders/PayOrder";
 import ProductsTable from "./pages/StockChange";
 import PhoneModels from "./pages/PhoneModels";
+import ExpensesPage from "./pages/Expenses";
 
-// MUI Theme
 const theme = createTheme({
   typography: {
-    fontFamily: "PT Sans, sans-serif",
+    fontFamily: "'Inter', 'PT Sans', system-ui, sans-serif",
     pageHeading: {
-      fontSize: 24,
-      textTransform: "uppercase",
-      fontWeight: 600,
-      color: grey[800],
+      fontSize: 22,
+      fontWeight: 700,
+      color: "#0f172a",
     },
     dialogHeading: {
-      fontSize: 18,
-      fontWeight: 500,
+      fontSize: 17,
+      fontWeight: 600,
     },
     orderItemMaterial: {
-      fontSize: 16,
+      fontSize: 15,
       fontWeight: 600,
-      color: grey[800],
+      color: "#1e293b",
     },
     orderItemPrice: {
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: 500,
-      color: grey[700],
+      color: "#64748b",
     },
     orderItemDiscount: {
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: 600,
-      color: amber[800],
+      color: "#d97706",
     },
     orderItemValue: {
-      fontSize: 16,
+      fontSize: 15,
       fontWeight: 600,
-      color: grey[800],
+      color: "#1e293b",
     },
   },
   palette: {
     mode: "light",
     primary: {
-      light: "#32a1d2",
-      main: "#267dac",
-      dark: "#1c5d8a",
+      light: "#60a5fa",
+      main: "#2563eb",
+      dark: "#1d4ed8",
+      contrastText: "#fff",
     },
     secondary: {
-      light: "#e26f2f",
-      main: "#c66129",
-      dark: "#ac5526",
+      light: "#f472b6",
+      main: "#ec4899",
+      dark: "#db2777",
+      contrastText: "#fff",
+    },
+    success: {
+      main: "#16a34a",
+      light: "#4ade80",
+      dark: "#15803d",
+    },
+    error: {
+      main: "#dc2626",
+    },
+    warning: {
+      main: "#d97706",
+    },
+    background: {
+      default: "#f1f5f9",
+      paper: "#ffffff",
     },
     light: {
-      light: grey[50],
-      main: grey[100],
-      dark: grey[300],
+      light: "#f8fafc",
+      main: "#f1f5f9",
+      dark: "#e2e8f0",
+      contrastText: "#0f172a",
     },
     dark: {
-      light: grey[600],
-      main: grey[700],
-      dark: grey[800],
-      contrastText: grey[50],
+      light: "#64748b",
+      main: "#334155",
+      dark: "#0f172a",
+      contrastText: "#f8fafc",
     },
     actionButton: {
-      light: blue[400],
-      main: blue[600],
-      dark: blue[700],
+      light: "#60a5fa",
+      main: "#2563eb",
+      dark: "#1d4ed8",
+      contrastText: "#fff",
     },
-    mobileBar: {
-      main: grey[200],
-    },
+    mobileBar: { main: "#f1f5f9" },
   },
+  shape: { borderRadius: 10 },
   components: {
-    MuiContainer: {
-      defaultProps: {
-        sx: {
-          marginBottom: 3,
+    MuiPaper: {
+      styleOverrides: {
+        root: { backgroundImage: "none" },
+      },
+    },
+    MuiCard: {
+      defaultProps: { elevation: 0 },
+      styleOverrides: {
+        root: {
+          border: "1px solid #e2e8f0",
+          borderRadius: 12,
         },
+      },
+    },
+    MuiButton: {
+      styleOverrides: {
+        root: {
+          textTransform: "none",
+          fontWeight: 600,
+          borderRadius: 8,
+        },
+        contained: {
+          boxShadow: "none",
+          "&:hover": { boxShadow: "none" },
+        },
+      },
+    },
+    MuiTextField: {
+      defaultProps: { size: "small" },
+    },
+    MuiTableHead: {
+      styleOverrides: {
+        root: {
+          "& .MuiTableCell-head": {
+            backgroundColor: "#f8fafc",
+            fontWeight: 600,
+            color: "#475569",
+            fontSize: 13,
+            textTransform: "uppercase",
+            letterSpacing: "0.04em",
+            borderBottom: "2px solid #e2e8f0",
+          },
+        },
+      },
+    },
+    MuiTableCell: {
+      styleOverrides: {
+        root: {
+          borderColor: "#f1f5f9",
+          fontSize: 14,
+        },
+      },
+    },
+    MuiTableRow: {
+      styleOverrides: {
+        root: {
+          "&:hover": { backgroundColor: "#f8fafc" },
+          "&:last-child td": { border: 0 },
+        },
+      },
+    },
+    MuiChip: {
+      styleOverrides: {
+        root: { fontWeight: 600, fontSize: 12 },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: { borderRadius: 14 },
+      },
+    },
+    MuiAlert: {
+      styleOverrides: {
+        root: { borderRadius: 10 },
       },
     },
   },
 });
 
-// ✅ Private Route for Admins
-const PrivateRoute = ({ children }) => {
+// Requires login (any role)
+const ProtectedRoute = ({ children }) => {
   const isLoggedIn = localStorage.getItem("ID");
-  const isAdmin = localStorage.getItem("role") === "Admin";
+  return isLoggedIn ? children : <Navigate to="/login" replace />;
+};
 
+// Requires login + admin role
+const AdminRoute = ({ children }) => {
+  const isLoggedIn = localStorage.getItem("ID");
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   return isLoggedIn && isAdmin ? children : <Navigate to="/login" replace />;
 };
 
 function App() {
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-
   return (
     <ThemeProvider theme={theme}>
-      <Navbar />
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/"
-          element={
-            <PrivateRoute>
-              <AdminHome />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/users"
-          element={
-            <PrivateRoute>
-              <UsersPage />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/stores"
-          element={
-            <PrivateRoute>
-              <StoresPage />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/supply"
-          element={
-            <PrivateRoute>
-              <SupplyPage />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/products"
-          element={
-            <PrivateRoute>
-              <ProductsPage />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/orders"
-          element={
-            <Orders />
-          }
-        />
-        <Route
-          path="/orders-create"
-          element={
-            <CreateOrder />
-          }
-        />
-        <Route
-          path="/requests"
-          element={
-            <Requests />
-          }
-        />
-        <Route
-          path="/turn"
-          element={
-            <TurnPage />
-          }
-        />
-        <Route
-          path="/stockmove"
-          element={
-            <ProductsTable />
-          }
-        />
-        <Route path="/pay-order/:orderId" element={<PayOrderForm />} />
-        <Route
-          path="/models"
-          element={
-            <PhoneModels />
-          }
-        />
-      </Routes>
+      <Layout>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<AdminRoute><AdminHome /></AdminRoute>} />
+          <Route path="/users" element={<AdminRoute><UsersPage /></AdminRoute>} />
+          <Route path="/stores" element={<AdminRoute><StoresPage /></AdminRoute>} />
+          <Route path="/supply" element={<AdminRoute><SupplyPage /></AdminRoute>} />
+          <Route path="/products" element={<AdminRoute><ProductsPage /></AdminRoute>} />
+          <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
+          <Route path="/orders-create" element={<ProtectedRoute><CreateOrder /></ProtectedRoute>} />
+          <Route path="/requests" element={<ProtectedRoute><Requests /></ProtectedRoute>} />
+          <Route path="/turn" element={<ProtectedRoute><TurnPage /></ProtectedRoute>} />
+          <Route path="/stockmove" element={<ProtectedRoute><ProductsTable /></ProtectedRoute>} />
+          <Route path="/pay-order/:orderId" element={<ProtectedRoute><PayOrderForm /></ProtectedRoute>} />
+          <Route path="/models" element={<ProtectedRoute><PhoneModels /></ProtectedRoute>} />
+          <Route path="/expenses" element={<AdminRoute><ExpensesPage /></AdminRoute>} />
+        </Routes>
+      </Layout>
     </ThemeProvider>
   );
 }

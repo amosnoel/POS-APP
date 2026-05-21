@@ -1,148 +1,105 @@
-import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import React, { useEffect, useState } from "react";
 import {
-  Box,
-  Container,
-  TextField,
-  Button,
-  Typography,
-  Alert,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  Toolbar,
-  IconButton,
-  Tooltip
-} from '@mui/material';
-import { Add, ArrowBack } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
+  Box, TextField, Button, Alert, Card, CardContent,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Grid,
+} from "@mui/material";
+import { Add } from "@mui/icons-material";
+import { getPhoneModels, addPhoneModel } from "../services/api";
+import PageHeader from "../components/PageHeader";
 
 const PhoneModels = () => {
   const [models, setModels] = useState([]);
-  const [brand, setBrand] = useState('');
-  const [modelName, setModelName] = useState('');
-  const [error, setError] = useState('');
-  const [addStoreDialogOpen, setAddStoreDialogOpen] = useState(false);
-  const navigate = useNavigate();
+  const [brand, setBrand] = useState("");
+  const [modelName, setModelName] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const fetchModels = async () => {
     try {
-      const res = await axios.get('http://localhost:5000/api/phone-models');
-      setModels(res.data);
+      const data = await getPhoneModels();
+      setModels(data);
     } catch (err) {
       console.error(err);
     }
   };
 
-  useEffect(() => {
-    fetchModels();
-  }, []);
+  useEffect(() => { fetchModels(); }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
+    setError("");
+    setSuccess("");
     try {
-      await axios.post('http://localhost:5000/api/phone-models', {
-        brand,
-        model_name: modelName
-      });
-      setBrand('');
-      setModelName('');
+      await addPhoneModel({ brand, model_name: modelName });
+      setSuccess("Modeli u shtua me sukses!");
+      setBrand("");
+      setModelName("");
       fetchModels();
     } catch (err) {
-      if (err.response?.status === 409) {
-        setError('This phone model already exists.');
+      if (err.message?.includes("duplicate") || err.message?.includes("unique")) {
+        setError("Ky model ekziston tashmë.");
       } else {
-        setError('Failed to add phone model.');
+        setError("Gabim: " + err.message);
       }
     }
   };
 
   return (
-    <Container
-      maxWidth={false}
-      disableGutters
-      sx={{ display: 'flex', flexDirection: 'column' }}
-    >
-      {/* 🔷 Toolbar */}
-      <Toolbar component={Paper} square sx={{ mb: 3, paddingBlock: 1 }}>
-        <Tooltip title="Faqja kryesore">
-          <IconButton color="dark" onClick={() => navigate('/')}>
-            <ArrowBack />
-          </IconButton>
-        </Tooltip>
+    <Box>
+      <PageHeader title="Modelet" subtitle="Menaxho modelet e telefonave" />
 
-        <Typography
-          variant="h5"
-          component="h1"
-          ml={3}
-          mr={1}
-          color="text.primary"
-        >
-          Modelet
-        </Typography>
-      </Toolbar>
+      <Grid container spacing={3}>
+        <Grid item xs={12} md={4}>
+          <Card>
+            <CardContent sx={{ p: 3 }}>
+              <Box component="form" onSubmit={handleSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
+                {success && <Alert severity="success" onClose={() => setSuccess("")}>{success}</Alert>}
+                <TextField label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} required fullWidth />
+                <TextField label="Emri i Modelit" value={modelName} onChange={(e) => setModelName(e.target.value)} required fullWidth />
+                <Button type="submit" variant="contained" startIcon={<Add />}>
+                  Shto Model
+                </Button>
+              </Box>
+            </CardContent>
+          </Card>
+        </Grid>
 
-      {/* 🔷 Form to Add Phone Model */}
-      <Box
-        component="form"
-        onSubmit={handleSubmit}
-        sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 3, py: 3 }}
-      >
-        <TextField
-          label="Brand"
-          value={brand}
-          onChange={(e) => setBrand(e.target.value)}
-          required
-          fullWidth
-        />
-        <TextField
-          label="Emri i Modelit"
-          value={modelName}
-          onChange={(e) => setModelName(e.target.value)}
-          required
-          fullWidth
-        />
-        <Button type="submit" variant="contained" color="primary">
-          Shto Model
-        </Button>
-      </Box>
-
-      {error && <Alert severity="error">{error}</Alert>}
-
-      {/* 🔷 Table to List Phone Models */}
-      <TableContainer component={Paper}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell><strong>ID</strong></TableCell>
-              <TableCell><strong>Brand</strong></TableCell>
-              <TableCell><strong>Modeli</strong></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {models.map((model) => (
-              <TableRow key={model.id}>
-                <TableCell>{model.id}</TableCell>
-                <TableCell>{model.brand}</TableCell>
-                <TableCell>{model.model_name}</TableCell>
-              </TableRow>
-            ))}
-            {models.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={3} align="center">
-                  Nuk u gjet asnje model.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </Container>
+        <Grid item xs={12} md={8}>
+          <Card>
+            <CardContent sx={{ p: 0 }}>
+              <TableContainer>
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>ID</TableCell>
+                      <TableCell>Brand</TableCell>
+                      <TableCell>Modeli</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {models.map((model) => (
+                      <TableRow key={model.id}>
+                        <TableCell sx={{ color: "text.secondary" }}>{model.id}</TableCell>
+                        <TableCell sx={{ fontWeight: 500 }}>{model.brand}</TableCell>
+                        <TableCell>{model.model_name}</TableCell>
+                      </TableRow>
+                    ))}
+                    {models.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={3} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                          Nuk u gjet asnjë model.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+    </Box>
   );
 };
 

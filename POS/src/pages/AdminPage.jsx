@@ -1,114 +1,153 @@
-import axios from "axios";
 import { useEffect, useState } from "react";
 import {
-  Cancel,
-  GroupAddOutlined,
-  Inventory,
-  Inventory2Outlined,
-  LocalShipping,
-  LockClock,
-  MyLocation,
-  People,
-  PeopleAltOutlined,
-  PhoneAndroid,
-  ProductionQuantityLimits,
-  Route,
-  Shop,
-  ShoppingCart,
-  Store,
+  Box, Grid, Card, CardContent, Typography, CircularProgress,
+  Table, TableHead, TableRow, TableCell, TableBody, TableContainer,
+  Chip, Paper,
+} from "@mui/material";
+import {
+  EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart,
 } from "@mui/icons-material";
-import CurrencyExchangeIcon from '@mui/icons-material/CurrencyExchange';
+import { getTotalBalance, getTotalALLBalance, getProducts, getOrders } from "../services/api";
 
-import { Box, Grid, Typography, Paper, useMediaQuery } from "@mui/material";
-import { AppSection, AppTile, DashboardContainer } from "./Dashboard";
-import { useNavigate } from "react-router-dom";
+function StatCard({ icon, label, value, color, loading }) {
+  return (
+    <Card sx={{ height: "100%" }}>
+      <CardContent sx={{ p: 3 }}>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
+          <Typography variant="body2" color="text.secondary" fontWeight={600} textTransform="uppercase" letterSpacing="0.05em" fontSize={12}>
+            {label}
+          </Typography>
+          <Box sx={{ bgcolor: `${color}18`, borderRadius: 2, p: 1, display: "flex" }}>
+            <Box sx={{ color }}>{icon}</Box>
+          </Box>
+        </Box>
+        {loading ? (
+          <CircularProgress size={22} />
+        ) : (
+          <Typography variant="h4" fontWeight={700} color="#0f172a">
+            {value}
+          </Typography>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
-const AdminHome = () => {
+const STATUS_COLOR = {
+  Paid: "success",
+  Unpaid: "warning",
+  Partial: "info",
+};
+
+export default function AdminHome() {
   const [loading, setLoading] = useState(true);
-  const [usersCount, setUsersCount] = useState(0);
-
-  const navigate = useNavigate();
-
-  const getUsersCount = async () => {
-    try {
-      const response = await axios.get("/users/get?returnCount=true");
-      setUsersCount(response.data);
-    } catch (err) {
-      console.error("Failed to fetch user count", err);
-    }
-  };
+  const [stats, setStats] = useState({ eur: 0, all: 0, products: 0, orders: 0 });
+  const [recentOrders, setRecentOrders] = useState([]);
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      await getUsersCount();
-      setLoading(false);
-    };
-    fetchData();
+    Promise.all([
+      getTotalBalance(),
+      getTotalALLBalance(),
+      getProducts(),
+      getOrders(),
+    ])
+      .then(([eur, all, products, orders]) => {
+        setStats({
+          eur: eur.toFixed(2),
+          all: all.toFixed(0),
+          products: products.length,
+          orders: orders.length,
+        });
+        setRecentOrders(orders.slice(0, 8));
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
   }, []);
 
   return (
-    <>
-      <DashboardContainer>
-        <AppSection>
-          <AppTile
-            title="Përdoruesit"
-            subtitle="Kompania"
-            icon={<People fontSize="large" color="primary" />}
-            value="1"
-            onClick={() => navigate("/users")}
-          />
+    <Box>
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h5" fontWeight={700} color="#0f172a">
+          Dashboard
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          Mirë se vini — ja një pamje e përgjithshme.
+        </Typography>
+      </Box>
 
-          <AppTile
-            title="Dyqanet"
-            icon={<Store fontSize="large" color="primary" />}
-            onClick={() => navigate("/stores")}
-          />
-          <AppTile
-            title="Kerkesat"
-            icon={<Cancel fontSize="large" color="primary" />}
-            onClick={() => navigate("/requests")}
-          />
+      <Grid container spacing={2.5} sx={{ mb: 3 }}>
+        <Grid item xs={12} sm={6} lg={3}>
+          <StatCard icon={<EuroSymbol />} label="Gjendja EUR" value={`€ ${stats.eur}`} color="#2563eb" loading={loading} />
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3}>
+          <StatCard icon={<AccountBalance />} label="Gjendja ALL" value={`${stats.all} L`} color="#7c3aed" loading={loading} />
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3}>
+          <StatCard icon={<Inventory2Outlined />} label="Produktet" value={stats.products} color="#0891b2" loading={loading} />
+        </Grid>
+        <Grid item xs={12} sm={6} lg={3}>
+          <StatCard icon={<ShoppingCart />} label="Porositë" value={stats.orders} color="#16a34a" loading={loading} />
+        </Grid>
+      </Grid>
 
-          <AppTile
-            title="Furnizim"
-            icon={<LocalShipping fontSize="large" color="primary" />}
-            onClick={() => navigate("/supply")}
-          />
-
-          <AppTile
-            title="Produktet"
-            icon={<Inventory2Outlined fontSize="large" color="primary" />}
-            onClick={() => navigate("/products")}
-          />
-
-          <AppTile
-            title="Porosi"
-            icon={<ShoppingCart fontSize="large" color="primary" />}
-            onClick={() => navigate("/orders")}
-          />
-        </AppSection>
-        <AppSection>
-        <AppTile
-            title="Turnet"
-            icon={<LockClock fontSize="large" color="primary" />}
-            onClick={() => navigate("/turn")}
-          />
-          <AppTile
-            title="Levizje Stoku"
-            icon={<CurrencyExchangeIcon fontSize="large" color="primary" />}
-            onClick={() => navigate("/stockmove")}
-          />
-          <AppTile
-            title="Modelet"
-            icon={<PhoneAndroid fontSize="large" color="primary" />}
-            onClick={() => navigate("/models")}
-          />
-
-        </AppSection>
-      </DashboardContainer>
-    </>
+      <Card>
+        <CardContent sx={{ p: 0 }}>
+          <Box sx={{ px: 3, py: 2, borderBottom: "1px solid #f1f5f9" }}>
+            <Typography fontWeight={600} color="#0f172a">
+              Porositë e fundit
+            </Typography>
+          </Box>
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>ID</TableCell>
+                  <TableCell>Klienti</TableCell>
+                  <TableCell>Vlera</TableCell>
+                  <TableCell>Paguar</TableCell>
+                  <TableCell>Data</TableCell>
+                  <TableCell>Statusi</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                      <CircularProgress size={28} />
+                    </TableCell>
+                  </TableRow>
+                ) : recentOrders.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                      Nuk ka porosi.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  recentOrders.map((order) => (
+                    <TableRow key={order.ID}>
+                      <TableCell sx={{ color: "#64748b", fontSize: 13 }}>#{order.ID}</TableCell>
+                      <TableCell fontWeight={500}>{order.ClientName}</TableCell>
+                      <TableCell>{order.TotalValue} {order.Currency}</TableCell>
+                      <TableCell>{order.AmountPaid} {order.Currency}</TableCell>
+                      <TableCell sx={{ color: "#64748b", fontSize: 13 }}>
+                        {new Date(order.OrderDate).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={order.Status}
+                          size="small"
+                          color={STATUS_COLOR[order.Status] ?? "default"}
+                          variant="outlined"
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </CardContent>
+      </Card>
+    </Box>
   );
-};
-
-export default AdminHome;
+}

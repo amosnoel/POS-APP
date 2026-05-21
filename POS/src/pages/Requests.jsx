@@ -1,196 +1,131 @@
 import { useState, useEffect } from "react";
 import {
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  Typography,
-  IconButton,
-  Container,
-  Toolbar,
-  Tooltip,
-  Paper,
-  TableContainer,
-  CircularProgress,
-  Button,
+  Table, TableHead, TableRow, TableCell, TableBody, IconButton,
+  TableContainer, CircularProgress, Button, Snackbar, Alert,
+  Chip, Box, Card, CardContent,
 } from "@mui/material";
-import axios from "axios";
-import { ArrowBack, Block, ChangeCircle, CheckCircle, CurrencyExchange } from "@mui/icons-material";
-import { useNavigate } from "react-router-dom";
+import { Block, CheckCircle } from "@mui/icons-material";
+import { getRequests, getProducts, getUsers, updateRequest } from "../services/api";
+import PageHeader from "../components/PageHeader";
+
+const STATUS_COLOR = { Approved: "success", Rejected: "error", Pending: "warning" };
 
 export default function Requests() {
   const [requests, setRequests] = useState([]);
   const [products, setProducts] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
-  const [supplies, setSupplies] = useState([]);
+  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   useEffect(() => {
-    const fetchRequests = async () => {
-      try {
-        const res = await axios.get("http://127.0.0.1:5000/requests");
-        setRequests(res.data); // Assuming res.data is an array of stores like [{ id, name }]
-      } catch (err) {
-        console.error("Failed to fetch stores", err);
-      }
-    };
-    fetchRequests();
+    Promise.all([getRequests(), getProducts(), getUsers()])
+      .then(([r, p, u]) => { setRequests(r); setProducts(p); setUsers(u); })
+      .catch(console.error)
+      .finally(() => setLoading(false));
   }, []);
 
-  const handleApprove = async (id, status) => {
+  const handleAction = async (id, status) => {
     try {
-      await axios.put(`http://localhost:5000/requests/${id}`, { status });
-    } catch (error) {
-      console.error(`Error updating request ${id}:`, error);
+      await updateRequest(id, status);
+      setRequests((prev) => prev.map((r) => r.RequestID === id ? { ...r, Status: status } : r));
+      setSnackbar({ open: true, message: `Kërkesa u ${status === "Approved" ? "aprovua" : "refuzua"}!`, severity: "success" });
+    } catch (err) {
+      setSnackbar({ open: true, message: err.message || "Gabim gjatë përditësimit.", severity: "error" });
     }
   };
 
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const res = await axios.get("http://127.0.0.1:5000/products");
-        setProducts(res.data); // Assuming res.data is an array of stores like [{ id, name }]
-      } catch (err) {
-        console.error("Failed to fetch stores", err);
-      }
-    };
-    fetchProducts();
-  }, []);
-
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const res = await axios.get("http://127.0.0.1:5000/users");
-        setUsers(res.data); // Assuming res.data is an array of stores like [{ id, name }]
-      } catch (err) {
-        console.error("Failed to fetch stores", err);
-      }
-    };
-    fetchUsers();
-  }, []);
+  const userName = (id) => users.find((u) => u.ID === id)?.Name ?? "—";
+  const productName = (id) => products.find((p) => p.ID === id)?.Name ?? "—";
 
   return (
-    <Container
-      maxWidth={false}
-      disableGutters
-      sx={{ height: "100%", display: "flex", flexDirection: "column" }}
-    >
-      <Toolbar component={Paper} square sx={{ mb: 3, paddingBlock: 1 }}>
-        <Tooltip title="Faqja kryesore">
-          <IconButton color="dark" onClick={() => navigate("/")}>
-            <ArrowBack />
-          </IconButton>
-        </Tooltip>
+    <Box>
+      <PageHeader title="Kërkesat" subtitle="Kërkesat për ndërrimin e produkteve" />
 
-        <Typography
-          variant="pageHeading"
-          component="h1"
-          ml={3}
-          mr={1}
-          color="dark.dark"
-        >
-          Kerkesat per nderrim produkti
-        </Typography>
-      </Toolbar>
-      <TableContainer
-        component={Paper}
-        sx={{
-          minHeight: 350,
-          maxHeight: "calc(100vh - 200px)",
-          width: "80%",
-          justifySelf: "center",
-          alignSelf: "center",
-          margin: "auto",
-        }}
-      >
-        <Table stickyHeader>
-          <TableHead>
-            <TableRow>
-              <TableCell>NR</TableCell>
-              <TableCell>Emri i Eprorit</TableCell>
-              <TableCell>Emri i Perdoruesit</TableCell>
-              <TableCell>Produkti 1</TableCell>
-              <TableCell>Produkti 2</TableCell>
-              <TableCell>Statusi</TableCell>
-              <TableCell>Dyqani</TableCell>
-              <TableCell></TableCell>
-              <TableCell></TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {requests.map((request, index) => (
-              <TableRow key={index}>
-                <TableCell>{request.RequestID}</TableCell>
-                <TableCell>
-                  {users.find((u) => u.ID === request.AdminID)?.Name ||
-                    "Unknown"}
-                </TableCell>
-                <TableCell>
-                  {users.find((u) => u.ID === request.UserID)?.Name ||
-                    "Unknown"}
-                </TableCell>
-                <TableCell>
-                  {products.find((p) => p.ID === request.Product1ID)?.Name ||
-                    "Unknown"}
-                </TableCell>
-                <TableCell>
-                  {products.find((p) => p.ID === request.Product2ID)?.Name ||
-                    "Unknown"}
-                </TableCell>
-                <TableCell>{request.Status}</TableCell>
-                <TableCell>{request.RequestDate}</TableCell>
-                <TableCell>
-                  {request.Status === "Pending" ? (
-                    <>
-                      <Button
-                        variant="contained"
-                        color="error"
-                        startIcon={<Block />}
-                        sx={{
-                          borderRadius: "12px",
-                          padding: "10px 20px",
-                          fontWeight: "bold",
-                          fontSize: "16px",
-                          textTransform: "none",
-                          boxShadow: "0 4px 10px rgba(0, 0, 0, 0.1)",
-                          transition: "all 0.3s ease",
-                          marginRight: "15px"
-                        }}
-                        onClick={() =>
-                          handleApprove(request.RequestID, "Rejected")
-                        }
-                      >
-                        Refuzo
-                      </Button>
-                      <Button
-                        variant="contained"
-                        color="success"
-                        startIcon={<CheckCircle />}
-                        sx={{
-                          borderRadius: "12px",
-                          padding: "10px 20px",
-                          fontWeight: "bold",
-                          fontSize: "16px",
-                          textTransform: "none",
-                          boxShadow: "0 4px 10px rgba(0, 0, 0, 0.1)",
-                          transition: "all 0.3s ease",
-                        }}
-                        onClick={() =>
-                          handleApprove(request.RequestID, "Approved")
-                        }
-                      >
-                        Aprovo
-                      </Button>
-                    </>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </Container>
+      <Card>
+        <CardContent sx={{ p: 0 }}>
+          {loading ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+              <CircularProgress />
+            </Box>
+          ) : (
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>NR</TableCell>
+                    <TableCell>Eprori</TableCell>
+                    <TableCell>Përdoruesi</TableCell>
+                    <TableCell>Produkti 1</TableCell>
+                    <TableCell>Produkti 2</TableCell>
+                    <TableCell>Statusi</TableCell>
+                    <TableCell>Data</TableCell>
+                    <TableCell />
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {requests.map((req) => (
+                    <TableRow key={req.RequestID}>
+                      <TableCell sx={{ color: "text.secondary" }}>#{req.RequestID}</TableCell>
+                      <TableCell sx={{ fontWeight: 500 }}>{userName(req.AdminID)}</TableCell>
+                      <TableCell>{userName(req.UserID)}</TableCell>
+                      <TableCell>{productName(req.Product1ID)}</TableCell>
+                      <TableCell>{productName(req.Product2ID)}</TableCell>
+                      <TableCell>
+                        <Chip
+                          label={req.Status}
+                          size="small"
+                          color={STATUS_COLOR[req.Status] ?? "default"}
+                          variant="outlined"
+                        />
+                      </TableCell>
+                      <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
+                        {req.RequestDate ? new Date(req.RequestDate).toLocaleDateString("en-GB") : "—"}
+                      </TableCell>
+                      <TableCell align="right">
+                        {req.Status === "Pending" && (
+                          <Box sx={{ display: "flex", gap: 1 }}>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="error"
+                              startIcon={<Block fontSize="small" />}
+                              onClick={() => handleAction(req.RequestID, "Rejected")}
+                            >
+                              Refuzo
+                            </Button>
+                            <Button
+                              size="small"
+                              variant="contained"
+                              color="success"
+                              startIcon={<CheckCircle fontSize="small" />}
+                              onClick={() => handleAction(req.RequestID, "Approved")}
+                            >
+                              Aprovo
+                            </Button>
+                          </Box>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {requests.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={8} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                        Nuk ka kërkesa.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar({ ...snackbar, open: false })} anchorOrigin={{ vertical: "top", horizontal: "center" }}>
+        <Alert severity={snackbar.severity} onClose={() => setSnackbar({ ...snackbar, open: false })}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+    </Box>
   );
 }

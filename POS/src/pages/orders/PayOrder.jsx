@@ -1,103 +1,105 @@
-import {
-  AppBar,
-  Box,
-  Button,
-  Container,
-  IconButton,
-  Paper,
-  TextField,
-  Toolbar,
-  Typography
-} from "@mui/material";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import PaymentIcon from "@mui/icons-material/Payment";
+import { Box, Button, Card, CardContent, TextField, Typography, Alert, CircularProgress, Divider } from "@mui/material";
+import { Payment } from "@mui/icons-material";
 import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
 import { useState, useEffect } from "react";
+import { getOrder, payOrder } from "../../services/api";
+import PageHeader from "../../components/PageHeader";
 
 export default function PayOrderForm() {
   const { orderId } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
   const [amount, setAmount] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const fetchOrder = async () => {
-      try {
-        const res = await axios.get(`http://localhost:5000/order/${orderId}`);
-        setOrder(res.data);
-      } catch (err) {
-        console.error("Failed to load order:", err);
-      }
-    };
-    fetchOrder();
+    getOrder(orderId).then(setOrder).catch(console.error);
   }, [orderId]);
 
   const handlePayment = async () => {
+    setError("");
+    const parsed = parseFloat(amount);
+    if (!parsed || parsed <= 0) {
+      setError("Shkruani një shumë të vlefshme.");
+      return;
+    }
+    const remaining = parseFloat(order.TotalValue) - parseFloat(order.AmountPaid);
+    if (parsed > remaining) {
+      setError(`Shuma e paguar nuk mund të kalojë shumën e mbetur (${remaining.toFixed(2)} ${order.Currency}).`);
+      return;
+    }
+    setLoading(true);
     try {
-      await axios.post(`http://localhost:5000/pay-order`, {
-        order_id: orderId,
-        amount: parseFloat(amount),
-      });
-      alert("Pagesa u krye me sukses!");
+      await payOrder(orderId, parsed);
       navigate("/orders");
     } catch (err) {
-      console.error("Payment failed:", err);
-      alert("Gabim gjatë pagesës");
+      setError(err.message || "Gabim gjatë pagesës.");
+    } finally {
+      setLoading(false);
     }
   };
 
-  if (!order) return <Typography sx={{ m: 4 }}>Duke u ngarkuar...</Typography>;
+  if (!order) return (
+    <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
+      <CircularProgress />
+    </Box>
+  );
+
+  const remaining = (parseFloat(order.TotalValue) - parseFloat(order.AmountPaid)).toFixed(2);
 
   return (
-    <>
-      <AppBar position="static" color="primary" elevation={3}>
-        <Toolbar>
-          <IconButton edge="start" color="inherit" onClick={() => navigate(-1)}>
-            <ArrowBackIcon />
-          </IconButton>
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>
-            Pagesa për Porosi #{orderId}
-          </Typography>
-          <PaymentIcon />
-        </Toolbar>
-      </AppBar>
+    <Box sx={{ maxWidth: 480, mx: "auto" }}>
+      <PageHeader title={`Pagesa — Porosi #${orderId}`} />
 
-      <Container maxWidth="sm">
-        <Paper sx={{ p: 4, mt: 4, borderRadius: 3, boxShadow: 4 }}>
-          <Typography variant="h6" gutterBottom color="primary">
+      <Card>
+        <CardContent sx={{ p: 3 }}>
+          <Typography variant="body2" color="text.secondary" fontWeight={600} textTransform="uppercase" letterSpacing="0.05em" mb={1.5}>
             Detajet e Porosisë
           </Typography>
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="body1">
-              <strong>Totali:</strong> {order.TotalValue} {order.Currency}
-            </Typography>
-            <Typography variant="body1">
-              <strong>Paguar:</strong> {order.AmountPaid}
-            </Typography>
-            <Typography variant="body1">
-              <strong>Memoria:</strong> {order.Memory}
-            </Typography>
+
+          <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5, mb: 2 }}>
+            <Box sx={{ p: 2, bgcolor: "#f8fafc", borderRadius: 2 }}>
+              <Typography variant="caption" color="text.secondary">Totali</Typography>
+              <Typography fontWeight={700}>{order.TotalValue} {order.Currency}</Typography>
+            </Box>
+            <Box sx={{ p: 2, bgcolor: "#f8fafc", borderRadius: 2 }}>
+              <Typography variant="caption" color="text.secondary">Paguar</Typography>
+              <Typography fontWeight={700} color="success.main">{order.AmountPaid} {order.Currency}</Typography>
+            </Box>
+            <Box sx={{ p: 2, bgcolor: "#fef9c3", borderRadius: 2, gridColumn: "span 2" }}>
+              <Typography variant="caption" color="text.secondary">Mbetur pa paguar</Typography>
+              <Typography fontWeight={700} color="warning.dark" fontSize={18}>{remaining} {order.Currency}</Typography>
+            </Box>
           </Box>
+
+          <Divider sx={{ my: 2 }} />
+
+          {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>{error}</Alert>}
+
           <TextField
             fullWidth
-            label="Shuma që do të paguhet"
+            label={`Shuma që do të paguhet (max ${remaining} ${order.Currency})`}
             type="number"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            sx={{ mt: 2 }}
+            inputProps={{ min: 0, max: remaining, step: "0.01" }}
+            sx={{ mb: 2.5 }}
           />
+
           <Button
             fullWidth
             variant="contained"
-            color="success"
+            size="large"
+            startIcon={loading ? <CircularProgress size={18} color="inherit" /> : <Payment />}
             onClick={handlePayment}
-            sx={{ mt: 3, py: 1.5 }}
+            disabled={loading || !amount}
+            sx={{ py: 1.25 }}
           >
             Paguaj
           </Button>
-        </Paper>
-      </Container>
-    </>
+        </CardContent>
+      </Card>
+    </Box>
   );
 }

@@ -1,0 +1,655 @@
+import { supabase } from "../lib/supabase";
+import * as XLSX from "xlsx";
+
+// ─── helpers ─────────────────────────────────────────────────────────────────
+
+function throwOnError({ data, error }) {
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+function buildWorkbook(headers, rows, sheetName = "Sheet1") {
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  return wb;
+}
+
+function downloadWorkbook(wb, filename) {
+  XLSX.writeFile(wb, filename);
+}
+
+// ─── AUTH ─────────────────────────────────────────────────────────────────────
+
+export async function loginUser(username, password) {
+  const { data, error } = await supabase.rpc("login_user", {
+    p_username: username,
+    p_password: password,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+// ─── STORES ──────────────────────────────────────────────────────────────────
+
+export async function getStores() {
+  return throwOnError(await supabase.from("stores").select("*").order('"StoreID"'));
+}
+
+export async function addStore({ storeName, location }) {
+  return throwOnError(
+    await supabase
+      .from("stores")
+      .insert({ StoreName: storeName, Location: location, Balance: 0, ALL_Balance: 0 })
+      .select()
+      .single()
+  );
+}
+
+export async function deleteStore(storeId) {
+  const { error } = await supabase.from("stores").delete().eq('"StoreID"', storeId);
+  if (error) throw new Error(error.message);
+}
+
+export async function getTotalBalance() {
+  const { data, error } = await supabase.from("stores").select('"Balance"');
+  if (error) throw new Error(error.message);
+  return data.reduce((sum, s) => sum + (parseFloat(s.Balance) || 0), 0);
+}
+
+export async function getTotalALLBalance() {
+  const { data, error } = await supabase.from("stores").select('"ALL_Balance"');
+  if (error) throw new Error(error.message);
+  return data.reduce((sum, s) => sum + (parseFloat(s.ALL_Balance) || 0), 0);
+}
+
+// ─── USERS ───────────────────────────────────────────────────────────────────
+
+export async function getUsers() {
+  const { data, error } = await supabase
+    .from("users")
+    .select('*, stores("StoreName", "Location")')
+    .order('"ID"');
+  if (error) throw new Error(error.message);
+  // Flatten stores join to match original shape: { ..., StoreName, Location }
+  return data.map(({ stores: s, ...u }) => ({
+    ...u,
+    StoreName: s?.StoreName ?? null,
+    Location: s?.Location ?? null,
+  }));
+}
+
+export async function getUsersCount() {
+  const { count, error } = await supabase
+    .from("users")
+    .select("*", { count: "exact", head: true });
+  if (error) throw new Error(error.message);
+  return count;
+}
+
+export async function addUser({ name, phone, email, role, password, StoreID }) {
+  return throwOnError(
+    await supabase
+      .from("users")
+      .insert({ Name: name, Phone: phone, Email: email, Role: role, Password: password, StoreID })
+      .select()
+      .single()
+  );
+}
+
+export async function deleteUser(userId) {
+  const { error } = await supabase.from("users").delete().eq('"ID"', userId);
+  if (error) throw new Error(error.message);
+}
+
+// ─── SUPPLY ───────────────────────────────────────────────────────────────────
+
+export async function getSupply() {
+  return throwOnError(await supabase.from("supply").select("*").order('"ID"'));
+}
+
+export async function addSupply(formData) {
+  const { supplierName, supplyCurrency, storeSupplied, products, turnId } = formData;
+  const total = products.reduce((s, p) => s + (parseFloat(p.price) || 0), 0);
+
+  // Insert supply record
+  const supply = throwOnError(
+    await supabase
+      .from("supply")
+      .insert({
+        SupplierName: supplierName,
+        SupplyValue: total.toFixed(2),
+        SupplyCurrency: supplyCurrency,
+        StoreID: storeSupplied,
+        Date: new Date().toISOString(),
+        AmountDue: total.toFixed(2),
+        AmountPaid: 0,
+        SupplyStat: "unpaid",
+        TurnID: turnId ? parseInt(turnId) : null,
+      })
+      .select()
+      .single()
+  );
+
+  // Insert products
+  const productRows = products.map((p) => ({
+    Name: p.name,
+    Price: p.price,
+    Currency: p.currency ?? p.Currency,
+    Color: p.color,
+    Storage: p.storage,
+    IMEI: p.imei ?? null,
+    StoreID: storeSupplied,
+    SupplierID: supply.ID,
+    SalePrice: p.sale_price ?? p.salePrice ?? 0,
+  }));
+
+  const supplyProductRows = products.map((p) => ({
+    Name: p.name,
+    Price: p.price,
+    Currency: p.currency ?? p.Currency,
+    Color: p.color,
+    Storage: p.storage,
+    IMEI: p.imei ?? null,
+    StoreID: storeSupplied,
+    SupplierID: supply.ID,
+  }));
+
+  const { error: pe } = await supabase.from("products").insert(productRows);
+  if (pe) throw new Error(pe.message);
+
+  const { error: spe } = await supabase.from("supply_products").insert(supplyProductRows);
+  if (spe) throw new Error(spe.message);
+
+  return supply;
+}
+
+export async function getSupplyProducts(supplierId) {
+  return throwOnError(
+    await supabase
+      .from("supply_products")
+      .select("*")
+      .eq('"SupplierID"', supplierId)
+  );
+}
+
+export async function paySupplyAmount(supplierId, storeId, amount) {
+  const { data, error } = await supabase.rpc("pay_supply_amount", {
+    p_supplier_id: supplierId,
+    p_store_id: storeId,
+    p_amount: amount,
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function getTotalSupply() {
+  const { data, error } = await supabase.from("supply").select('"SupplyValue"');
+  if (error) throw new Error(error.message);
+  return data.reduce((s, r) => s + (parseFloat(r.SupplyValue) || 0), 0);
+}
+
+// ─── PRODUCTS ─────────────────────────────────────────────────────────────────
+
+export async function getProducts() {
+  return throwOnError(await supabase.from("products").select("*").order('"ID"'));
+}
+
+export async function searchProducts(query) {
+  const { data, error } = await supabase
+    .from("products")
+    .select('*, stores("StoreName"), supply("SupplierName")')
+    .or(`"Name".ilike.%${query}%,"IMEI".ilike.%${query}%`);
+  if (error) throw new Error(error.message);
+  return data.map(({ stores: s, supply: sup, ...p }) => ({
+    ...p,
+    StoreName: s?.StoreName ?? null,
+    SupplierName: sup?.SupplierName ?? null,
+  }));
+}
+
+export async function updateProduct(productId, fields) {
+  return throwOnError(
+    await supabase
+      .from("products")
+      .update({
+        Name: fields.Name,
+        Price: fields.Price,
+        Currency: fields.Currency,
+        Color: fields.Color,
+        Storage: fields.Storage,
+        SalePrice: fields.SalePrice,
+      })
+      .eq('"ID"', productId)
+      .select()
+      .single()
+  );
+}
+
+export async function swapProducts(product1Id, product2Id) {
+  // Fetch store IDs
+  const { data: p1 } = await supabase.from("products").select('"StoreID"').eq('"ID"', product1Id).single();
+  const { data: p2 } = await supabase.from("products").select('"StoreID"').eq('"ID"', product2Id).single();
+  if (!p1 || !p2) throw new Error("One or both products not found");
+
+  const { error: e1 } = await supabase.from("products").update({ StoreID: p2.StoreID }).eq('"ID"', product1Id);
+  const { error: e2 } = await supabase.from("products").update({ StoreID: p1.StoreID }).eq('"ID"', product2Id);
+  if (e1) throw new Error(e1.message);
+  if (e2) throw new Error(e2.message);
+}
+
+// ─── REQUESTS ─────────────────────────────────────────────────────────────────
+
+export async function getRequests() {
+  return throwOnError(await supabase.from("requests").select("*").order('"RequestID"'));
+}
+
+export async function createRequest({ admin_id, user_id, product1_id, product2_id }) {
+  return throwOnError(
+    await supabase
+      .from("requests")
+      .insert({
+        AdminID: admin_id,
+        UserID: user_id,
+        Product1ID: product1_id,
+        Product2ID: product2_id,
+        Status: "Pending",
+        RequestDate: new Date().toISOString(),
+      })
+      .select()
+      .single()
+  );
+}
+
+export async function updateRequest(requestId, status) {
+  const { data, error } = await supabase.rpc("update_request_status", {
+    p_request_id: requestId,
+    p_status: status,
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+// ─── ORDERS ───────────────────────────────────────────────────────────────────
+
+export async function getOrders() {
+  return throwOnError(
+    await supabase
+      .from("orders")
+      .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID"')
+      .order('"ID"')
+  );
+}
+
+export async function getOrder(orderId) {
+  return throwOnError(
+    await supabase.from("orders").select("*").eq('"ID"', orderId).single()
+  );
+}
+
+export async function createOrder(orderData) {
+  const { data, error } = await supabase.rpc("create_order_transaction", {
+    p_client_name:        orderData.ClientName,
+    p_total_value:        orderData.TotalValue,
+    p_currency:           orderData.Currency,
+    p_agent_id:           parseInt(orderData.AgentID),
+    p_store_id:           parseInt(orderData.StoreID),
+    p_turn_id:            parseInt(orderData.TurnID),
+    p_amount_paid:        parseFloat(orderData.AmountPaid),
+    p_status:             orderData.Status,
+    p_order_type:         orderData.Type,
+    p_order_items:        orderData.OrderItems,
+    p_exchanged_products: orderData.ExchangedProducts,
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function payOrder(orderId, amount) {
+  const { data, error } = await supabase.rpc("pay_order_amount", {
+    p_order_id: parseInt(orderId),
+    p_amount: parseFloat(amount),
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+// ─── SALES TURNS ──────────────────────────────────────────────────────────────
+
+export async function getCurrentTurn(userId) {
+  const { data, error } = await supabase
+    .from("sales_turns")
+    .select('*, stores("StoreName")')
+    .eq('"UserID"', userId)
+    .is('"ClosedAt"', null)
+    .order('"OpenedAt"', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data; // null if no open turn
+}
+
+export async function getAllTurns(userId) {
+  return throwOnError(
+    await supabase
+      .from("sales_turns")
+      .select('*, stores("StoreName")')
+      .eq('"UserID"', userId)
+      .order('"OpenedAt"', { ascending: false })
+  );
+}
+
+export async function closeTurn(userId) {
+  const { data, error } = await supabase.rpc("close_turn_for_user", {
+    p_user_id: parseInt(userId),
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function getTurnSales(turnId) {
+  const { data: orders, error: oe } = await supabase
+    .from("orders")
+    .select("*")
+    .eq('"TurnID"', turnId);
+  if (oe) throw new Error(oe.message);
+
+  if (!orders.length) return orders;
+
+  const orderIds = orders.map((o) => o.ID);
+  const { data: items, error: ie } = await supabase
+    .from("order_item")
+    .select('"OrderID","ProductName"')
+    .in('"OrderID"', orderIds);
+  if (ie) throw new Error(ie.message);
+
+  const byOrder = {};
+  for (const item of items) {
+    if (!byOrder[item.OrderID]) byOrder[item.OrderID] = [];
+    if (item.ProductName) byOrder[item.OrderID].push(item.ProductName);
+  }
+
+  return orders.map((o) => ({ ...o, Products: byOrder[o.ID] ?? [] }));
+}
+
+export async function getTurnSupplies(turnId) {
+  const { data: supplies, error: se } = await supabase
+    .from("supply")
+    .select("*")
+    .eq('"TurnID"', turnId);
+  if (se) throw new Error(se.message);
+
+  if (!supplies.length) return supplies;
+
+  const supplyIds = supplies.map((s) => s.ID);
+  const { data: prods, error: pe } = await supabase
+    .from("supply_products")
+    .select('"SupplierID","Name"')
+    .in('"SupplierID"', supplyIds);
+  if (pe) throw new Error(pe.message);
+
+  const bySupply = {};
+  for (const p of prods) {
+    if (!bySupply[p.SupplierID]) bySupply[p.SupplierID] = [];
+    if (p.Name) bySupply[p.SupplierID].push(p.Name);
+  }
+
+  return supplies.map((s) => ({ ...s, Products: bySupply[s.ID] ?? [] }));
+}
+
+// ─── ANALYTICS ────────────────────────────────────────────────────────────────
+
+export async function getDailySales() {
+  const { data, error } = await supabase
+    .from("sales_turns")
+    .select('"OpenedAt","Balance","ALL_Balance"');
+  if (error) throw new Error(error.message);
+
+  const byDay = {};
+  for (const t of data) {
+    const day = t.OpenedAt?.slice(0, 10);
+    if (!day) continue;
+    if (!byDay[day]) byDay[day] = { day, total_eur: 0, total_all: 0 };
+    byDay[day].total_eur += parseFloat(t.Balance) || 0;
+    byDay[day].total_all += parseFloat(t.ALL_Balance) || 0;
+  }
+  return Object.values(byDay).sort((a, b) => a.day.localeCompare(b.day));
+}
+
+export async function getWeeklySales() {
+  const { data, error } = await supabase
+    .from("sales_turns")
+    .select('"OpenedAt","Balance","ALL_Balance"');
+  if (error) throw new Error(error.message);
+
+  const byWeek = {};
+  for (const t of data) {
+    if (!t.OpenedAt) continue;
+    const d = new Date(t.OpenedAt);
+    // ISO week number
+    const jan4 = new Date(d.getFullYear(), 0, 4);
+    const weekNum =
+      Math.ceil(((d - jan4) / 86400000 + jan4.getDay() + 1) / 7);
+    const key = `${d.getFullYear()}${String(weekNum).padStart(2, "0")}`;
+    if (!byWeek[key]) byWeek[key] = { week: parseInt(key), total_eur: 0, total_all: 0 };
+    byWeek[key].total_eur += parseFloat(t.Balance) || 0;
+    byWeek[key].total_all += parseFloat(t.ALL_Balance) || 0;
+  }
+  return Object.values(byWeek).sort((a, b) => a.week - b.week);
+}
+
+// ─── EXPENSES ─────────────────────────────────────────────────────────────────
+
+export async function getExpenses() {
+  return throwOnError(
+    await supabase
+      .from("expenses")
+      .select('*, stores("StoreName"), users("Name")')
+      .order('"Date"', { ascending: false })
+  );
+}
+
+export async function addExpense({ category, description, amount, currency, storeId }) {
+  const addedBy = parseInt(localStorage.getItem("ID"));
+  const { data, error } = await supabase.rpc("add_expense", {
+    p_category:    category,
+    p_description: description || "",
+    p_amount:      parseFloat(amount),
+    p_currency:    currency,
+    p_store_id:    parseInt(storeId),
+    p_added_by:    addedBy,
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+// ─── PHONE MODELS ─────────────────────────────────────────────────────────────
+
+export async function getPhoneModels() {
+  return throwOnError(
+    await supabase.from("phone_models").select("*").order('"id"')
+  );
+}
+
+export async function addPhoneModel({ brand, model_name }) {
+  return throwOnError(
+    await supabase
+      .from("phone_models")
+      .insert({ brand, model_name })
+      .select()
+      .single()
+  );
+}
+
+// ─── CLIENT-SIDE EXCEL EXPORTS ────────────────────────────────────────────────
+
+export async function downloadPaidSuppliesExcel() {
+  const { data: rows, error } = await supabase
+    .from("supply")
+    .select('*, supply_products("Name","Price","Currency","Color","Storage")')
+    .eq('"SupplyStat"', "Paid");
+  if (error) throw new Error(error.message);
+
+  const flat = [];
+  for (const s of rows) {
+    for (const p of s.supply_products ?? []) {
+      flat.push([
+        s.ID, s.SupplierName, s.Date, s.SupplyCurrency,
+        s.SupplyValue, p.Name, p.Price, p.Currency, p.Color, p.Storage,
+      ]);
+    }
+  }
+
+  const headers = [
+    "SupplyID", "SupplierName", "Date", "SupplyCurrency",
+    "SupplyValue", "ProductName", "Price", "ProductCurrency", "Color", "Storage",
+  ];
+
+  // Calculate totals per currency
+  const uniqueMap = new Map();
+  for (const s of rows) {
+    if (!uniqueMap.has(s.ID)) uniqueMap.set(s.ID, s);
+  }
+  let totalALL = 0, totalEUR = 0;
+  for (const s of uniqueMap.values()) {
+    if (s.SupplyCurrency === "ALL") totalALL += parseFloat(s.SupplyValue) || 0;
+    if (s.SupplyCurrency === "EUR") totalEUR += parseFloat(s.SupplyValue) || 0;
+  }
+
+  flat.push(["TOTAL ALL", totalALL, "", "", "", "", "", "", "", ""]);
+  flat.push(["TOTAL EUR", totalEUR, "", "", "", "", "", "", "", ""]);
+
+  const wb = buildWorkbook(headers, flat, "Paid Supplies");
+  downloadWorkbook(wb, "paid_supplies.xlsx");
+}
+
+export async function downloadUnpaidSuppliesExcel() {
+  const { data: rows, error } = await supabase
+    .from("supply")
+    .select('*, supply_products("Name","Price","Currency","Color","Storage")')
+    .eq('"SupplyStat"', "unpaid");
+  if (error) throw new Error(error.message);
+
+  const flat = [];
+  for (const s of rows) {
+    for (const p of s.supply_products ?? []) {
+      flat.push([
+        s.ID, s.SupplierName, s.Date, s.SupplyCurrency,
+        s.SupplyValue, p.Name, p.Price, p.Currency, p.Color, p.Storage,
+      ]);
+    }
+  }
+
+  const headers = [
+    "SupplyID", "SupplierName", "Date", "SupplyCurrency",
+    "SupplyValue", "ProductName", "Price", "ProductCurrency", "Color", "Storage",
+  ];
+
+  const uniqueMap = new Map();
+  for (const s of rows) {
+    if (!uniqueMap.has(s.ID)) uniqueMap.set(s.ID, s);
+  }
+  let totalALL = 0, totalEUR = 0;
+  for (const s of uniqueMap.values()) {
+    if (s.SupplyCurrency === "ALL") totalALL += parseFloat(s.SupplyValue) || 0;
+    if (s.SupplyCurrency === "EUR") totalEUR += parseFloat(s.SupplyValue) || 0;
+  }
+
+  flat.push(["TOTAL ALL", totalALL, "", "", "", "", "", "", "", ""]);
+  flat.push(["TOTAL EUR", totalEUR, "", "", "", "", "", "", "", ""]);
+
+  const wb = buildWorkbook(headers, flat, "Unpaid Supplies");
+  downloadWorkbook(wb, "unpaid_supplies.xlsx");
+}
+
+export async function downloadStockExcel() {
+  const { data, error } = await supabase
+    .from("products")
+    .select('*, stores("StoreName"), supply("SupplierName")')
+    .order('"ID"');
+  if (error) throw new Error(error.message);
+
+  const rows = data.map((p) => [
+    p.ID, p.Name, p.Price, p.Currency, p.Color, p.Storage,
+    p.stores?.StoreName ?? "", p.supply?.SupplierName ?? "",
+  ]);
+  rows.push(["TOTAL PRODUCTS", data.length, "", "", "", "", "", ""]);
+
+  const headers = ["ID", "Name", "Price", "Currency", "Color", "Storage", "Store", "Supplier"];
+  const wb = buildWorkbook(headers, rows, "Stock");
+  downloadWorkbook(wb, "stock.xlsx");
+}
+
+export async function downloadStoreReport(reportType, storeId) {
+  if (reportType === "paid_orders") {
+    const { data, error } = await supabase
+      .from("orders")
+      .select('"ID","ClientName","AmountPaid","Currency"')
+      .eq('"StoreID"', storeId)
+      .eq('"Status"', "Paid");
+    if (error) throw new Error(error.message);
+
+    const rows = data.map((o) => [o.ID, o.ClientName, o.AmountPaid, o.Currency]);
+    const allTotal = data.filter((o) => o.Currency === "ALL").reduce((s, o) => s + parseFloat(o.AmountPaid), 0);
+    const eurTotal = data.filter((o) => o.Currency === "EUR").reduce((s, o) => s + parseFloat(o.AmountPaid), 0);
+    rows.push(["TOTAL ALL", allTotal, "", ""]);
+    rows.push(["TOTAL EUR", eurTotal, "", ""]);
+
+    const wb = buildWorkbook(["ID", "ClientName", "AmountPaid", "Currency"], rows, "Paid Orders");
+    downloadWorkbook(wb, `paid_orders_store_${storeId}.xlsx`);
+
+  } else if (reportType === "paid_supplies") {
+    const { data, error } = await supabase
+      .from("supply")
+      .select('"ID","SupplierName","Date","SupplyCurrency","SupplyValue"')
+      .eq('"StoreID"', storeId)
+      .eq('"SupplyStat"', "Paid");
+    if (error) throw new Error(error.message);
+
+    const rows = data.map((s) => [s.ID, s.SupplierName, s.Date, s.SupplyCurrency, s.SupplyValue]);
+    const allTotal = data.filter((s) => s.SupplyCurrency === "ALL").reduce((a, s) => a + parseFloat(s.SupplyValue), 0);
+    const eurTotal = data.filter((s) => s.SupplyCurrency === "EUR").reduce((a, s) => a + parseFloat(s.SupplyValue), 0);
+    rows.push(["TOTAL ALL", allTotal, "", "", ""]);
+    rows.push(["TOTAL EUR", eurTotal, "", "", ""]);
+
+    const wb = buildWorkbook(["SupplyID", "SupplierName", "Date", "Currency", "AmountPaid"], rows, "Paid Supplies");
+    downloadWorkbook(wb, `paid_supplies_store_${storeId}.xlsx`);
+
+  } else if (reportType === "balance") {
+    const { data: ordersAll } = await supabase
+      .from("orders").select('"AmountPaid"').eq('"StoreID"', storeId).eq('"Status"', "Paid").eq('"Currency"', "ALL");
+    const { data: ordersEUR } = await supabase
+      .from("orders").select('"AmountPaid"').eq('"StoreID"', storeId).eq('"Status"', "Paid").eq('"Currency"', "EUR");
+    const { data: suppAll } = await supabase
+      .from("supply").select('"SupplyValue"').eq('"StoreID"', storeId).eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "ALL");
+    const { data: suppEUR } = await supabase
+      .from("supply").select('"SupplyValue"').eq('"StoreID"', storeId).eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "EUR");
+
+    const toTotal = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
+    const totalOrdersAll  = toTotal(ordersAll, "AmountPaid");
+    const totalOrdersEUR  = toTotal(ordersEUR, "AmountPaid");
+    const totalSuppliesAll = toTotal(suppAll, "SupplyValue");
+    const totalSuppliesEUR = toTotal(suppEUR, "SupplyValue");
+
+    const rows = [[
+      storeId,
+      totalOrdersAll, totalSuppliesAll, totalOrdersAll - totalSuppliesAll,
+      totalOrdersEUR, totalSuppliesEUR, totalOrdersEUR - totalSuppliesEUR,
+    ]];
+
+    const wb = buildWorkbook(
+      ["StoreID","TotalPaidOrders(ALL)","TotalPaidSupplies(ALL)","Balance(ALL)",
+       "TotalPaidOrders(EUR)","TotalPaidSupplies(EUR)","Balance(EUR)"],
+      rows, "Balance"
+    );
+    downloadWorkbook(wb, `balance_store_${storeId}.xlsx`);
+  } else {
+    throw new Error("Invalid report type");
+  }
+}

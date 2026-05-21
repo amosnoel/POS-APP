@@ -1,76 +1,47 @@
 import { useState } from "react";
 import {
-  Container,
   Box,
-  TextField,
   Button,
   Typography,
-  Paper,
-  Toolbar,
   AppBar,
   IconButton,
+  Toolbar,
   Tooltip,
   Dialog,
   DialogTitle,
   DialogActions,
 } from "@mui/material";
-import { AccountCircle, Check, Close, Logout } from "@mui/icons-material";
-import Logo from "/logo.png";
+import { AccountCircle, Logout } from "@mui/icons-material";
 import { CloseButton, ConfirmButton } from "../assets/DialogButtons";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import { closeTurn } from "../services/api";
 
 export default function Navbar() {
   const name = localStorage.getItem("name");
   const [dialog, setDialog] = useState(false);
-
-  const openDialog = () => setDialog(true);
-  const closeDialog = () => setDialog(false);
   const navigate = useNavigate();
-  const user = localStorage.getItem("ID")
+  const userId = localStorage.getItem("ID");
 
   const handleLogout = async () => {
     try {
-      await axios.post(`http://localhost:5000/close-turn`, { userId: user });
-      closeDialog();
+      if (userId) await closeTurn(userId);
+    } catch (_) {
+      // Ignore close-turn errors on logout (turn may already be closed)
+    } finally {
       localStorage.removeItem("name");
       localStorage.removeItem("ID");
       localStorage.removeItem("StoreID");
       localStorage.removeItem("role");
-      navigate("/");
-      window.location.reload();
-    } catch (error) {
-      console.error("Failed to log out:", error);
+      localStorage.removeItem("Turn");
+      setDialog(false);
+      navigate("/login");
     }
   };
+
   return (
     <>
-      <AppBar
-        position="sticky"
-        sx={{
-          zIndex: (theme) => theme.zIndex.drawer + 1,
-          backgroundColor: "black",
-        }}
-      >
+      <AppBar position="sticky" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1, backgroundColor: "black" }}>
         <Toolbar>
-          {/* <Box
-            component="img"
-            src={Logo}
-            alt="ECO Market"
-            // onClick={() => navigate("/")}
-            width={60}
-            sx={{
-              cursor: "pointer",
-              border: "1px solid transparent",
-              padding: 0.5,
-              "&:hover": {
-                border: 1,
-                borderRadius: 1,
-                borderColor: "primary.dark",
-              },
-            }}
-          /> */}
-
           <Typography
             variant="body1"
             component="div"
@@ -82,14 +53,12 @@ export default function Navbar() {
             POS APP
           </Typography>
 
-          {/* {authenticated && loggedUser && ( */}
           <Box display="flex" alignItems="center">
             <Tooltip title="Profili">
               <Button
                 type="button"
                 variant="text"
                 color="light"
-                //   onClick={openProfile}
                 endIcon={<AccountCircle />}
                 sx={{ mr: 1 }}
               >
@@ -107,25 +76,18 @@ export default function Navbar() {
             </Tooltip>
 
             <Tooltip title="Dil">
-              <IconButton
-                edge="end"
-                color="light"
-                aria-label="logout"
-                onClick={openDialog}
-              >
+              <IconButton edge="end" color="light" aria-label="logout" onClick={() => setDialog(true)}>
                 <Logout />
               </IconButton>
             </Tooltip>
           </Box>
-          {/* )} */}
         </Toolbar>
       </AppBar>
-      <Dialog open={dialog} onClose={closeDialog} fullWidth maxWidth="xs">
-        <DialogTitle variant="dialogHeading">
-          Dëshironi të dilni programi?
-        </DialogTitle>
+
+      <Dialog open={dialog} onClose={() => setDialog(false)} fullWidth maxWidth="xs">
+        <DialogTitle variant="dialogHeading">Dëshironi të dilni programi?</DialogTitle>
         <DialogActions>
-          <CloseButton label="Jo" onClose={closeDialog} />
+          <CloseButton label="Jo" onClose={() => setDialog(false)} />
           <ConfirmButton label="Po" onClick={handleLogout} isDangerous />
         </DialogActions>
       </Dialog>

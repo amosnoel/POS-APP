@@ -1,1137 +1,607 @@
 import {
-  Add,
-  ArrowBack,
-  Delete,
-  Download,
-  DownloadForOffline,
-  Inventory2,
-  Payment,
+  Add, Delete, Download, DownloadForOffline, Inventory2, Payment,
 } from "@mui/icons-material";
 import {
-  Alert,
-  Box,
-  Button,
-  Container,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  MenuItem,
-  Paper,
-  Snackbar,
-  Tab,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Tabs,
-  TextField,
-  Toolbar,
-  Tooltip,
-  Typography,
+  Alert, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
+  DialogTitle, IconButton, MenuItem, Snackbar, Tab, Table, TableBody,
+  TableCell, TableContainer, TableHead, TableRow, Tabs, TextField,
+  Typography, Grid, Chip,
 } from "@mui/material";
-import axios from "axios";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
+import {
+  getStores, getSupply, getTotalBalance, getTotalALLBalance,
+  addSupply, getSupplyProducts, paySupplyAmount,
+  downloadPaidSuppliesExcel, downloadUnpaidSuppliesExcel,
+} from "../services/api";
+import PageHeader from "../components/PageHeader";
 
+const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "ALL"];
+const STAT_COLOR = { unpaid: "warning", Paid: "success", paid: "success" };
+
+function generateIMEI() {
+  const d = [Math.floor(Math.random() * 9) + 1];
+  for (let i = 1; i < 14; i++) d.push(Math.floor(Math.random() * 10));
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    let v = d[i];
+    if (i % 2 === 1) { v *= 2; if (v > 9) v -= 9; }
+    sum += v;
+  }
+  d.push((10 - (sum % 10)) % 10);
+  return d.join("");
+}
 
 export default function SupplyPage() {
-  const navigate = useNavigate();
-  const [supply, setSupplies] = useState([]);
-  const [paymentDue, setPaymentDue] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const storeId = localStorage.getItem("StoreID");
+  const turnId = localStorage.getItem("Turn");
+
+  const [supply, setSupply] = useState([]);
   const [stores, setStores] = useState([]);
-  const [exchangeRates, setExchangeRates] = useState({});
-  const [addSupplyOpen, setAddSupplyOpen] = useState(false);
-  const [paymentAmount, setPaymentAmount] = useState(0);
-  const [isPaySupplyOpen, setIsPaySupplyOpen] = useState(false);
-  const [selectedSupplier, setSelectedSupplier] = useState(null);
-  const [supplierProducts, setSupplierProducts] = useState([]);
   const [balance, setBalance] = useState(null);
   const [ALL_Balance, setALL_Balance] = useState(null);
-  const [supplierProductsModalOpen, setSupplierProductsModalOpen] =
-    useState(false);
-  const [currency, setCurrency] = useState("EUR")
-  const [duplicateCount, setDuplicateCount] = useState(1);
-  const [addAccessoriesOpen, setAddAccessoriesOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [currency, setCurrency] = useState("EUR");
 
-  const [newAccessory, setNewAccessory] = useState({
-    name: "",
-    price: 0,
-    Currency: currency,
-    color: 'white',
-    storage: '25W',
-    salePrice: '4000',
-    imei: "",  // you can generate or input manually
-  });
-
-
-
-  const [newSupply, setNewSupply] = useState({
-    supplierName: "",
-    supplyCurrency: currency,
-    storeSupplied: 0,
-    date: "",
-    products: [],
-  });
-
-  const [newAccesoriesSupply, setNewAccesoriesSupply] = useState({
-    supplierName: "",
-    supplyCurrency: currency,
-    storeSupplied: 0,
-    date: "",
-    accesories: [],
-  });
-
-  const [newProduct, setNewProduct] = useState({
-    name: "",
-    price: 0,
-    currency: currency,
-    color: "",
-    storage: "",
-    sale_price: "",
-  });
-
-  console.log(currency)
-
+  const [addSupplyOpen, setAddSupplyOpen] = useState(false);
   const [formTabValue, setFormTabValue] = useState(0);
-  const [snackbar, setSnackbar] = useState({
-    open: false,
-    message: "",
-    severity: "success",
-  });
+  const [newSupply, setNewSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: 0, products: [] });
+  const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "" });
+  const [imeiList, setImeiList] = useState([]);
+  const [currentImei, setCurrentImei] = useState("");
 
-  const supportedCurrencies = ["EUR", "USD", "GBP", "CHF", "ALL"];
+  const [addAccessoriesOpen, setAddAccessoriesOpen] = useState(false);
+  const [newAccesoriesSupply, setNewAccesoriesSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: 0, accesories: [] });
+  const [newAccessory, setNewAccessory] = useState({ name: "", price: 0, Currency: "EUR", color: "white", storage: "25W", salePrice: "4000", imei: "" });
+  const [accessoryCount, setAccessoryCount] = useState(1);
 
-  const handleAddProduct = () => {
-    const newProducts = Array.from({ length: duplicateCount }, () => ({
-      ...newProduct,
-    }));
+  const [isPaySupplyOpen, setIsPaySupplyOpen] = useState(false);
+  const [selectedSupplier, setSelectedSupplier] = useState(null);
+  const [paymentAmount, setPaymentAmount] = useState(0);
 
-    setNewSupply((prevSupply) => ({
-      ...prevSupply,
-      products: [...prevSupply.products, ...newProducts],
-    }));
+  const [supplierProductsModalOpen, setSupplierProductsModalOpen] = useState(false);
+  const [supplierProducts, setSupplierProducts] = useState([]);
 
-    setNewProduct({
-      name: "",
-      price: 0,
-      currency: currency,
-      color: "",
-      storage: "",
-    });
-    setDuplicateCount(1); // Reset count
-  };
-
-  const handleAddAccesories = () => {
-    const newAccessories = Array.from({ length: duplicateCount }, () => ({
-      ...newAccessory,
-    }));
-
-    setNewAccesoriesSupply((prevAccesorySupply) => ({
-      ...prevAccesorySupply,
-      accesories: [...prevAccesorySupply.accesories, ...newAccessories],
-    }));
-
-    setNewAccessory({
-      name: "",
-      price: 0,
-      currency: currency,
-      imei: "",
-    });
-    setDuplicateCount(1); // Reset count
-  };
-
-
-  const handleRemoveProduct = (index) => {
-    setNewSupply((prev) => ({
-      ...prev,
-      products: prev.products.filter((_, i) => i !== index),
-    }));
-  };
+  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   useEffect(() => {
-    axios.get("http://localhost:5000/stores")
-      .then((res) => setStores(res.data))
-      .catch((err) => console.error("Failed to fetch stores", err));
-  }, []);
-
-  useEffect(() => {
-    axios.get("http://localhost:5000/supply")
-      .then((response) => {
-        setSupplies(response.data);
-        const dueAmounts = {};
-        response.data.forEach((supply) => {
-          dueAmounts[supply.ID] = supply.AmountDue;
-        });
-        setPaymentDue(dueAmounts);
+    Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance()])
+      .then(([s, sup, bal, allBal]) => {
+        setStores(s); setSupply(sup); setBalance(bal); setALL_Balance(allBal);
       })
-      .catch((error) => console.error("Error fetching supplies:", error))
+      .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
-
-  useEffect(() => {
-    axios.get("http://localhost:5000/balance")
-      .then((res) => setBalance(res.data))
-      .catch((err) => console.error("Error fetching balance:", err));
-  }, []);
-
-  useEffect(() => {
-    axios.get("http://localhost:5000/ALL_balance")
-      .then((res) => setALL_Balance(res.data))
-      .catch((err) => console.error("Error fetching balance:", err));
-  }, []);
-
-  const handleSubmit = async () => {
-    try {
-      let total = 0;
-      newSupply.products.forEach((product) => {
-        total += product.price;
-      });
-
-      const finalData = {
-        ...newSupply,
-        supplyValue: total.toFixed(2),
-        products: newSupply.products,
-      };
-
-      await axios.post("http://localhost:5000/supply", finalData);
-
-      setSnackbar({
-        open: true,
-        message: "Furnizimi u shtua me sukses!",
-        severity: "success",
-      });
-
-      setTimeout(() => window.location.reload(), 1500);
-    } catch (error) {
-      console.error("Error adding supply:", error);
-      setSnackbar({
-        open: true,
-        message: "Gabim gjatë shtimit të furnizimit.",
-        severity: "error",
-      });
-    }
-  };
-
-  const handleAddAccessory = async () => {
-    try {
-      let total = 0;
-      newAccesoriesSupply.accesories.forEach((item) => {
-        total += item.price;
-      });
-
-      const finalData = {
-        supplierName: newAccesoriesSupply.supplierName,
-        supplyCurrency: newAccesoriesSupply.supplyCurrency,
-        storeSupplied: newAccesoriesSupply.storeSupplied,
-        date: new Date().toISOString().split('T')[0], // optional if backend uses NOW()
-        products: newAccesoriesSupply.accesories,
-        supplyValue: total.toFixed(2),
-      };
-
-      await axios.post("http://localhost:5000/accesories-supply", finalData);
-
-      setSnackbar({
-        open: true,
-        message: "Furnizimi me aksesorë u shtua me sukses!",
-        severity: "success",
-      });
-
-      setTimeout(() => window.location.reload(), 1500);
-    } catch (error) {
-      console.error("Gabim gjatë shtimit të aksesorëve:", error);
-      setSnackbar({
-        open: true,
-        message: "Gabim gjatë shtimit të furnizimit të aksesorëve.",
-        severity: "error",
-      });
-    }
-  };
-
-
-
-  const storeId = localStorage.getItem("StoreID");
-
-  const paySupply = async () => {
-    if (!selectedSupplier || !storeId) {
-      console.error("Missing supplier or store ID");
-      return;
-    }
-
-    try {
-      await axios.post(
-        `http://localhost:5000/supply-samount-paid?supplier=${selectedSupplier.ID}&store=${storeId}`,
-        { amountPaid: paymentAmount }
-      );
-
-      setSnackbar({
-        severity: "success",
-        message: "Pagesa u krye me sukses!",
-        open: true,
-      });
-
-      setTimeout(() => {
-        window.location.reload();
-      }, 2000);
-    } catch (error) {
-      console.error("Payment failed:", error);
-    }
-  };
-
-  const handleOpenSupplyPay = (supply) => {
-    setIsPaySupplyOpen(true);
-    setSelectedSupplier(supply);
-  };
-
-  const fetchSupplyProducts = async (ID) => {
-    try {
-      const response = await axios.get(
-        `http://localhost:5000/supply-products?supplier=${ID}`
-      );
-      setSupplierProducts(response.data);
-      setSelectedSupplier(ID);
-      setSupplierProductsModalOpen(true);
-    } catch (error) {
-      console.error("Error fetching supplier's products:", error);
-    }
-  };
-
-  const handleDownloadExcel = async () => {
-    try {
-      const response = await axios.get("http://localhost:5000/export-supply-excel", {
-        responseType: "blob", // Important for downloading files
-      });
-
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", "paid_supplies.xlsx");
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    } catch (error) {
-      console.error("Failed to download Excel:", error);
-      setSnackbar({
-        open: true,
-        message: "Gabim gjatë shkarkimit të Excel-it",
-        severity: "error",
-      });
-    }
-  };
 
   useEffect(() => {
     setNewSupply((prev) => ({ ...prev, supplyCurrency: currency }));
     setNewProduct((prev) => ({ ...prev, currency }));
   }, [currency]);
 
-  useEffect(() => {
-    console.log("🧾 Current accessories in supply:", newAccesoriesSupply.accesories);
-  }, [newAccesoriesSupply.accesories]);
+  const handleAddImei = () => {
+    const imei = currentImei.trim();
+    if (!imei) return;
+    setImeiList((prev) => [...prev, imei]);
+    setCurrentImei("");
+  };
 
-  const handleDownloadUnpaidExcel = async () => {
+  const handleGenerateImei = () => {
+    setImeiList((prev) => [...prev, generateIMEI()]);
+  };
+
+  const handleAddProduct = () => {
+    if (!newProduct.name.trim() || imeiList.length === 0) return;
+    const newProducts = imeiList.map((imei) => ({ ...newProduct, imei }));
+    setNewSupply((prev) => ({ ...prev, products: [...prev.products, ...newProducts] }));
+    setNewProduct({ name: "", price: 0, currency, color: "", storage: "", sale_price: "" });
+    setImeiList([]);
+    setCurrentImei("");
+  };
+
+  const handleRemoveProduct = (index) => {
+    setNewSupply((prev) => ({ ...prev, products: prev.products.filter((_, i) => i !== index) }));
+  };
+
+  const handleAddAccesories = () => {
+    const newAccessories = Array.from({ length: accessoryCount }, () => ({ ...newAccessory }));
+    setNewAccesoriesSupply((prev) => ({ ...prev, accesories: [...prev.accesories, ...newAccessories] }));
+    setNewAccessory({ name: "", price: 0, Currency: currency, color: "white", storage: "25W", salePrice: "4000", imei: "" });
+    setAccessoryCount(1);
+  };
+
+  const handleSubmitSupply = async () => {
     try {
-      const response = await axios.get("http://localhost:5000/export-unpaid-supply-excel", {
-        responseType: "blob",
-      });
-
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", "unpaid_supplies.xlsx");
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      await addSupply({ supplierName: newSupply.supplierName, supplyCurrency: newSupply.supplyCurrency, storeSupplied: newSupply.storeSupplied, products: newSupply.products, turnId });
+      setSnackbar({ open: true, message: "Furnizimi u shtua me sukses!", severity: "success" });
+      setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
-      console.error("Failed to download Excel:", error);
-      setSnackbar({
-        open: true,
-        message: "Gabim gjatë shkarkimit të Excel-it",
-        severity: "error",
-      });
+      setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
     }
   };
 
-  const handleDownloadInvoice = async (supply) => {
+  const handleAddAccessory = async () => {
     try {
-      // Fetch products for this supply
-      const response = await axios.get(
-        `http://localhost:5000/supply-products?supplier=${supply.ID}`
-      );
-      const products = response.data;
+      await addSupply({
+        supplierName: newAccesoriesSupply.supplierName,
+        supplyCurrency: newAccesoriesSupply.supplyCurrency,
+        storeSupplied: newAccesoriesSupply.storeSupplied,
+        products: newAccesoriesSupply.accesories.map((a) => ({
+          name: a.name, price: a.price, currency: a.Currency,
+          color: a.color, storage: a.storage, sale_price: a.salePrice,
+        })),
+        turnId,
+      });
+      setSnackbar({ open: true, message: "Furnizimi u shtua!", severity: "success" });
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (error) {
+      setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
+    }
+  };
 
+  const paySupply = async () => {
+    if (!selectedSupplier || !storeId) return;
+    try {
+      await paySupplyAmount(selectedSupplier.ID, storeId, paymentAmount);
+      setSnackbar({ open: true, message: "Pagesa u krye!", severity: "success" });
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (error) {
+      setSnackbar({ open: true, message: error.message || "Pagesa dështoi.", severity: "error" });
+    }
+  };
+
+  const fetchSupplyProducts = async (id) => {
+    try {
+      const data = await getSupplyProducts(id);
+      setSupplierProducts(data);
+      setSupplierProductsModalOpen(true);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDownloadInvoice = async (s) => {
+    try {
+      const products = await getSupplyProducts(s.ID);
       const doc = new jsPDF();
-
-      // ===== HEADER =====
       doc.setFontSize(18);
-      doc.text(`Fatura për Furnizimin #${supply.ID}`, 14, 20);
-
+      doc.text(`Fatura për Furnizimin #${s.ID}`, 14, 20);
       doc.setFontSize(12);
-      doc.text(`Furnitori: ${supply.SupplierName}`, 14, 30);
-      doc.text(`Data: ${supply.Date}`, 14, 38);
-      doc.text(`Monedha: ${supply.SupplyCurrency}`, 14, 46);
-
-      // ===== TABLE HEADERS =====
-      const startY = 60;
-      const rowHeight = 10;
+      doc.text(`Furnitori: ${s.SupplierName}`, 14, 30);
+      doc.text(`Data: ${s.Date}`, 14, 38);
+      doc.text(`Monedha: ${s.SupplyCurrency}`, 14, 46);
+      const startY = 60, rowH = 10;
       const headers = ["Emri", "Çmimi", "Monedha", "Ngjyra", "Memoria"];
-      const colWidths = [60, 25, 25, 30, 30];
+      const widths = [60, 25, 25, 30, 30];
       let x = 14;
-
-      doc.setFillColor(220, 0, 0);
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(12);
-
-      headers.forEach((h, i) => {
-        doc.rect(x, startY, colWidths[i], rowHeight, "F");
-        doc.text(h, x + 2, startY + 7);
-        x += colWidths[i];
-      });
-
-      // ===== TABLE BODY =====
+      doc.setFillColor(220, 0, 0); doc.setTextColor(255, 255, 255); doc.setFontSize(12);
+      headers.forEach((h, i) => { doc.rect(x, startY, widths[i], rowH, "F"); doc.text(h, x + 2, startY + 7); x += widths[i]; });
       doc.setTextColor(0, 0, 0);
-      let y = startY + rowHeight;
-
-      products.forEach((p) => {
+      let y = startY + rowH;
+      for (const p of products) {
         x = 14;
-        const row = [p.Name, p.Price, p.Currency, p.Color, p.Storage];
-
-        row.forEach((val, i) => {
-          doc.rect(x, y, colWidths[i], rowHeight);
-          doc.text(String(val), x + 2, y + 7);
-          x += colWidths[i];
+        [p.Name, p.Price, p.Currency, p.Color, p.Storage].forEach((val, i) => {
+          doc.rect(x, y, widths[i], rowH); doc.text(String(val ?? ""), x + 2, y + 7); x += widths[i];
         });
-
-        y += rowHeight;
-
-        if (y > 270) {
-          doc.addPage();
-          y = 20;
-        }
-      });
-
-      // ===== TOTAL =====
-      doc.setFontSize(14);
-      doc.setTextColor(220, 0, 0);
-      doc.text(
-        `Totali: ${supply.SupplyValue} ${supply.SupplyCurrency}`,
-        14,
-        y + 15
-      );
-
-      doc.save(`invoice_${supply.ID}.pdf`);
-    } catch (error) {
-      console.error("Error generating invoice:", error);
-    }
+        y += rowH;
+        if (y > 270) { doc.addPage(); y = 20; }
+      }
+      doc.setFontSize(14); doc.setTextColor(220, 0, 0);
+      doc.text(`Totali: ${s.SupplyValue} ${s.SupplyCurrency}`, 14, y + 15);
+      doc.save(`invoice_${s.ID}.pdf`);
+    } catch (err) { console.error(err); }
   };
 
-
-const handleDownloadAllInvoices = async () => {
-  if (!supply || supply.length === 0) {
-    alert("Nuk ka furnizime për të shkarkuar.");
-    return;
-  }
-
-  const doc = new jsPDF();
-
-  for (let i = 0; i < supply.length; i++) {
-    const s = supply[i];
-
-    // Fetch products for this supply
-    const response = await axios.get(
-      `http://localhost:5000/supply-products?supplier=${s.ID}`
-    );
-    const products = response.data;
-
-    // ===== HEADER =====
-    doc.setFontSize(18);
-    doc.text(`Fatura për Furnizimin #${s.ID}`, 14, 20);
-
-    doc.setFontSize(12);
-    doc.text(`Furnitori: ${s.SupplierName}`, 14, 30);
-    doc.text(`Data: ${s.Date}`, 14, 38);
-    doc.text(`Monedha: ${s.SupplyCurrency}`, 14, 46);
-
-    // ===== TABLE HEADERS =====
-    const startY = 60;
-    const rowHeight = 10;
-    const headers = ["Emri", "Çmimi", "Monedha", "Ngjyra", "Memoria"];
-    const colWidths = [60, 25, 25, 30, 30];
-    let x = 14;
-
-    doc.setFillColor(220, 0, 0);
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(12);
-
-    headers.forEach((h, j) => {
-      doc.rect(x, startY, colWidths[j], rowHeight, "F");
-      doc.text(h, x + 2, startY + 7);
-      x += colWidths[j];
-    });
-
-    // ===== TABLE BODY =====
-    doc.setTextColor(0, 0, 0);
-    let y = startY + rowHeight;
-
-    products.forEach((p) => {
-      x = 14;
-      const row = [p.Name, p.Price, p.Currency, p.Color, p.Storage];
-
-      row.forEach((val, j) => {
-        doc.rect(x, y, colWidths[j], rowHeight);
-        doc.text(String(val), x + 2, y + 7);
-        x += colWidths[j];
-      });
-
-      y += rowHeight;
-
-      if (y > 270) {
-        doc.addPage();
-        y = 20;
+  const handleDownloadAllInvoices = async () => {
+    if (!supply.length) return;
+    const doc = new jsPDF();
+    for (let i = 0; i < supply.length; i++) {
+      const s = supply[i];
+      const products = await getSupplyProducts(s.ID);
+      if (i > 0) doc.addPage();
+      doc.setFontSize(18); doc.text(`Fatura për Furnizimin #${s.ID}`, 14, 20);
+      doc.setFontSize(12);
+      doc.text(`Furnitori: ${s.SupplierName}`, 14, 30);
+      doc.text(`Data: ${s.Date}`, 14, 38);
+      doc.text(`Monedha: ${s.SupplyCurrency}`, 14, 46);
+      const startY = 60, rowH = 10;
+      const headers = ["Emri", "Çmimi", "Monedha", "Ngjyra", "Memoria"];
+      const widths = [60, 25, 25, 30, 30];
+      let x = 14;
+      doc.setFillColor(220, 0, 0); doc.setTextColor(255, 255, 255);
+      headers.forEach((h, j) => { doc.rect(x, startY, widths[j], rowH, "F"); doc.text(h, x + 2, startY + 7); x += widths[j]; });
+      doc.setTextColor(0, 0, 0);
+      let y = startY + rowH;
+      for (const p of products) {
+        x = 14;
+        [p.Name, p.Price, p.Currency, p.Color, p.Storage].forEach((val, j) => {
+          doc.rect(x, y, widths[j], rowH); doc.text(String(val ?? ""), x + 2, y + 7); x += widths[j];
+        });
+        y += rowH;
+        if (y > 270) { doc.addPage(); y = 20; }
       }
-    });
-
-    // ===== TOTAL =====
-    doc.setFontSize(14);
-    doc.setTextColor(220, 0, 0);
-    doc.text(
-      `Totali: ${s.SupplyValue} ${s.SupplyCurrency}`,
-      14,
-      y + 15
-    );
-
-    // Add new page except after the last invoice
-    if (i < supply.length - 1) {
-      doc.addPage();
+      doc.setFontSize(14); doc.setTextColor(220, 0, 0);
+      doc.text(`Totali: ${s.SupplyValue} ${s.SupplyCurrency}`, 14, y + 15);
     }
-  }
-
-  doc.save("all_invoices.pdf");
-};
-
-
+    doc.save("all_invoices.pdf");
+  };
 
   return (
-    <>
-      <Container
-        maxWidth={false}
-        disableGutters
-        sx={{ height: "100%", display: "flex", flexDirection: "column" }}
-      >
-        <Toolbar component={Paper} square sx={{ mb: 3, paddingBlock: 1 }}>
-          <Tooltip title="Faqja kryesore">
-            <IconButton color="dark" onClick={() => navigate("/")}>
-              <ArrowBack />
-            </IconButton>
-          </Tooltip>
+    <Box>
+      <PageHeader title="Furnizim">
+        <Button variant="outlined" size="small" startIcon={<Download />} onClick={downloadPaidSuppliesExcel}>
+          Paguar
+        </Button>
+        <Button variant="outlined" size="small" color="warning" startIcon={<DownloadForOffline />} onClick={downloadUnpaidSuppliesExcel}>
+          Papaguar
+        </Button>
+        <Button variant="outlined" size="small" color="error" startIcon={<Download />} onClick={handleDownloadAllInvoices}>
+          Të gjitha faturat
+        </Button>
+        <Button variant="contained" startIcon={<Inventory2 />} onClick={() => setAddAccessoriesOpen(true)}>
+          Aksesorë
+        </Button>
+        <Button variant="contained" color="secondary" startIcon={<Add />} onClick={() => setAddSupplyOpen(true)}>
+          Furnizim i ri
+        </Button>
+      </PageHeader>
 
-          <Typography
-            variant="pageHeading"
-            component="h1"
-            ml={3}
-            mr={1}
-            color="dark.dark"
-          >
-            Furnizim
-          </Typography>
+      {/* Balance cards */}
+      <Grid container spacing={2.5} sx={{ mb: 3 }}>
+        <Grid item xs={12} sm={6}>
+          <Card sx={{ bgcolor: "#eff6ff", border: "1px solid #bfdbfe" }}>
+            <CardContent>
+              <Typography variant="caption" color="#3b82f6" fontWeight={600} textTransform="uppercase">Balanca EUR</Typography>
+              <Typography variant="h4" fontWeight={700} color="#1e40af">€ {balance}</Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <Card sx={{ bgcolor: "#f5f3ff", border: "1px solid #ddd6fe" }}>
+            <CardContent>
+              <Typography variant="caption" color="#7c3aed" fontWeight={600} textTransform="uppercase">Balanca ALL</Typography>
+              <Typography variant="h4" fontWeight={700} color="#5b21b6">{ALL_Balance} L</Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
 
-          {/* Furnizim i ri */}
-          <Button
-            variant="contained"
-            color="secondary"
-            endIcon={<Add />}
-            onClick={() => setAddSupplyOpen(true)}
-            sx={{ ml: "auto" }}
-          >
-            Furnizim i ri
-          </Button>
-
-          {/* Furnizim Aksesorësh */}
-          <Button
-            variant="contained"
-            color="primary"
-            endIcon={<Inventory2 />}
-            onClick={() => setAddAccessoriesOpen(true)}
-            sx={{ ml: 2 }}
-          >
-            Furnizim Aksesorësh
-          </Button>
-
-          {/* Shkarko Excel (Paid) */}
-          <Button
-            variant="outlined"
-            color="primary"
-            endIcon={<Download />}
-            sx={{ ml: 2 }}
-            onClick={handleDownloadExcel}
-          >
-            Shkarko Furnizimet (Pag)
-          </Button>
-
-          {/* Shkarko Unpaid Excel */}
-          <Button
-            variant="outlined"
-            color="error"
-            endIcon={<DownloadForOffline />}
-            sx={{ ml: 2 }}
-            onClick={handleDownloadUnpaidExcel}
-          >
-            Shkarko Furnizimet (PaPag)
-          </Button>
-
-          <Button
-            variant="contained"
-            color="error"
-            startIcon={<Download />}
-            sx={{ ml: 2 }}
-            onClick={handleDownloadAllInvoices}
-          >
-            Shkarko të gjitha Faturat
-          </Button>
-
-        </Toolbar>
-        <Box
-          display="flex"
-          alignItems="center"
-          justifyContent="space-between"
-          bgcolor="#fff"
-          borderRadius="12px"
-          p={3}
-          mx={3}
-          my={2}
-          boxShadow={3}
-        >
-          <Typography
-            variant="h6"
-            component="h1"
-            color="text.primary"
-            fontWeight="bold"
-          >
-            Balanca:
-          </Typography>
-
-          <Typography
-            variant="h5"
-            color="success.main" // You can dynamically change this based on balance being negative/positive
-            fontWeight="bold"
-          >
-            € {balance}  ALL {ALL_Balance}
-          </Typography>
-        </Box>
-
-        <TableContainer
-          component={Paper}
-          sx={{ width: "80%", justifySelf: "center", alignSelf: "center" }}
-        >
-          <Table stickyHeader>
-            <TableHead>
-              <TableRow>
-                <TableCell>NR</TableCell>
-                <TableCell>Emri</TableCell>
-                <TableCell>Vlera</TableCell>
-                <TableCell>Monedha</TableCell>
-                <TableCell>Dyqani</TableCell>
-                <TableCell>Data</TableCell>
-                <TableCell>Statusi</TableCell>
-                <TableCell>Pa Paguar</TableCell>
-                <TableCell>Paguar</TableCell>
-                <TableCell>Furnitor</TableCell>
-                <TableCell></TableCell>
-                <TableCell></TableCell>
-                <TableCell></TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {supply.map((supply, index) => (
-                <TableRow key={index}>
-                  <TableCell>{supply.ID}</TableCell>
-                  <TableCell>{supply.SupplierName}</TableCell>
-                  <TableCell>{supply.SupplyValue}</TableCell>
-                  <TableCell>{supply.SupplyCurrency}</TableCell>
-                  <TableCell>
-                    {stores.find((store) => store.StoreID === supply.StoreID)
-                      ?.StoreName || "Unknown"}
-                  </TableCell>
-                  <TableCell>
-                    {new Date(supply.Date).toLocaleDateString("en-GB")}
-                  </TableCell>
-                  <TableCell>{supply.SupplyStat}</TableCell>
-                  <TableCell>{supply.AmountDue}</TableCell>
-                  <TableCell>{supply.AmountPaid}</TableCell>
-                  <TableCell>{supply.SupplierName}</TableCell>
-                  <TableCell>
-                    {supply.SupplyStat === "unpaid" ? (
-                      <Button
-                        variant="contained"
-                        color="primary"
-                        startIcon={<Payment />}
-                        sx={{
-                          borderRadius: "12px",
-                          padding: "10px 20px",
-                          fontWeight: "bold",
-                          fontSize: "16px",
-                          textTransform: "none",
-                          boxShadow: "0 4px 10px rgba(0, 0, 0, 0.1)",
-                          transition: "all 0.3s ease",
-                          "&:hover": {
-                            backgroundColor: "#0040cc",
-                          },
-                        }}
-                        onClick={() => handleOpenSupplyPay(supply)}
-                      >
-                        Pay Now
-                      </Button>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      startIcon={<Inventory2 />}
-                      sx={{
-                        borderRadius: "12px",
-                        padding: "10px 20px",
-                        fontWeight: "bold",
-                        fontSize: "16px",
-                        textTransform: "none",
-                        boxShadow: "0 4px 10px rgba(0, 0, 0, 0.1)",
-                      }}
-                      onClick={() => fetchSupplyProducts(supply.ID)}
-                    >
-                      Shih produktet
-                    </Button>
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      variant="outlined"
-                      color="error"
-                      startIcon={<Download />}
-                      onClick={() => handleDownloadInvoice(supply)}
-                    >
-                      Shkarko Faturë
-                    </Button>
-
-
-                  </TableCell>
+      {/* Supply table */}
+      <Card>
+        <CardContent sx={{ p: 0 }}>
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>NR</TableCell>
+                  <TableCell>Furnitori</TableCell>
+                  <TableCell>Vlera</TableCell>
+                  <TableCell>Dyqani</TableCell>
+                  <TableCell>Data</TableCell>
+                  <TableCell>Statusi</TableCell>
+                  <TableCell>Pa Paguar</TableCell>
+                  <TableCell>Paguar</TableCell>
+                  <TableCell />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        <Dialog
-          open={addSupplyOpen}
-          onClose={() => setAddSupplyOpen(false)}
-          fullWidth
-          maxWidth="md"
-        >
-          <DialogTitle>Shto Furnizim</DialogTitle>
-          <DialogContent>
-            <Tabs
-              value={formTabValue}
-              onChange={(e, newValue) => setFormTabValue(newValue)}
-            >
-              <Tab label="Të dhënat" />
-              <Tab label="Produkte" />
-            </Tabs>
+              </TableHead>
+              <TableBody>
+                {supply.map((s) => (
+                  <TableRow key={s.ID}>
+                    <TableCell sx={{ color: "text.secondary" }}>#{s.ID}</TableCell>
+                    <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName}</TableCell>
+                    <TableCell>{s.SupplyValue} {s.SupplyCurrency}</TableCell>
+                    <TableCell sx={{ color: "text.secondary" }}>{stores.find((st) => st.StoreID === s.StoreID)?.StoreName ?? "—"}</TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>{s.Date ? new Date(s.Date).toLocaleDateString("en-GB") : "—"}</TableCell>
+                    <TableCell>
+                      <Chip label={s.SupplyStat} size="small" color={STAT_COLOR[s.SupplyStat] ?? "default"} variant="outlined" />
+                    </TableCell>
+                    <TableCell sx={{ color: s.AmountDue > 0 ? "warning.main" : "inherit", fontWeight: s.AmountDue > 0 ? 600 : 400 }}>
+                      {s.AmountDue}
+                    </TableCell>
+                    <TableCell>{s.AmountPaid}</TableCell>
+                    <TableCell>
+                      <Box sx={{ display: "flex", gap: 1 }}>
+                        {s.SupplyStat === "unpaid" && (
+                          <Button size="small" variant="contained" startIcon={<Payment fontSize="small" />}
+                            onClick={() => { setIsPaySupplyOpen(true); setSelectedSupplier(s); }}>
+                            Paguaj
+                          </Button>
+                        )}
+                        <Button size="small" variant="outlined" startIcon={<Inventory2 fontSize="small" />}
+                          onClick={() => fetchSupplyProducts(s.ID)}>
+                          Produktet
+                        </Button>
+                        <Button size="small" variant="outlined" color="error" startIcon={<Download fontSize="small" />}
+                          onClick={() => handleDownloadInvoice(s)}>
+                          Faturë
+                        </Button>
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {supply.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={9} align="center" sx={{ py: 4, color: "text.secondary" }}>Nuk ka furnizime.</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </CardContent>
+      </Card>
 
-            {formTabValue === 0 && (
-              <Box sx={{ mt: 2 }}>
-                <TextField
-                  label="Emri i furnitorit"
-                  fullWidth
-                  margin="dense"
-                  value={newSupply.supplierName}
-                  onChange={(e) =>
-                    setNewSupply({ ...newSupply, supplierName: e.target.value })
-                  }
-                />
-                <TextField
-                  label="Monedha"
-                  fullWidth
-                  margin="dense"
-                  select
-                  value={newSupply.supplyCurrency}
-                  onChange={(e) =>
-                    setNewSupply({ ...newSupply, supplyCurrency: e.target.value })
-                  }
-                >
-                  {supportedCurrencies.map((cur) => (
-                    <MenuItem key={cur} value={cur}>
-                      {cur}
-                    </MenuItem>
-                  ))}
-                </TextField>
+      {/* Add Supply Dialog */}
+      <Dialog open={addSupplyOpen} onClose={() => { setAddSupplyOpen(false); setImeiList([]); setCurrentImei(""); setFormTabValue(0); }} fullWidth maxWidth="md">
+        <DialogTitle sx={{ fontWeight: 600 }}>Shto Furnizim</DialogTitle>
+        <DialogContent>
+          <Tabs value={formTabValue} onChange={(_, v) => setFormTabValue(v)} sx={{ mb: 2 }}>
+            <Tab label="Të dhënat" />
+            <Tab label="Produkte" />
+          </Tabs>
+          {formTabValue === 0 && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <TextField label="Emri i furnitorit" fullWidth value={newSupply.supplierName} onChange={(e) => setNewSupply({ ...newSupply, supplierName: e.target.value })} />
+              <TextField label="Monedha" fullWidth select value={newSupply.supplyCurrency} onChange={(e) => setNewSupply({ ...newSupply, supplyCurrency: e.target.value })}>
+                {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+              </TextField>
+              <TextField select label="Dyqani" fullWidth value={newSupply.storeSupplied} onChange={(e) => setNewSupply({ ...newSupply, storeSupplied: e.target.value })}>
+                {stores.map((st) => <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>)}
+              </TextField>
+            </Box>
+          )}
+          {formTabValue === 1 && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              {/* Product details */}
+              <TextField label="Emri i produktit *" fullWidth value={newProduct.name} onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })} />
+              <Grid container spacing={1.5}>
+                <Grid item xs={6}><TextField label="Çmimi blerjes" fullWidth type="number" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: parseFloat(e.target.value) })} /></Grid>
+                <Grid item xs={6}><TextField label="Çmimi shitjes" fullWidth type="number" value={newProduct.sale_price} onChange={(e) => setNewProduct({ ...newProduct, sale_price: parseFloat(e.target.value) })} /></Grid>
+                <Grid item xs={4}><TextField label="Monedha" fullWidth select value={newProduct.currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField></Grid>
+                <Grid item xs={4}><TextField label="Ngjyra" fullWidth value={newProduct.color} onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })} /></Grid>
+                <Grid item xs={4}><TextField label="Memoria" fullWidth value={newProduct.storage} onChange={(e) => setNewProduct({ ...newProduct, storage: e.target.value })} /></Grid>
+              </Grid>
 
-                <TextField
-                  select
-                  label="Zgjedh Dyqanin"
-                  fullWidth
-                  margin="dense"
-                  value={newSupply.storeSupplied}
-                  onChange={(e) =>
-                    setNewSupply({ ...newSupply, storeSupplied: e.target.value })
-                  }
-                >
-
-                  {stores.map((store) => (
-                    <MenuItem key={store.StoreID} value={store.StoreID}>
-                      {store.StoreName}
-                    </MenuItem>
-                  ))}
-                </TextField>
+              {/* IMEI list builder */}
+              <Box sx={{ border: "1px solid #e2e8f0", borderRadius: 2, p: 2 }}>
+                <Typography variant="subtitle2" fontWeight={600} color="#475569" mb={1.5}>
+                  IMEI — {imeiList.length} {imeiList.length === 1 ? "produkt" : "produkte"}
+                </Typography>
+                <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
+                  <TextField
+                    label="Shkruaj IMEI" size="small" fullWidth
+                    value={currentImei}
+                    onChange={(e) => setCurrentImei(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleAddImei()}
+                    inputProps={{ maxLength: 15 }}
+                    placeholder="p.sh. 356938035643809"
+                  />
+                  <Button variant="outlined" onClick={handleAddImei} disabled={!currentImei.trim()} sx={{ whiteSpace: "nowrap" }}>
+                    Shto
+                  </Button>
+                  <Button variant="outlined" color="secondary" onClick={handleGenerateImei} sx={{ whiteSpace: "nowrap" }}>
+                    Gjenero
+                  </Button>
+                </Box>
+                {imeiList.length > 0 ? (
+                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+                    {imeiList.map((imei, i) => (
+                      <Chip
+                        key={i}
+                        label={imei}
+                        size="small"
+                        onDelete={() => setImeiList((prev) => prev.filter((_, idx) => idx !== i))}
+                        sx={{ fontFamily: "monospace", fontSize: 11 }}
+                      />
+                    ))}
+                  </Box>
+                ) : (
+                  <Typography variant="caption" color="text.secondary">
+                    Shto ose gjenero IMEI-n për çdo produkt që dëshiron të shtosh.
+                  </Typography>
+                )}
               </Box>
-            )}
 
-            {formTabValue === 1 && (
-              <Box sx={{ mt: 2 }}>
-                <TextField
-                  label="Emri i produktit"
-                  fullWidth
-                  margin="dense"
-                  value={newProduct.name}
-                  onChange={(e) =>
-                    setNewProduct({ ...newProduct, name: e.target.value })
-                  }
-                />
-                <TextField
-                  label="Çmimi"
-                  fullWidth
-                  type="number"
-                  margin="dense"
-                  value={newProduct.price}
-                  onChange={(e) =>
-                    setNewProduct({
-                      ...newProduct,
-                      price: parseFloat(e.target.value),
-                    })
-                  }
-                />
-                <TextField
-                  label="Çmimi i Shitjes"
-                  fullWidth
-                  type="number"
-                  margin="dense"
-                  value={newProduct.sale_price}
-                  onChange={(e) =>
-                    setNewProduct({
-                      ...newProduct,
-                      sale_price: parseFloat(e.target.value),
-                    })
-                  }
-                />
-                <TextField
-                  label="Numri i produkteve"
-                  type="number"
-                  fullWidth
-                  margin="dense"
-                  value={duplicateCount}
-                  onChange={(e) => setDuplicateCount(Number(e.target.value))}
-                />
-
-                <TextField
-                  label="Monedha"
-                  fullWidth
-                  select
-                  margin="dense"
-                  value={newProduct.currency}
-                  onChange={(e) =>
-                    setCurrency(e.target.value)
-                  }
-                >
-                  {supportedCurrencies.map((cur) => (
-                    <MenuItem key={cur} value={cur}>
-                      {cur}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <TextField
-                  label="Ngjyra"
-                  fullWidth
-                  margin="dense"
-                  value={newProduct.color}
-                  onChange={(e) =>
-                    setNewProduct({ ...newProduct, color: e.target.value })
-                  }
-                />
-                <TextField
-                  label="Memoria"
-                  fullWidth
-                  margin="dense"
-                  value={newProduct.storage}
-                  onChange={(e) =>
-                    setNewProduct({ ...newProduct, storage: e.target.value })
-                  }
-                />
-                <Button
-                  variant="outlined"
-                  startIcon={<Add />}
-                  sx={{ mt: 1 }}
-                  onClick={handleAddProduct}
-                >
-                  Shto Produktin
-                </Button>
-
-                <ul>
-                  {newSupply.products.map((prod, index) => (
-                    <li key={index}>
-                      {prod.name} - {prod.price} {prod.currency} ({prod.color},{" "}
-                      {prod.storage})
-                      <IconButton
-                        color="error"
-                        onClick={() => handleRemoveProduct(index)}
-                      >
-                        <Delete fontSize="small" />
-                      </IconButton>
-                    </li>
-                  ))}
-                </ul>
-              </Box>
-            )}
-          </DialogContent>
-
-          <DialogActions>
-            <Button onClick={() => setAddSupplyOpen(false)}>Anulo</Button>
-            {formTabValue === 0 ? (
-              <Button variant="contained" onClick={() => setFormTabValue(1)}>
-                Vazhdo
-              </Button>
-            ) : (
               <Button
                 variant="contained"
-                color="success"
-                onClick={handleSubmit}
-              >
-                Shto
-              </Button>
-            )}
-          </DialogActions>
-        </Dialog>
-        <Dialog
-          open={addAccessoriesOpen}
-          onClose={() => setAddAccessoriesOpen(false)}
-          fullWidth
-          maxWidth="sm"
-        >
-          <DialogTitle>Shto Furnizim Aksesorësh</DialogTitle>
-          <DialogContent>
-            <TextField
-              label="Emri i furnitorit"
-              fullWidth
-              margin="dense"
-              value={newAccesoriesSupply.supplierName}
-              onChange={(e) =>
-                setNewAccesoriesSupply({ ...newAccesoriesSupply, supplierName: e.target.value })
-              }
-            />
-            <TextField
-              select
-              label="Monedha"
-              fullWidth
-              margin="dense"
-              value={newAccesoriesSupply.supplyCurrency}
-              onChange={(e) =>
-                setNewAccesoriesSupply({ ...newAccesoriesSupply, supplyCurrency: e.target.value })
-              }
-            >
-              {supportedCurrencies.map((cur) => (
-                <MenuItem key={cur} value={cur}>
-                  {cur}
-                </MenuItem>
-              ))}
-            </TextField>
-
-            <TextField
-              select
-              label="Zgjedh Dyqanin"
-              fullWidth
-              margin="dense"
-              value={newAccesoriesSupply.storeSupplied}
-              onChange={(e) =>
-                setNewAccesoriesSupply({ ...newAccesoriesSupply, storeSupplied: e.target.value })
-              }
-            >
-              {stores.map((store) => (
-                <MenuItem key={store.StoreID} value={store.StoreID}>
-                  {store.StoreName}
-                </MenuItem>
-              ))}
-            </TextField>
-
-            <Box mt={2}>
-              <TextField
-                label="Emri i aksesorit"
-                fullWidth
-                margin="dense"
-                value={newAccessory.name}
-                onChange={(e) =>
-                  setNewAccessory({ ...newAccessory, name: e.target.value })
-                }
-              />
-              <TextField
-                label="Çmimi"
-                type="number"
-                fullWidth
-                margin="dense"
-                value={newAccessory.price}
-                onChange={(e) =>
-                  setNewAccessory({
-                    ...newAccessory,
-                    price: parseFloat(e.target.value),
-                  })
-                }
-              />
-              <TextField
-                label="Numri i aksesorëve"
-                type="number"
-                fullWidth
-                margin="dense"
-                value={duplicateCount}
-                onChange={(e) => setDuplicateCount(Number(e.target.value))}
-              />
-              <TextField
-                select
-                label="Monedha"
-                fullWidth
-                margin="dense"
-                value={newAccessory.currency}
-                onChange={(e) => setCurrency(e.target.value)}
-              >
-                {supportedCurrencies.map((cur) => (
-                  <MenuItem key={cur} value={cur}>
-                    {cur}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                label="IMEI (opsionale)"
-                fullWidth
-                margin="dense"
-                value={newAccessory.imei}
-                onChange={(e) =>
-                  setNewAccessory({ ...newAccessory, imei: e.target.value })
-                }
-              />
-              <Button
-                variant="outlined"
                 startIcon={<Add />}
-                sx={{ mt: 1 }}
-                onClick={handleAddAccesories}
+                onClick={handleAddProduct}
+                disabled={!newProduct.name.trim() || imeiList.length === 0}
               >
-                Shto Aksesorin
+                Shto {imeiList.length > 0 ? `${imeiList.length} ` : ""}Produkte në Listë
               </Button>
+
+              {/* Added products summary */}
+              {newSupply.products.length > 0 && (
+                <Box sx={{ bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, p: 2 }}>
+                  <Typography variant="caption" fontWeight={700} color="#16a34a" display="block" mb={1}>
+                    {newSupply.products.length} produkte të shtuara
+                  </Typography>
+                  {newSupply.products.map((p, i) => (
+                    <Box key={i} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 0.3 }}>
+                      <Typography variant="body2">
+                        {p.name} · <Box component="span" sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.imei}</Box>
+                      </Typography>
+                      <IconButton size="small" color="error" onClick={() => handleRemoveProduct(i)}><Delete fontSize="small" /></IconButton>
+                    </Box>
+                  ))}
+                </Box>
+              )}
             </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setAddSupplyOpen(false)} color="inherit">Anulo</Button>
+          {formTabValue === 0
+            ? <Button variant="contained" onClick={() => setFormTabValue(1)}>Vazhdo</Button>
+            : <Button variant="contained" color="success" onClick={handleSubmitSupply}>Shto</Button>}
+        </DialogActions>
+      </Dialog>
 
-            <ul>
-              {newAccesoriesSupply.accesories.map((acc, index) => (
-                <li key={index}>
-                  {acc.name} - {acc.price} {acc.currency}
-                </li>
-              ))}
-            </ul>
-          </DialogContent>
-
-          <DialogActions>
-            <Button onClick={() => setAddAccessoriesOpen(false)}>Anulo</Button>
-            <Button variant="contained" color="success" onClick={handleAddAccessory}>
-              Shto Furnizim
+      {/* Add Accessories Dialog */}
+      <Dialog open={addAccessoriesOpen} onClose={() => setAddAccessoriesOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ fontWeight: 600 }}>Shto Furnizim Aksesorësh</DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 1 }}>
+            <TextField label="Emri i furnitorit" fullWidth value={newAccesoriesSupply.supplierName} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplierName: e.target.value })} />
+            <TextField select label="Monedha" fullWidth value={newAccesoriesSupply.supplyCurrency} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplyCurrency: e.target.value })}>
+              {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+            </TextField>
+            <TextField select label="Dyqani" fullWidth value={newAccesoriesSupply.storeSupplied} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, storeSupplied: e.target.value })}>
+              {stores.map((st) => <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>)}
+            </TextField>
+            <TextField label="Emri i aksesorit" fullWidth value={newAccessory.name} onChange={(e) => setNewAccessory({ ...newAccessory, name: e.target.value })} />
+            <Grid container spacing={1.5}>
+              <Grid item xs={6}><TextField label="Çmimi" type="number" fullWidth value={newAccessory.price} onChange={(e) => setNewAccessory({ ...newAccessory, price: parseFloat(e.target.value) })} /></Grid>
+              <Grid item xs={6}><TextField label="Sasia" type="number" fullWidth value={accessoryCount} onChange={(e) => setAccessoryCount(Number(e.target.value))} /></Grid>
+              <Grid item xs={6}><TextField select label="Monedha" fullWidth value={newAccessory.Currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField></Grid>
+              <Grid item xs={6}><TextField label="IMEI (opsionale)" fullWidth value={newAccessory.imei} onChange={(e) => setNewAccessory({ ...newAccessory, imei: e.target.value })} /></Grid>
+            </Grid>
+            <Button variant="outlined" startIcon={<Add />} onClick={handleAddAccesories} sx={{ alignSelf: "flex-start" }}>
+              Shto Aksesorin
             </Button>
-          </DialogActions>
+            {newAccesoriesSupply.accesories.length > 0 && (
+              <Box sx={{ bgcolor: "#f8fafc", borderRadius: 2, p: 2 }}>
+                {newAccesoriesSupply.accesories.map((acc, i) => (
+                  <Typography key={i} variant="body2">{acc.name} — {acc.price} {acc.Currency}</Typography>
+                ))}
+              </Box>
+            )}
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setAddAccessoriesOpen(false)} color="inherit">Anulo</Button>
+          <Button variant="contained" color="success" onClick={handleAddAccessory}>Shto Furnizim</Button>
+        </DialogActions>
+      </Dialog>
 
-        </Dialog>
+      {/* Pay Supply Dialog */}
+      <Dialog open={isPaySupplyOpen} onClose={() => setIsPaySupplyOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ fontWeight: 600 }}>Paguaj Furnizimin #{selectedSupplier?.ID}</DialogTitle>
+        <DialogContent>
+          {selectedSupplier && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+              {/* Supply info cards */}
+              <Grid container spacing={1.5} sx={{ mt: 0 }}>
+                <Grid item xs={6}>
+                  <Box sx={{ p: 1.5, bgcolor: "#f8fafc", borderRadius: 2, border: "1px solid #e2e8f0" }}>
+                    <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
+                    <Typography fontWeight={600} fontSize={14}>{selectedSupplier.SupplierName}</Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={6}>
+                  <Box sx={{ p: 1.5, bgcolor: "#f8fafc", borderRadius: 2, border: "1px solid #e2e8f0" }}>
+                    <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
+                    <Typography fontWeight={600} fontSize={14}>
+                      {selectedSupplier.Date ? new Date(selectedSupplier.Date).toLocaleDateString("en-GB") : "—"}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={4}>
+                  <Box sx={{ p: 1.5, bgcolor: "#eff6ff", borderRadius: 2, border: "1px solid #bfdbfe" }}>
+                    <Typography variant="caption" color="#3b82f6" display="block">Totali</Typography>
+                    <Typography fontWeight={700} fontSize={15} color="#1d4ed8">
+                      {selectedSupplier.SupplyValue} {selectedSupplier.SupplyCurrency}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={4}>
+                  <Box sx={{ p: 1.5, bgcolor: "#f0fdf4", borderRadius: 2, border: "1px solid #bbf7d0" }}>
+                    <Typography variant="caption" color="#16a34a" display="block">Paguar</Typography>
+                    <Typography fontWeight={700} fontSize={15} color="#15803d">
+                      {selectedSupplier.AmountPaid} {selectedSupplier.SupplyCurrency}
+                    </Typography>
+                  </Box>
+                </Grid>
+                <Grid item xs={4}>
+                  <Box sx={{ p: 1.5, bgcolor: "#fff7ed", borderRadius: 2, border: "1px solid #fed7aa" }}>
+                    <Typography variant="caption" color="#d97706" display="block">Mbetur</Typography>
+                    <Typography fontWeight={700} fontSize={15} color="#c2410c">
+                      {selectedSupplier.AmountDue} {selectedSupplier.SupplyCurrency}
+                    </Typography>
+                  </Box>
+                </Grid>
+              </Grid>
 
-        <Dialog
-          open={isPaySupplyOpen}
-          onClose={() => setIsPaySupplyOpen(false)}
-          fullWidth
-          maxWidth="md"
-        >
-          <DialogTitle>Paguaj Furnizimin</DialogTitle>
-          <DialogContent>
-            <TextField
-              label="Paguaj"
-              type="number"
-              fullWidth
-              margin="dense"
-              value={paymentAmount}
-              onChange={(e) => setPaymentAmount(Number(e.target.value))}
-            ></TextField>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => paySupply(selectedSupplier)}>Paguaj</Button>
-          </DialogActions>
-        </Dialog>
-        <Dialog
-          open={supplierProductsModalOpen}
-          onClose={() => setSupplierProductsModalOpen(false)}
-          maxWidth="md"
-          fullWidth
-        >
-          <DialogTitle>Produkte në Furnizim</DialogTitle>
-          <DialogContent>
-            {supplierProducts.length > 0 ? (
-              <Table>
+              {/* Quick-fill buttons */}
+              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                <Button size="small" variant="outlined" onClick={() => setPaymentAmount(Number(selectedSupplier.AmountDue))}>
+                  Paguaj gjithçka ({selectedSupplier.AmountDue} {selectedSupplier.SupplyCurrency})
+                </Button>
+                <Button size="small" variant="outlined" color="inherit" onClick={() => setPaymentAmount(Math.floor(selectedSupplier.AmountDue / 2))}>
+                  Gjysma
+                </Button>
+              </Box>
+
+              <TextField
+                label="Shuma e pagesës"
+                type="number"
+                fullWidth
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(Number(e.target.value))}
+                inputProps={{ min: 0, step: "0.01" }}
+                helperText={paymentAmount > 0 && selectedSupplier.AmountDue
+                  ? `Mbetet pas pagesës: ${(selectedSupplier.AmountDue - paymentAmount).toFixed(2)} ${selectedSupplier.SupplyCurrency}`
+                  : " "}
+              />
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setIsPaySupplyOpen(false)} color="inherit">Anulo</Button>
+          <Button variant="contained" onClick={paySupply} disabled={!paymentAmount || paymentAmount <= 0}>
+            Paguaj {paymentAmount > 0 ? `${paymentAmount} ${selectedSupplier?.SupplyCurrency}` : ""}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Supplier Products Modal */}
+      <Dialog open={supplierProductsModalOpen} onClose={() => setSupplierProductsModalOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle sx={{ fontWeight: 600 }}>Produkte në Furnizim</DialogTitle>
+        <DialogContent sx={{ p: 0 }}>
+          {supplierProducts.length > 0 ? (
+            <TableContainer>
+              <Table size="small">
                 <TableHead>
                   <TableRow>
                     <TableCell>Nr</TableCell>
                     <TableCell>Emri</TableCell>
-                    <TableCell>Cmimi</TableCell>
+                    <TableCell>IMEI</TableCell>
+                    <TableCell>Çmimi</TableCell>
                     <TableCell>Monedha</TableCell>
                     <TableCell>Ngjyra</TableCell>
                     <TableCell>Memoria</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {supplierProducts.map((product) => (
-                    <TableRow key={product.ID}>
-                      <TableCell>{product.ID}</TableCell>
-                      <TableCell>{product.Name}</TableCell>
-                      <TableCell>{product.Price}</TableCell>
-                      <TableCell>{product.Currency}</TableCell>
-                      <TableCell>{product.Color}</TableCell>
-                      <TableCell>{product.Storage}</TableCell>
-                      <TableCell>
-                        {stores.find((s) => s.StoreID === product.StoreID)
-                          ?.StoreName || "Unknown"}
-                      </TableCell>
+                  {supplierProducts.map((p) => (
+                    <TableRow key={p.ID}>
+                      <TableCell sx={{ color: "text.secondary" }}>{p.ID}</TableCell>
+                      <TableCell sx={{ fontWeight: 500 }}>{p.Name}</TableCell>
+                      <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.IMEI || "—"}</TableCell>
+                      <TableCell>{p.Price}</TableCell>
+                      <TableCell>{p.Currency}</TableCell>
+                      <TableCell>{p.Color}</TableCell>
+                      <TableCell>{p.Storage}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-            ) : (
-              <Typography variant="body2" color="textSecondary">
-                Produktet e ketij furnizimi jane shitur.
-              </Typography>
-            )}
-          </DialogContent>
-          <DialogActions>
-            <Button
-              onClick={() => setSupplierProductsModalOpen(false)}
-              color="primary"
-              variant="outlined"
-            >
-              Mbyll
-            </Button>
-          </DialogActions>
-        </Dialog>
-        <Snackbar
-          open={snackbar.open}
-          autoHideDuration={3000}
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          anchorOrigin={{ vertical: "top", horizontal: "center" }}
-        >
-          <Alert
-            onClose={() => setSnackbar({ ...snackbar, open: false })}
-            severity={snackbar.severity}
-            sx={{ width: "100%" }}
-          >
-            {snackbar.message}
-          </Alert>
-        </Snackbar>
-      </Container>
-    </>
+            </TableContainer>
+          ) : (
+            <Typography color="text.secondary" sx={{ p: 3 }}>
+              Produktet e këtij furnizimi janë shitur.
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setSupplierProductsModalOpen(false)} variant="outlined">Mbyll</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar({ ...snackbar, open: false })} anchorOrigin={{ vertical: "top", horizontal: "center" }}>
+        <Alert severity={snackbar.severity} onClose={() => setSnackbar({ ...snackbar, open: false })}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+    </Box>
   );
 }
