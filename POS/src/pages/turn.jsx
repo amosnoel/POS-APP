@@ -1,12 +1,176 @@
 import React, { useEffect, useState } from "react";
 import {
   Box, Typography, Button, Card, CardContent, CircularProgress,
-  Snackbar, Alert, Divider, Grid, Chip,
+  Snackbar, Alert, Divider, Chip, Collapse, IconButton, Table,
+  TableHead, TableRow, TableCell, TableBody,
 } from "@mui/material";
-import { LockOpen, Lock, ShoppingCart, LocalShipping } from "@mui/icons-material";
+import {
+  LockOpen, Lock, ShoppingCart, LocalShipping,
+  ExpandMore, ExpandLess,
+} from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { getCurrentTurn, getAllTurns, closeTurn, getTurnSales, getTurnSupplies } from "../services/api";
 import PageHeader from "../components/PageHeader";
+
+const StatBox = ({ label, value, border = "#dcfce7" }) => (
+  <Box sx={{ p: 2, bgcolor: "#fff", borderRadius: 2, border: `1px solid ${border}`, flex: "1 1 120px" }}>
+    <Typography variant="caption" color="text.secondary">{label}</Typography>
+    <Typography fontWeight={700} fontSize={16}>{value}</Typography>
+  </Box>
+);
+
+const TurnHistoryRow = ({ turn, index }) => {
+  const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleToggle = async () => {
+    if (open) { setOpen(false); return; }
+    setOpen(true);
+    if (details) return;
+    setLoading(true);
+    try {
+      const [o, s] = await Promise.all([getTurnSales(turn.TurnID), getTurnSupplies(turn.TurnID)]);
+      setDetails({ orders: o, supplies: s });
+    } catch { setDetails({ orders: [], supplies: [] }); }
+    finally { setLoading(false); }
+  };
+
+  return (
+    <Card sx={{ mb: 1.5, overflow: "hidden" }}>
+      {/* Header row */}
+      <Box
+        onClick={handleToggle}
+        sx={{
+          display: "flex", alignItems: "center", gap: 2, px: 2.5, py: 2,
+          cursor: "pointer", "&:hover": { bgcolor: "#f8fafc" }, transition: "background 0.15s",
+        }}
+      >
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
+            <Typography fontWeight={700} fontSize={14}>Turn #{index + 1}</Typography>
+            <Chip
+              label={turn.ClosedAt ? "Closed" : "Open"}
+              size="small"
+              color={turn.ClosedAt ? "default" : "success"}
+              variant="outlined"
+            />
+            {turn.stores?.StoreName && (
+              <Chip label={turn.stores.StoreName} size="small" variant="outlined" color="primary" />
+            )}
+          </Box>
+          <Typography variant="caption" color="text.secondary">
+            Hapur: {new Date(turn.OpenedAt).toLocaleString("en-GB")}
+            {turn.ClosedAt && ` · Mbyllur: ${new Date(turn.ClosedAt).toLocaleString("en-GB")}`}
+          </Typography>
+        </Box>
+
+        <Box sx={{ display: "flex", gap: 2.5, alignItems: "center" }}>
+          <Box sx={{ textAlign: "right" }}>
+            <Typography variant="caption" color="text.secondary" display="block">EUR</Typography>
+            <Typography fontWeight={700} fontSize={14} color="primary.main">€ {turn.Balance}</Typography>
+          </Box>
+          <Box sx={{ textAlign: "right" }}>
+            <Typography variant="caption" color="text.secondary" display="block">ALL</Typography>
+            <Typography fontWeight={700} fontSize={14} color="#7c3aed">{turn.ALL_Balance} L</Typography>
+          </Box>
+          <IconButton size="small" sx={{ color: "text.secondary" }}>
+            {open ? <ExpandLess /> : <ExpandMore />}
+          </IconButton>
+        </Box>
+      </Box>
+
+      {/* Expanded detail */}
+      <Collapse in={open}>
+        <Divider />
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+            <CircularProgress size={24} />
+          </Box>
+        ) : details && (
+          <Box sx={{ display: "flex", gap: 0, flexWrap: "wrap" }}>
+            {/* Sales */}
+            <Box sx={{ flex: "1 1 300px", borderRight: "1px solid #f1f5f9" }}>
+              <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "#f8fafc" }}>
+                <ShoppingCart fontSize="small" color="success" />
+                <Typography fontWeight={600} fontSize={13}>Shitjet ({details.orders.length})</Typography>
+              </Box>
+              {details.orders.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shitje.</Typography>
+              ) : (
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Klienti</TableCell>
+                      <TableCell>Produktet</TableCell>
+                      <TableCell align="right">Paguar</TableCell>
+                      <TableCell align="right">Statusi</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {details.orders.map((o, i) => (
+                      <TableRow key={i}>
+                        <TableCell sx={{ fontWeight: 500 }}>{o.ClientName || "—"}</TableCell>
+                        <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>
+                          {o.Products?.join(", ") || "—"}
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
+                          {o.AmountPaid} {o.Currency}
+                        </TableCell>
+                        <TableCell align="right">
+                          <Chip
+                            label={o.Status}
+                            size="small"
+                            color={o.Status === "Paid" ? "success" : o.Status === "Partial" ? "info" : "warning"}
+                            variant="outlined"
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </Box>
+
+            {/* Supplies */}
+            <Box sx={{ flex: "1 1 280px" }}>
+              <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "#f8fafc" }}>
+                <LocalShipping fontSize="small" color="error" />
+                <Typography fontWeight={600} fontSize={13}>Blerjet ({details.supplies.length})</Typography>
+              </Box>
+              {details.supplies.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka blerje.</Typography>
+              ) : (
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Furnitori</TableCell>
+                      <TableCell>Produktet</TableCell>
+                      <TableCell align="right">Vlera</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {details.supplies.map((s, i) => (
+                      <TableRow key={i}>
+                        <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName || "—"}</TableCell>
+                        <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>
+                          {s.Products?.join(", ") || "—"}
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600, color: "error.main" }}>
+                          -{s.SupplyValue} {s.SupplyCurrency}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </Box>
+          </Box>
+        )}
+      </Collapse>
+    </Card>
+  );
+};
 
 const TurnPage = () => {
   const [turnData, setTurnData] = useState(null);
@@ -30,9 +194,13 @@ const TurnPage = () => {
 
   const fetchOrdersAndSupplies = async () => {
     if (!turnData?.TurnID) return;
-    const [o, s] = await Promise.all([getTurnSales(turnData.TurnID), getTurnSupplies(turnData.TurnID)]);
-    setOrders(o);
-    setSupplies(s);
+    try {
+      const [o, s] = await Promise.all([getTurnSales(turnData.TurnID), getTurnSupplies(turnData.TurnID)]);
+      setOrders(o);
+      setSupplies(s);
+    } catch (err) {
+      console.error("Failed to load turn details:", err);
+    }
   };
 
   const handleCloseTurn = async () => {
@@ -54,10 +222,7 @@ const TurnPage = () => {
   };
 
   useEffect(() => {
-    if (!userId) {
-      setLoading(false);
-      return;
-    }
+    if (!userId) { setLoading(false); return; }
     Promise.all([fetchTurnData(), fetchAllTurns()]).finally(() => setLoading(false));
   }, []);
 
@@ -85,33 +250,12 @@ const TurnPage = () => {
                 Mbyll Turnin
               </Button>
             </Box>
-
-            <Grid container spacing={2}>
-              <Grid item xs={6} sm={3}>
-                <Box sx={{ p: 2, bgcolor: "#fff", borderRadius: 2, border: "1px solid #dcfce7" }}>
-                  <Typography variant="caption" color="text.secondary">Xhiro EUR</Typography>
-                  <Typography fontWeight={700} fontSize={18}>€ {turnData.Balance}</Typography>
-                </Box>
-              </Grid>
-              <Grid item xs={6} sm={3}>
-                <Box sx={{ p: 2, bgcolor: "#fff", borderRadius: 2, border: "1px solid #dcfce7" }}>
-                  <Typography variant="caption" color="text.secondary">Xhiro ALL</Typography>
-                  <Typography fontWeight={700} fontSize={18}>{turnData.ALL_Balance} L</Typography>
-                </Box>
-              </Grid>
-              <Grid item xs={6} sm={3}>
-                <Box sx={{ p: 2, bgcolor: "#fff", borderRadius: 2, border: "1px solid #dcfce7" }}>
-                  <Typography variant="caption" color="text.secondary">Hapur Nga</Typography>
-                  <Typography fontWeight={600} fontSize={14}>{new Date(turnData.OpenedAt).toLocaleString()}</Typography>
-                </Box>
-              </Grid>
-              <Grid item xs={6} sm={3}>
-                <Box sx={{ p: 2, bgcolor: "#fff", borderRadius: 2, border: "1px solid #dcfce7" }}>
-                  <Typography variant="caption" color="text.secondary">Dyqani</Typography>
-                  <Typography fontWeight={600} fontSize={14}>{turnData.stores?.StoreName ?? `#${turnData.StoreID}`}</Typography>
-                </Box>
-              </Grid>
-            </Grid>
+            <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+              <StatBox label="Xhiro EUR" value={`€ ${turnData.Balance}`} />
+              <StatBox label="Xhiro ALL" value={`${turnData.ALL_Balance} L`} />
+              <StatBox label="Hapur Nga" value={new Date(turnData.OpenedAt).toLocaleString("en-GB")} />
+              <StatBox label="Dyqani" value={turnData.stores?.StoreName ?? `#${turnData.StoreID}`} />
+            </Box>
           </CardContent>
         </Card>
       ) : (
@@ -125,97 +269,70 @@ const TurnPage = () => {
 
       {/* Sales & Supplies for active turn */}
       {turnData && (
-        <Grid container spacing={2.5} sx={{ mb: 3 }}>
-          <Grid item xs={12} md={6}>
-            <Card sx={{ height: "100%" }}>
-              <CardContent sx={{ p: 0 }}>
-                <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid #f1f5f9" }}>
-                  <ShoppingCart fontSize="small" color="success" />
-                  <Typography fontWeight={600}>Shitjet ({orders.length})</Typography>
-                </Box>
-                <Box sx={{ maxHeight: 320, overflowY: "auto" }}>
-                  {orders.length === 0 ? (
-                    <Typography color="text.secondary" sx={{ p: 3 }}>Nuk ka shitje.</Typography>
-                  ) : orders.map((order, i) => (
-                    <Box key={i} sx={{ px: 3, py: 1.5, borderBottom: "1px solid #f8fafc" }}>
-                      <Typography fontWeight={600}>{order.AmountPaid} {order.Currency}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {order.Products?.join(", ") || "Pa produkte"}
-                      </Typography>
+        <Box sx={{ display: "flex", gap: 2.5, mb: 3, flexWrap: "wrap" }}>
+          <Card sx={{ flex: "1 1 300px" }}>
+            <CardContent sx={{ p: 0 }}>
+              <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid #f1f5f9" }}>
+                <ShoppingCart fontSize="small" color="success" />
+                <Typography fontWeight={600}>Shitjet ({orders.length})</Typography>
+              </Box>
+              <Box sx={{ maxHeight: 320, overflowY: "auto" }}>
+                {orders.length === 0 ? (
+                  <Typography color="text.secondary" sx={{ p: 3 }}>Nuk ka shitje.</Typography>
+                ) : orders.map((order, i) => (
+                  <Box key={i} sx={{ px: 3, py: 1.5, borderBottom: "1px solid #f8fafc" }}>
+                    <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                      <Typography fontWeight={600}>{order.ClientName || "—"}</Typography>
+                      <Typography fontWeight={600} color="success.main">{order.AmountPaid} {order.Currency}</Typography>
                     </Box>
-                  ))}
-                </Box>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid item xs={12} md={6}>
-            <Card sx={{ height: "100%" }}>
-              <CardContent sx={{ p: 0 }}>
-                <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid #f1f5f9" }}>
-                  <LocalShipping fontSize="small" color="error" />
-                  <Typography fontWeight={600}>Blerjet ({supplies.length})</Typography>
-                </Box>
-                <Box sx={{ maxHeight: 320, overflowY: "auto" }}>
-                  {supplies.length === 0 ? (
-                    <Typography color="text.secondary" sx={{ p: 3 }}>Nuk ka blerje.</Typography>
-                  ) : supplies.map((supply, i) => (
-                    <Box key={i} sx={{ px: 3, py: 1.5, borderBottom: "1px solid #f8fafc" }}>
-                      <Typography fontWeight={600}>{supply.SupplyValue} {supply.SupplyCurrency}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {supply.Products?.join(", ") || "Pa produkte"}
-                      </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {order.Products?.join(", ") || "Pa produkte"}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            </CardContent>
+          </Card>
+
+          <Card sx={{ flex: "1 1 300px" }}>
+            <CardContent sx={{ p: 0 }}>
+              <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid #f1f5f9" }}>
+                <LocalShipping fontSize="small" color="error" />
+                <Typography fontWeight={600}>Blerjet ({supplies.length})</Typography>
+              </Box>
+              <Box sx={{ maxHeight: 320, overflowY: "auto" }}>
+                {supplies.length === 0 ? (
+                  <Typography color="text.secondary" sx={{ p: 3 }}>Nuk ka blerje.</Typography>
+                ) : supplies.map((supply, i) => (
+                  <Box key={i} sx={{ px: 3, py: 1.5, borderBottom: "1px solid #f8fafc" }}>
+                    <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                      <Typography fontWeight={600}>{supply.SupplierName}</Typography>
+                      <Typography fontWeight={600} color="error.main">-{supply.SupplyValue} {supply.SupplyCurrency}</Typography>
                     </Box>
-                  ))}
-                </Box>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
+                    <Typography variant="caption" color="text.secondary">
+                      {supply.Products?.join(", ") || "Pa produkte"}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            </CardContent>
+          </Card>
+        </Box>
       )}
 
       <Divider sx={{ my: 3 }} />
 
-      {/* Turn history */}
       <Typography fontWeight={700} fontSize={18} mb={2} color="#0f172a">
         Historiku i Turneve
       </Typography>
 
-      <Grid container spacing={2}>
-        {allTurns.map((turn, i) => (
-          <Grid item xs={12} sm={6} lg={4} key={i}>
-            <Card>
-              <CardContent>
-                <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
-                  <Typography fontWeight={600} fontSize={14}>Turn #{i + 1}</Typography>
-                  <Chip
-                    label={turn.ClosedAt ? "Closed" : "Open"}
-                    size="small"
-                    color={turn.ClosedAt ? "default" : "success"}
-                    variant="outlined"
-                  />
-                </Box>
-                <Typography variant="caption" color="text.secondary" display="block">
-                  Hapur: {new Date(turn.OpenedAt).toLocaleString()}
-                </Typography>
-                {turn.ClosedAt && (
-                  <Typography variant="caption" color="text.secondary" display="block">
-                    Mbyllur: {new Date(turn.ClosedAt).toLocaleString()}
-                  </Typography>
-                )}
-                <Box sx={{ display: "flex", gap: 2, mt: 1 }}>
-                  <Typography variant="body2" fontWeight={600}>€ {turn.Balance}</Typography>
-                  <Typography variant="body2" fontWeight={600} color="text.secondary">{turn.ALL_Balance} L</Typography>
-                </Box>
-              </CardContent>
-            </Card>
-          </Grid>
-        ))}
-        {allTurns.length === 0 && (
-          <Grid item xs={12}>
-            <Typography color="text.secondary">Nuk ka historik turnesh.</Typography>
-          </Grid>
-        )}
-      </Grid>
+      {allTurns.length === 0 ? (
+        <Typography color="text.secondary">Nuk ka historik turnesh.</Typography>
+      ) : (
+        allTurns.map((turn, i) => (
+          <TurnHistoryRow key={turn.TurnID ?? i} turn={turn} index={i} />
+        ))
+      )}
 
       <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar({ ...snackbar, open: false })} anchorOrigin={{ vertical: "top", horizontal: "center" }}>
         <Alert severity={snackbar.severity} onClose={() => setSnackbar({ ...snackbar, open: false })}>

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import {
-  Box, Grid, Card, CardContent, Typography, CircularProgress,
+  Box, Card, CardContent, Typography, CircularProgress,
   Table, TableHead, TableRow, TableCell, TableBody, TableContainer,
-  Chip, Paper,
+  Chip,
 } from "@mui/material";
 import {
   EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart,
@@ -58,7 +58,7 @@ export default function AdminHome() {
           products: products.length,
           orders: orders.length,
         });
-        setRecentOrders(orders.slice(0, 8));
+        setRecentOrders([...orders].reverse().slice(0, 8));
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -75,20 +75,20 @@ export default function AdminHome() {
         </Typography>
       </Box>
 
-      <Grid container spacing={2.5} sx={{ mb: 3 }}>
-        <Grid item xs={12} sm={6} lg={3}>
+      <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap", mb: 3 }}>
+        <Box sx={{ flex: "1 1 180px" }}>
           <StatCard icon={<EuroSymbol />} label="Gjendja EUR" value={`€ ${stats.eur}`} color="#2563eb" loading={loading} />
-        </Grid>
-        <Grid item xs={12} sm={6} lg={3}>
+        </Box>
+        <Box sx={{ flex: "1 1 180px" }}>
           <StatCard icon={<AccountBalance />} label="Gjendja ALL" value={`${stats.all} L`} color="#7c3aed" loading={loading} />
-        </Grid>
-        <Grid item xs={12} sm={6} lg={3}>
+        </Box>
+        <Box sx={{ flex: "1 1 180px" }}>
           <StatCard icon={<Inventory2Outlined />} label="Produktet" value={stats.products} color="#0891b2" loading={loading} />
-        </Grid>
-        <Grid item xs={12} sm={6} lg={3}>
+        </Box>
+        <Box sx={{ flex: "1 1 180px" }}>
           <StatCard icon={<ShoppingCart />} label="Porositë" value={stats.orders} color="#16a34a" loading={loading} />
-        </Grid>
-      </Grid>
+        </Box>
+      </Box>
 
       <Card>
         <CardContent sx={{ p: 0 }}>

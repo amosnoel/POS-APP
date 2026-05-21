@@ -16,6 +16,8 @@ const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
 
 export default function Orders() {
   const navigate = useNavigate();
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
+  const myStoreId = localStorage.getItem("StoreID");
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
   const [stores, setStores] = useState([]);
@@ -33,7 +35,9 @@ export default function Orders() {
     setFilters((prev) => ({ ...prev, [name]: value }));
   };
 
-  const filteredOrders = orders.filter((order) => {
+  const baseOrders = isAdmin ? orders : orders.filter((o) => String(o.StoreID) === String(myStoreId));
+
+  const filteredOrders = baseOrders.filter((order) => {
     const clientMatch = order.ClientName?.toLowerCase().includes(filters.clientName.toLowerCase());
     const storeMatch = !filters.store || stores.find((s) => s.StoreID === order.StoreID)?.StoreName === filters.store;
     const statusMatch = !filters.status || order.Status?.toLowerCase() === filters.status.toLowerCase();
@@ -58,19 +62,22 @@ export default function Orders() {
               label="Klienti" name="clientName" value={filters.clientName} onChange={handleFilterChange}
               sx={{ flex: "2 1 180px" }}
             />
-            <TextField
-              label="Dyqani" name="store" select value={filters.store} onChange={handleFilterChange}
-              sx={{ flex: "1 1 150px" }}
-            >
-              <MenuItem value="">Të gjitha</MenuItem>
-              {stores.map((s) => <MenuItem key={s.StoreID} value={s.StoreName}>{s.StoreName}</MenuItem>)}
-            </TextField>
+            {isAdmin && (
+              <TextField
+                label="Dyqani" name="store" select value={filters.store} onChange={handleFilterChange}
+                sx={{ flex: "1 1 150px" }}
+              >
+                <MenuItem value="">Të gjitha</MenuItem>
+                {stores.map((s) => <MenuItem key={s.StoreID} value={s.StoreName}>{s.StoreName}</MenuItem>)}
+              </TextField>
+            )}
             <TextField
               label="Statusi" name="status" select value={filters.status} onChange={handleFilterChange}
               sx={{ flex: "1 1 140px" }}
             >
               <MenuItem value="">Të gjitha</MenuItem>
               <MenuItem value="paid">Paguar</MenuItem>
+              <MenuItem value="partial">Pjesërisht</MenuItem>
               <MenuItem value="unpaid">Papaguar</MenuItem>
             </TextField>
             <TextField
@@ -134,7 +141,7 @@ export default function Orders() {
                       />
                     </TableCell>
                     <TableCell align="right">
-                      {order.Status?.toLowerCase() === "unpaid" && (
+                      {(order.Status?.toLowerCase() === "unpaid" || order.Status?.toLowerCase() === "partial") && (
                         <Button size="small" variant="contained" onClick={() => navigate(`/pay-order/${order.ID}`)}>
                           Paguaj
                         </Button>

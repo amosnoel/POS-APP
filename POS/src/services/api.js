@@ -33,7 +33,36 @@ export async function loginUser(username, password) {
 // ─── STORES ──────────────────────────────────────────────────────────────────
 
 export async function getStores() {
-  return throwOnError(await supabase.from("stores").select("*").order('"StoreID"'));
+  const [storesRes, { data: orders }, { data: supplies }, { data: expenses }] = await Promise.all([
+    supabase.from("stores").select("*").order('"StoreID"'),
+    supabase.from("orders").select('"StoreID","AmountPaid","Currency"').eq('"Status"', "Paid"),
+    supabase.from("supply").select('"StoreID","SupplyValue","SupplyCurrency"').eq('"SupplyStat"', "Paid"),
+    supabase.from("expenses").select('"StoreID","Amount","Currency"'),
+  ]);
+  const stores = throwOnError(storesRes);
+
+  const bal = {};
+  for (const o of orders ?? []) {
+    if (!bal[o.StoreID]) bal[o.StoreID] = { eur: 0, all: 0 };
+    o.Currency === "EUR" ? (bal[o.StoreID].eur += parseFloat(o.AmountPaid) || 0)
+                         : (bal[o.StoreID].all += parseFloat(o.AmountPaid) || 0);
+  }
+  for (const s of supplies ?? []) {
+    if (!bal[s.StoreID]) bal[s.StoreID] = { eur: 0, all: 0 };
+    s.SupplyCurrency === "EUR" ? (bal[s.StoreID].eur -= parseFloat(s.SupplyValue) || 0)
+                               : (bal[s.StoreID].all -= parseFloat(s.SupplyValue) || 0);
+  }
+  for (const e of expenses ?? []) {
+    if (!bal[e.StoreID]) bal[e.StoreID] = { eur: 0, all: 0 };
+    e.Currency === "EUR" ? (bal[e.StoreID].eur -= parseFloat(e.Amount) || 0)
+                         : (bal[e.StoreID].all -= parseFloat(e.Amount) || 0);
+  }
+
+  return stores.map((s) => ({
+    ...s,
+    Balance:     (bal[s.StoreID]?.eur ?? 0).toFixed(2),
+    ALL_Balance: (bal[s.StoreID]?.all ?? 0).toFixed(2),
+  }));
 }
 
 export async function addStore({ storeName, location }) {
@@ -52,15 +81,23 @@ export async function deleteStore(storeId) {
 }
 
 export async function getTotalBalance() {
-  const { data, error } = await supabase.from("stores").select('"Balance"');
-  if (error) throw new Error(error.message);
-  return data.reduce((sum, s) => sum + (parseFloat(s.Balance) || 0), 0);
+  const [{ data: orders }, { data: supplies }, { data: expenses }] = await Promise.all([
+    supabase.from("orders").select('"AmountPaid"').eq('"Status"', "Paid").eq('"Currency"', "EUR"),
+    supabase.from("supply").select('"SupplyValue"').eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "EUR"),
+    supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR"),
+  ]);
+  const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
+  return sum(orders, "AmountPaid") - sum(supplies, "SupplyValue") - sum(expenses, "Amount");
 }
 
 export async function getTotalALLBalance() {
-  const { data, error } = await supabase.from("stores").select('"ALL_Balance"');
-  if (error) throw new Error(error.message);
-  return data.reduce((sum, s) => sum + (parseFloat(s.ALL_Balance) || 0), 0);
+  const [{ data: orders }, { data: supplies }, { data: expenses }] = await Promise.all([
+    supabase.from("orders").select('"AmountPaid"').eq('"Status"', "Paid").eq('"Currency"', "ALL"),
+    supabase.from("supply").select('"SupplyValue"').eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "ALL"),
+    supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL"),
+  ]);
+  const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
+  return sum(orders, "AmountPaid") - sum(supplies, "SupplyValue") - sum(expenses, "Amount");
 }
 
 // ─── USERS ───────────────────────────────────────────────────────────────────
@@ -311,7 +348,7 @@ export async function createOrder(orderData) {
 export async function payOrder(orderId, amount) {
   const { data, error } = await supabase.rpc("pay_order_amount", {
     p_order_id: parseInt(orderId),
-    p_amount: parseFloat(amount),
+    p_amount:   parseFloat(amount),
   });
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
@@ -622,30 +659,41 @@ export async function downloadStoreReport(reportType, storeId) {
     downloadWorkbook(wb, `paid_supplies_store_${storeId}.xlsx`);
 
   } else if (reportType === "balance") {
-    const { data: ordersAll } = await supabase
-      .from("orders").select('"AmountPaid"').eq('"StoreID"', storeId).eq('"Status"', "Paid").eq('"Currency"', "ALL");
-    const { data: ordersEUR } = await supabase
-      .from("orders").select('"AmountPaid"').eq('"StoreID"', storeId).eq('"Status"', "Paid").eq('"Currency"', "EUR");
-    const { data: suppAll } = await supabase
-      .from("supply").select('"SupplyValue"').eq('"StoreID"', storeId).eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "ALL");
-    const { data: suppEUR } = await supabase
-      .from("supply").select('"SupplyValue"').eq('"StoreID"', storeId).eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "EUR");
+    const [
+      { data: ordersAll }, { data: ordersEUR },
+      { data: suppAll },   { data: suppEUR },
+      { data: expAll },    { data: expEUR },
+    ] = await Promise.all([
+      supabase.from("orders").select('"AmountPaid"').eq('"StoreID"', storeId).eq('"Status"', "Paid").eq('"Currency"', "ALL"),
+      supabase.from("orders").select('"AmountPaid"').eq('"StoreID"', storeId).eq('"Status"', "Paid").eq('"Currency"', "EUR"),
+      supabase.from("supply").select('"SupplyValue"').eq('"StoreID"', storeId).eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "ALL"),
+      supabase.from("supply").select('"SupplyValue"').eq('"StoreID"', storeId).eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "EUR"),
+      supabase.from("expenses").select('"Amount"').eq('"StoreID"', storeId).eq('"Currency"', "ALL"),
+      supabase.from("expenses").select('"Amount"').eq('"StoreID"', storeId).eq('"Currency"', "EUR"),
+    ]);
 
     const toTotal = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-    const totalOrdersAll  = toTotal(ordersAll, "AmountPaid");
-    const totalOrdersEUR  = toTotal(ordersEUR, "AmountPaid");
+    const totalOrdersAll   = toTotal(ordersAll, "AmountPaid");
+    const totalOrdersEUR   = toTotal(ordersEUR, "AmountPaid");
     const totalSuppliesAll = toTotal(suppAll, "SupplyValue");
     const totalSuppliesEUR = toTotal(suppEUR, "SupplyValue");
+    const totalExpensesAll = toTotal(expAll, "Amount");
+    const totalExpensesEUR = toTotal(expEUR, "Amount");
 
     const rows = [[
       storeId,
-      totalOrdersAll, totalSuppliesAll, totalOrdersAll - totalSuppliesAll,
-      totalOrdersEUR, totalSuppliesEUR, totalOrdersEUR - totalSuppliesEUR,
+      totalOrdersAll, totalSuppliesAll, totalExpensesAll,
+      (totalOrdersAll - totalSuppliesAll - totalExpensesAll).toFixed(2),
+      totalOrdersEUR, totalSuppliesEUR, totalExpensesEUR,
+      (totalOrdersEUR - totalSuppliesEUR - totalExpensesEUR).toFixed(2),
     ]];
 
     const wb = buildWorkbook(
-      ["StoreID","TotalPaidOrders(ALL)","TotalPaidSupplies(ALL)","Balance(ALL)",
-       "TotalPaidOrders(EUR)","TotalPaidSupplies(EUR)","Balance(EUR)"],
+      [
+        "StoreID",
+        "TotalPaidOrders(ALL)", "TotalPaidSupplies(ALL)", "TotalExpenses(ALL)", "Balance(ALL)",
+        "TotalPaidOrders(EUR)", "TotalPaidSupplies(EUR)", "TotalExpenses(EUR)", "Balance(EUR)",
+      ],
       rows, "Balance"
     );
     downloadWorkbook(wb, `balance_store_${storeId}.xlsx`);

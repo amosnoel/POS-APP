@@ -33,6 +33,7 @@ function generateIMEI() {
 }
 
 export default function SupplyPage() {
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const storeId = localStorage.getItem("StoreID");
   const turnId = localStorage.getItem("Turn");
 
@@ -45,13 +46,13 @@ export default function SupplyPage() {
 
   const [addSupplyOpen, setAddSupplyOpen] = useState(false);
   const [formTabValue, setFormTabValue] = useState(0);
-  const [newSupply, setNewSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: 0, products: [] });
+  const [newSupply, setNewSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: storeId ?? 0, products: [] });
   const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "" });
   const [imeiList, setImeiList] = useState([]);
   const [currentImei, setCurrentImei] = useState("");
 
   const [addAccessoriesOpen, setAddAccessoriesOpen] = useState(false);
-  const [newAccesoriesSupply, setNewAccesoriesSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: 0, accesories: [] });
+  const [newAccesoriesSupply, setNewAccesoriesSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: storeId ?? 0, accesories: [] });
   const [newAccessory, setNewAccessory] = useState({ name: "", price: 0, Currency: "EUR", color: "white", storage: "25W", salePrice: "4000", imei: "" });
   const [accessoryCount, setAccessoryCount] = useState(1);
 
@@ -139,9 +140,9 @@ export default function SupplyPage() {
   };
 
   const paySupply = async () => {
-    if (!selectedSupplier || !storeId) return;
+    if (!selectedSupplier) return;
     try {
-      await paySupplyAmount(selectedSupplier.ID, storeId, paymentAmount);
+      await paySupplyAmount(selectedSupplier.ID, selectedSupplier.StoreID, paymentAmount);
       setSnackbar({ open: true, message: "Pagesa u krye!", severity: "success" });
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
@@ -228,15 +229,19 @@ export default function SupplyPage() {
   return (
     <Box>
       <PageHeader title="Furnizim">
-        <Button variant="outlined" size="small" startIcon={<Download />} onClick={downloadPaidSuppliesExcel}>
-          Paguar
-        </Button>
-        <Button variant="outlined" size="small" color="warning" startIcon={<DownloadForOffline />} onClick={downloadUnpaidSuppliesExcel}>
-          Papaguar
-        </Button>
-        <Button variant="outlined" size="small" color="error" startIcon={<Download />} onClick={handleDownloadAllInvoices}>
-          Të gjitha faturat
-        </Button>
+        {isAdmin && (
+          <>
+            <Button variant="outlined" size="small" startIcon={<Download />} onClick={downloadPaidSuppliesExcel}>
+              Paguar
+            </Button>
+            <Button variant="outlined" size="small" color="warning" startIcon={<DownloadForOffline />} onClick={downloadUnpaidSuppliesExcel}>
+              Papaguar
+            </Button>
+            <Button variant="outlined" size="small" color="error" startIcon={<Download />} onClick={handleDownloadAllInvoices}>
+              Të gjitha faturat
+            </Button>
+          </>
+        )}
         <Button variant="contained" startIcon={<Inventory2 />} onClick={() => setAddAccessoriesOpen(true)}>
           Aksesorë
         </Button>
@@ -245,8 +250,8 @@ export default function SupplyPage() {
         </Button>
       </PageHeader>
 
-      {/* Balance cards */}
-      <Grid container spacing={2.5} sx={{ mb: 3 }}>
+      {/* Balance cards — admin only */}
+      {isAdmin && <Grid container spacing={2.5} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6}>
           <Card sx={{ bgcolor: "#eff6ff", border: "1px solid #bfdbfe" }}>
             <CardContent>
@@ -263,7 +268,7 @@ export default function SupplyPage() {
             </CardContent>
           </Card>
         </Grid>
-      </Grid>
+      </Grid>}
 
       {/* Supply table */}
       <Card>
@@ -284,7 +289,7 @@ export default function SupplyPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {supply.map((s) => (
+                {(isAdmin ? supply : supply.filter((s) => String(s.StoreID) === String(storeId))).map((s) => (
                   <TableRow key={s.ID}>
                     <TableCell sx={{ color: "text.secondary" }}>#{s.ID}</TableCell>
                     <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName}</TableCell>
@@ -300,7 +305,7 @@ export default function SupplyPage() {
                     <TableCell>{s.AmountPaid}</TableCell>
                     <TableCell>
                       <Box sx={{ display: "flex", gap: 1 }}>
-                        {s.SupplyStat === "unpaid" && (
+                        {isAdmin && s.SupplyStat === "unpaid" && (
                           <Button size="small" variant="contained" startIcon={<Payment fontSize="small" />}
                             onClick={() => { setIsPaySupplyOpen(true); setSelectedSupplier(s); }}>
                             Paguaj
@@ -343,8 +348,13 @@ export default function SupplyPage() {
               <TextField label="Monedha" fullWidth select value={newSupply.supplyCurrency} onChange={(e) => setNewSupply({ ...newSupply, supplyCurrency: e.target.value })}>
                 {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
               </TextField>
-              <TextField select label="Dyqani" fullWidth value={newSupply.storeSupplied} onChange={(e) => setNewSupply({ ...newSupply, storeSupplied: e.target.value })}>
-                {stores.map((st) => <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>)}
+              <TextField select label="Dyqani" fullWidth value={newSupply.storeSupplied}
+                onChange={(e) => isAdmin && setNewSupply({ ...newSupply, storeSupplied: e.target.value })}
+                inputProps={{ readOnly: !isAdmin }}
+              >
+                {(isAdmin ? stores : stores.filter((st) => String(st.StoreID) === String(storeId))).map((st) => (
+                  <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>
+                ))}
               </TextField>
             </Box>
           )}
@@ -445,8 +455,13 @@ export default function SupplyPage() {
             <TextField select label="Monedha" fullWidth value={newAccesoriesSupply.supplyCurrency} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplyCurrency: e.target.value })}>
               {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
             </TextField>
-            <TextField select label="Dyqani" fullWidth value={newAccesoriesSupply.storeSupplied} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, storeSupplied: e.target.value })}>
-              {stores.map((st) => <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>)}
+            <TextField select label="Dyqani" fullWidth value={newAccesoriesSupply.storeSupplied}
+              onChange={(e) => isAdmin && setNewAccesoriesSupply({ ...newAccesoriesSupply, storeSupplied: e.target.value })}
+              inputProps={{ readOnly: !isAdmin }}
+            >
+              {(isAdmin ? stores : stores.filter((st) => String(st.StoreID) === String(storeId))).map((st) => (
+                <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>
+              ))}
             </TextField>
             <TextField label="Emri i aksesorit" fullWidth value={newAccessory.name} onChange={(e) => setNewAccessory({ ...newAccessory, name: e.target.value })} />
             <Grid container spacing={1.5}>

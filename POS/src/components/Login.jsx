@@ -28,8 +28,9 @@ export default function LoginPage() {
       localStorage.setItem("role", user.Role);
       localStorage.setItem("name", user.Name);
       localStorage.setItem("ID", user.ID);
-      localStorage.setItem("StoreID", user.StoreID);
-      localStorage.setItem("Turn", user.TurnID);
+      localStorage.setItem("StoreID", user.StoreID ?? "");
+      if (user.TurnID) localStorage.setItem("Turn", user.TurnID);
+      else localStorage.removeItem("Turn");
       setTimeout(() => navigate("/"), 300);
     } catch (err) {
       setError(err.message || "Gabim gjatë hyrjes. Provoni përsëri.");

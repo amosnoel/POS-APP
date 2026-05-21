@@ -4,6 +4,7 @@ import { ThemeProvider, createTheme } from "@mui/material";
 import Layout from "./components/Layout";
 import LoginPage from "./components/Login";
 import AdminHome from "./pages/AdminPage";
+import AgentHome from "./pages/AgentPage";
 import UsersPage from "./pages/Users";
 import StoresPage from "./pages/Stores";
 import SupplyPage from "./pages/Supply";
@@ -193,17 +194,25 @@ const AdminRoute = ({ children }) => {
   return isLoggedIn && isAdmin ? children : <Navigate to="/login" replace />;
 };
 
+// Home: admin → AdminHome, agent → AgentHome
+const HomeRoute = () => {
+  const isLoggedIn = localStorage.getItem("ID");
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
+  if (!isLoggedIn) return <Navigate to="/login" replace />;
+  return isAdmin ? <AdminHome /> : <AgentHome />;
+};
+
 function App() {
   return (
     <ThemeProvider theme={theme}>
       <Layout>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/" element={<AdminRoute><AdminHome /></AdminRoute>} />
+          <Route path="/" element={<HomeRoute />} />
           <Route path="/users" element={<AdminRoute><UsersPage /></AdminRoute>} />
           <Route path="/stores" element={<AdminRoute><StoresPage /></AdminRoute>} />
-          <Route path="/supply" element={<AdminRoute><SupplyPage /></AdminRoute>} />
-          <Route path="/products" element={<AdminRoute><ProductsPage /></AdminRoute>} />
+          <Route path="/supply" element={<ProtectedRoute><SupplyPage /></ProtectedRoute>} />
+          <Route path="/products" element={<ProtectedRoute><ProductsPage /></ProtectedRoute>} />
           <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
           <Route path="/orders-create" element={<ProtectedRoute><CreateOrder /></ProtectedRoute>} />
           <Route path="/requests" element={<ProtectedRoute><Requests /></ProtectedRoute>} />

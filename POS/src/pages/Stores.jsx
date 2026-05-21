@@ -3,8 +3,8 @@ import {
   Table, TableHead, TableRow, TableCell, TableBody, Button,
   IconButton, TableContainer, CircularProgress,
   Dialog, DialogTitle, DialogContent, DialogActions,
-  TextField, MenuItem, DialogContentText, Box, Card, CardContent, Divider,
-  Snackbar, Alert, Typography, Grid,
+  TextField, MenuItem, DialogContentText, Box, Card, CardContent,
+  Snackbar, Alert, Typography,
 } from "@mui/material";
 import { Add, Delete as DeleteIcon, Download } from "@mui/icons-material";
 import { LineChart } from "@mui/x-charts/LineChart";
@@ -123,36 +123,82 @@ export default function StoresPage() {
       </Card>
 
       {/* Charts */}
-      <Grid container spacing={2.5}>
-        <Grid item xs={12} lg={6}>
-          <Card>
-            <CardContent>
-              <Typography fontWeight={600} mb={2}>Shitjet Ditore — EUR</Typography>
+      <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap" }}>
+        <Card sx={{ flex: "1 1 400px" }}>
+          <CardContent>
+            <Typography fontWeight={700} fontSize={15} color="#0f172a" mb={0.5}>Shitjet Ditore — EUR</Typography>
+            <Typography variant="caption" color="text.secondary">Të ardhura në Euro sipas ditës</Typography>
+            {dailySales.length === 0 ? (
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: 260, color: "text.secondary" }}>
+                <Typography variant="body2">Nuk ka të dhëna.</Typography>
+              </Box>
+            ) : (
               <LineChart
-                xAxis={[{ dataKey: "day", scaleType: "band", tickPlacement: "middle" }]}
-                series={[{ dataKey: "total_eur", label: "EUR", color: "#2563eb" }]}
+                xAxis={[{
+                  dataKey: "day",
+                  scaleType: "point",
+                  tickLabelStyle: { fontSize: 11, fill: "#94a3b8" },
+                }]}
+                yAxis={[{ tickLabelStyle: { fontSize: 11, fill: "#94a3b8" } }]}
+                series={[{
+                  dataKey: "total_eur",
+                  label: "EUR",
+                  color: "#2563eb",
+                  area: true,
+                  showMark: true,
+                }]}
                 dataset={dailySales}
-                height={220}
-                margin={{ top: 10, right: 10, bottom: 40, left: 50 }}
+                height={280}
+                margin={{ top: 20, right: 20, bottom: 40, left: 60 }}
+                sx={{
+                  "& .MuiAreaElement-root": { fill: "url(#eur-gradient)", opacity: 0.15 },
+                  "& .MuiLineElement-root": { strokeWidth: 2.5 },
+                  "& .MuiMarkElement-root": { stroke: "#2563eb", fill: "#fff", strokeWidth: 2 },
+                  "& .MuiChartsAxis-line": { stroke: "#e2e8f0" },
+                  "& .MuiChartsAxis-tick": { stroke: "#e2e8f0" },
+                }}
               />
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid item xs={12} lg={6}>
-          <Card>
-            <CardContent>
-              <Typography fontWeight={600} mb={2}>Shitjet Ditore — ALL</Typography>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card sx={{ flex: "1 1 400px" }}>
+          <CardContent>
+            <Typography fontWeight={700} fontSize={15} color="#0f172a" mb={0.5}>Shitjet Ditore — ALL</Typography>
+            <Typography variant="caption" color="text.secondary">Të ardhura në Lekë sipas ditës</Typography>
+            {dailySales.length === 0 ? (
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: 260, color: "text.secondary" }}>
+                <Typography variant="body2">Nuk ka të dhëna.</Typography>
+              </Box>
+            ) : (
               <LineChart
-                xAxis={[{ dataKey: "day", scaleType: "band", tickPlacement: "middle" }]}
-                series={[{ dataKey: "total_all", label: "ALL", color: "#16a34a" }]}
+                xAxis={[{
+                  dataKey: "day",
+                  scaleType: "point",
+                  tickLabelStyle: { fontSize: 11, fill: "#94a3b8" },
+                }]}
+                yAxis={[{ tickLabelStyle: { fontSize: 11, fill: "#94a3b8" } }]}
+                series={[{
+                  dataKey: "total_all",
+                  label: "ALL",
+                  color: "#16a34a",
+                  area: true,
+                  showMark: true,
+                }]}
                 dataset={dailySales}
-                height={220}
-                margin={{ top: 10, right: 10, bottom: 40, left: 50 }}
+                height={280}
+                margin={{ top: 20, right: 20, bottom: 40, left: 70 }}
+                sx={{
+                  "& .MuiLineElement-root": { strokeWidth: 2.5 },
+                  "& .MuiMarkElement-root": { stroke: "#16a34a", fill: "#fff", strokeWidth: 2 },
+                  "& .MuiChartsAxis-line": { stroke: "#e2e8f0" },
+                  "& .MuiChartsAxis-tick": { stroke: "#e2e8f0" },
+                }}
               />
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+            )}
+          </CardContent>
+        </Card>
+      </Box>
 
       {/* Add Store Dialog */}
       <Dialog open={addOpen} onClose={() => setAddOpen(false)} maxWidth="xs" fullWidth>

@@ -38,6 +38,7 @@ export default function CreateOrder() {
   const [exchangeProductColor, setExchangeProductColor] = useState("");
   const [exchangeProductStorage, setExchangeProductStorage] = useState("");
   const [exchangeProductSalePrice, setExchangeProductSalePrice] = useState("");
+  const [exchangeProductImei, setExchangeProductImei] = useState("");
 
   const showSnackbar = (msg, severity = "info") => setSnackbar({ open: true, message: msg, severity });
 
@@ -62,13 +63,12 @@ export default function CreateOrder() {
       showSnackbar("Ky produkt është shtuar tashmë!", "warning");
       return;
     }
-    if (selectedProducts.length > 0 && !selectedProducts.every((p) => p.Currency === product.Currency)) {
-      showSnackbar("Produktet kanë monedha të ndryshme!", "warning");
-      return;
-    }
-    setCurrency(product.Currency);
     setSelectedProducts((prev) => [...prev, { ...product }]);
-    setCustomPrices((prev) => ({ ...prev, [product.ID]: product.SalePrice }));
+    // Default price to SalePrice only when payment currency matches product currency
+    setCustomPrices((prev) => ({
+      ...prev,
+      [product.ID]: product.Currency === currency ? product.SalePrice : "",
+    }));
   };
 
   const handleDeleteProduct = (productId) => {
@@ -86,7 +86,9 @@ export default function CreateOrder() {
 
   const handleCreateOrder = async () => {
     if (!validateOrder()) return;
-    const hasBigPriceDiff = selectedProducts.some((p) => Math.abs(customPrices[p.ID] - p.SalePrice) > 100);
+    const hasBigPriceDiff = selectedProducts.some(
+      (p) => p.Currency === currency && Math.abs(customPrices[p.ID] - p.SalePrice) > 100,
+    );
     if (hasBigPriceDiff) { setConfirmOpen(true); return; }
     await submitOrder();
   };
@@ -104,7 +106,7 @@ export default function CreateOrder() {
         TurnID: localStorage.getItem("Turn"),
         Type: exchangeType,
         AmountPaid: paid,
-        Status: paid >= total ? "Paid" : "Unpaid",
+        Status: paid >= total ? "Paid" : paid > 0 ? "Partial" : "Unpaid",
         OrderItems: selectedProducts.map((p) => ({
           ProductID: p.ID,
           Price: customPrices[p.ID],
@@ -120,6 +122,7 @@ export default function CreateOrder() {
           Storage: p.storage || "—",
           SalePrice: p.salePrice,
           Currency: p.currency,
+          IMEI: p.imei || null,
         })),
       });
       showSnackbar("Porosia është krijuar me sukses!", "success");
@@ -292,21 +295,29 @@ export default function CreateOrder() {
                     <TableRow>
                       <TableCell>Emri</TableCell>
                       <TableCell>Memoria</TableCell>
-                      <TableCell>Çmimi</TableCell>
+                      <TableCell>Çmimi ({currency})</TableCell>
                       <TableCell />
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {selectedProducts.map((product) => (
                       <TableRow key={product.ID}>
-                        <TableCell sx={{ fontWeight: 500 }}>{product.Name}</TableCell>
+                        <TableCell sx={{ fontWeight: 500 }}>
+                          {product.Name}
+                          {product.Currency !== currency && (
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Lista: {product.SalePrice} {product.Currency}
+                            </Typography>
+                          )}
+                        </TableCell>
                         <TableCell>{product.Storage}</TableCell>
                         <TableCell>
                           <TextField
                             type="number" size="small"
-                            value={customPrices[product.ID] || ""}
+                            value={customPrices[product.ID] ?? ""}
                             onChange={(e) => setCustomPrices((prev) => ({ ...prev, [product.ID]: e.target.value }))}
-                            sx={{ width: 90 }}
+                            placeholder={product.Currency !== currency ? `në ${currency}` : ""}
+                            sx={{ width: 110 }}
                           />
                         </TableCell>
                         <TableCell>
@@ -331,6 +342,7 @@ export default function CreateOrder() {
                         <Typography variant="body2" fontWeight={600}>{prod.name}</Typography>
                         <Typography variant="caption" color="text.secondary">
                           Sasia: {prod.quantity} · Çmimi: {prod.price} {prod.currency}
+                          {prod.imei ? ` · IMEI: ${prod.imei}` : ""}
                         </Typography>
                       </Box>
                       <IconButton size="small" color="error" onClick={() => setExchangedProducts((prev) => prev.filter((_, i) => i !== index))}>
@@ -380,8 +392,19 @@ export default function CreateOrder() {
               <MenuItem value="Cash">Cash</MenuItem>
               <MenuItem value="Card">Kartë (+3%)</MenuItem>
             </TextField>
-            <TextField select fullWidth label="Monedha" value={currency}
-              onChange={(e) => setCurrency(e.target.value)} sx={{ mb: 2 }}>
+            <TextField select fullWidth label="Monedha e pagesës" value={currency}
+              onChange={(e) => {
+                const newCurrency = e.target.value;
+                setCurrency(newCurrency);
+                // Reset prices to SalePrice if switching to the product's own currency,
+                // otherwise clear so the agent enters the correct amount
+                setCustomPrices(
+                  selectedProducts.reduce((acc, p) => ({
+                    ...acc,
+                    [p.ID]: p.Currency === newCurrency ? p.SalePrice : "",
+                  }), {}),
+                );
+              }} sx={{ mb: 2 }}>
               <MenuItem value="EUR">EUR (€)</MenuItem>
               <MenuItem value="ALL">ALL (L)</MenuItem>
             </TextField>
@@ -413,29 +436,23 @@ export default function CreateOrder() {
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 1 }}>
             <TextField label="Emri i produktit" fullWidth value={exchangeProductName} onChange={(e) => setExchangeProductName(e.target.value)} />
-            <Grid container spacing={1.5}>
-              <Grid item xs={6}>
-                <TextField label="Sasia" type="number" fullWidth value={exchangeProductQuantity} onChange={(e) => setExchangeProductQuantity(Number(e.target.value))} />
-              </Grid>
-              <Grid item xs={6}>
-                <TextField select fullWidth label="Monedha" value={exchangeCurrency} onChange={(e) => setExchangeCurrency(e.target.value)}>
-                  <MenuItem value="EUR">EUR (€)</MenuItem>
-                  <MenuItem value="ALL">ALL (L)</MenuItem>
-                </TextField>
-              </Grid>
-              <Grid item xs={6}>
-                <TextField label="Çmimi blerjes" type="number" fullWidth value={exchangeProductPrice} onChange={(e) => setExchangeProductPrice(Number(e.target.value))} />
-              </Grid>
-              <Grid item xs={6}>
-                <TextField label="Çmimi shitjes" type="number" fullWidth value={exchangeProductSalePrice} onChange={(e) => setExchangeProductSalePrice(Number(e.target.value))} />
-              </Grid>
-              <Grid item xs={6}>
-                <TextField label="Ngjyra" fullWidth value={exchangeProductColor} onChange={(e) => setExchangeProductColor(e.target.value)} />
-              </Grid>
-              <Grid item xs={6}>
-                <TextField label="Memoria" fullWidth value={exchangeProductStorage} onChange={(e) => setExchangeProductStorage(e.target.value)} />
-              </Grid>
-            </Grid>
+            <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+              <TextField label="Sasia" type="number" value={exchangeProductQuantity} onChange={(e) => setExchangeProductQuantity(Number(e.target.value))} sx={{ flex: "1 1 100px" }} />
+              <TextField select label="Monedha" value={exchangeCurrency} onChange={(e) => setExchangeCurrency(e.target.value)} sx={{ flex: "1 1 100px" }}>
+                <MenuItem value="EUR">EUR (€)</MenuItem>
+                <MenuItem value="ALL">ALL (L)</MenuItem>
+              </TextField>
+              <TextField label="Çmimi blerjes" type="number" value={exchangeProductPrice} onChange={(e) => setExchangeProductPrice(Number(e.target.value))} sx={{ flex: "1 1 120px" }} />
+              <TextField label="Çmimi shitjes" type="number" value={exchangeProductSalePrice} onChange={(e) => setExchangeProductSalePrice(Number(e.target.value))} sx={{ flex: "1 1 120px" }} />
+              <TextField label="Ngjyra" value={exchangeProductColor} onChange={(e) => setExchangeProductColor(e.target.value)} sx={{ flex: "1 1 100px" }} />
+              <TextField label="Memoria" value={exchangeProductStorage} onChange={(e) => setExchangeProductStorage(e.target.value)} sx={{ flex: "1 1 100px" }} />
+            </Box>
+            <TextField
+              label="IMEI" fullWidth value={exchangeProductImei}
+              onChange={(e) => setExchangeProductImei(e.target.value)}
+              inputProps={{ maxLength: 15 }}
+              placeholder="IMEI i produktit që merret si shkëmbim"
+            />
           </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -452,10 +469,12 @@ export default function CreateOrder() {
                 storage: exchangeProductStorage,
                 salePrice: exchangeProductSalePrice,
                 currency: exchangeCurrency,
+                imei: exchangeProductImei,
               }]);
               setExchangeProductName(""); setExchangeProductQuantity(1);
               setExchangeProductPrice(""); setExchangeProductColor("");
               setExchangeProductStorage(""); setExchangeProductSalePrice("");
+              setExchangeProductImei("");
               setShowAddProductModal(false);
             }}
           >

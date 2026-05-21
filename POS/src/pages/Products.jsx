@@ -10,6 +10,8 @@ import { getProducts, getStores, getSupply, createRequest, downloadStockExcel } 
 import PageHeader from "../components/PageHeader";
 
 export default function ProductsPage() {
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
+  const myStoreId = localStorage.getItem("StoreID");
   const [products, setProducts] = useState([]);
   const [stores, setStores] = useState([]);
   const [supplies, setSupplies] = useState([]);
@@ -65,7 +67,7 @@ export default function ProductsPage() {
 
   return (
     <Box>
-      <PageHeader title="Produktet" subtitle={`${products.length} produkte gjithsej`}>
+      <PageHeader title="Produktet" subtitle={`${isAdmin ? products.length : products.filter((p) => String(p.StoreID) === String(myStoreId)).length} produkte gjithsej`}>
         <Button variant="outlined" startIcon={<Download />} onClick={handleDownloadStock}>
           Shkarko Stokun
         </Button>
@@ -76,7 +78,7 @@ export default function ProductsPage() {
           <CircularProgress />
         </Box>
       ) : (
-        stores.map((store) => {
+        (isAdmin ? stores : stores.filter((s) => String(s.StoreID) === String(myStoreId))).map((store) => {
           const filtered = products.filter((p) => p.StoreID === store.StoreID);
           return (
             <Box key={store.StoreID} sx={{ mb: 3 }}>
@@ -98,7 +100,7 @@ export default function ProductsPage() {
                           <TableCell>Ngjyra</TableCell>
                           <TableCell>Memoria</TableCell>
                           <TableCell>Furnitori</TableCell>
-                          <TableCell />
+                          {isAdmin && <TableCell />}
                         </TableRow>
                       </TableHead>
                       <TableBody>
@@ -112,21 +114,23 @@ export default function ProductsPage() {
                             <TableCell sx={{ color: "text.secondary" }}>
                               {supplies.find((s) => s.ID === product.SupplierID)?.SupplierName ?? "—"}
                             </TableCell>
-                            <TableCell align="right">
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                startIcon={<ChangeCircle fontSize="small" />}
-                                onClick={() => handleOpenDialog(product)}
-                              >
-                                Ndrysho
-                              </Button>
-                            </TableCell>
+                            {isAdmin && (
+                              <TableCell align="right">
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  startIcon={<ChangeCircle fontSize="small" />}
+                                  onClick={() => handleOpenDialog(product)}
+                                >
+                                  Ndrysho
+                                </Button>
+                              </TableCell>
+                            )}
                           </TableRow>
                         ))}
                         {filtered.length === 0 && (
                           <TableRow>
-                            <TableCell colSpan={7} align="center" sx={{ py: 3, color: "text.secondary" }}>
+                            <TableCell colSpan={isAdmin ? 7 : 6} align="center" sx={{ py: 3, color: "text.secondary" }}>
                               Nuk ka produkte në këtë dyqan.
                             </TableCell>
                           </TableRow>
