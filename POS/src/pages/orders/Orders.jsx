@@ -141,11 +141,16 @@ export default function Orders() {
                       />
                     </TableCell>
                     <TableCell align="right">
-                      {(order.Status?.toLowerCase() === "unpaid" || order.Status?.toLowerCase() === "partial") && (
-                        <Button size="small" variant="contained" onClick={() => navigate(`/pay-order/${order.ID}`)}>
-                          Paguaj
+                      <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
+                        {(order.Status?.toLowerCase() === "unpaid" || order.Status?.toLowerCase() === "partial") && (
+                          <Button size="small" variant="contained" onClick={() => navigate(`/pay-order/${order.ID}`)}>
+                            Paguaj
+                          </Button>
+                        )}
+                        <Button size="small" variant="outlined" color="error" onClick={() => navigate(`/return-order/${order.ID}`)}>
+                          Kthe
                         </Button>
-                      )}
+                      </Box>
                     </TableCell>
                   </TableRow>
                 ))}

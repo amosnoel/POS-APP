@@ -33,11 +33,12 @@ export async function loginUser(username, password) {
 // ─── STORES ──────────────────────────────────────────────────────────────────
 
 export async function getStores() {
-  const [storesRes, { data: orders }, { data: supplies }, { data: expenses }] = await Promise.all([
+  const [storesRes, { data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
     supabase.from("stores").select("*").order('"StoreID"'),
     supabase.from("orders").select('"StoreID","AmountPaid","Currency"').eq('"Status"', "Paid"),
     supabase.from("supply").select('"StoreID","SupplyValue","SupplyCurrency"').eq('"SupplyStat"', "Paid"),
     supabase.from("expenses").select('"StoreID","Amount","Currency"'),
+    supabase.from("returns").select('"StoreID","RefundAmount","Currency"'),
   ]);
   const stores = throwOnError(storesRes);
 
@@ -56,6 +57,11 @@ export async function getStores() {
     if (!bal[e.StoreID]) bal[e.StoreID] = { eur: 0, all: 0 };
     e.Currency === "EUR" ? (bal[e.StoreID].eur -= parseFloat(e.Amount) || 0)
                          : (bal[e.StoreID].all -= parseFloat(e.Amount) || 0);
+  }
+  for (const r of refunds ?? []) {
+    if (!bal[r.StoreID]) bal[r.StoreID] = { eur: 0, all: 0 };
+    r.Currency === "EUR" ? (bal[r.StoreID].eur -= parseFloat(r.RefundAmount) || 0)
+                         : (bal[r.StoreID].all -= parseFloat(r.RefundAmount) || 0);
   }
 
   return stores.map((s) => ({
@@ -81,23 +87,25 @@ export async function deleteStore(storeId) {
 }
 
 export async function getTotalBalance() {
-  const [{ data: orders }, { data: supplies }, { data: expenses }] = await Promise.all([
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
     supabase.from("orders").select('"AmountPaid"').eq('"Status"', "Paid").eq('"Currency"', "EUR"),
     supabase.from("supply").select('"SupplyValue"').eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "EUR"),
     supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR"),
+    supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "EUR"),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") - sum(supplies, "SupplyValue") - sum(expenses, "Amount");
+  return sum(orders, "AmountPaid") - sum(supplies, "SupplyValue") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 export async function getTotalALLBalance() {
-  const [{ data: orders }, { data: supplies }, { data: expenses }] = await Promise.all([
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
     supabase.from("orders").select('"AmountPaid"').eq('"Status"', "Paid").eq('"Currency"', "ALL"),
     supabase.from("supply").select('"SupplyValue"').eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "ALL"),
     supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL"),
+    supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "ALL"),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") - sum(supplies, "SupplyValue") - sum(expenses, "Amount");
+  return sum(orders, "AmountPaid") - sum(supplies, "SupplyValue") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 // ─── USERS ───────────────────────────────────────────────────────────────────
@@ -355,6 +363,35 @@ export async function payOrder(orderId, amount) {
   return data;
 }
 
+export async function getOrderItems(orderId) {
+  return throwOnError(
+    await supabase.from("order_item").select("*").eq('"OrderID"', orderId)
+  );
+}
+
+export async function getReturns() {
+  return throwOnError(
+    await supabase.from("returns").select("*").order('"ID"', { ascending: false })
+  );
+}
+
+export async function processReturn(returnData) {
+  const { data, error } = await supabase.rpc("process_return", {
+    p_order_id:     parseInt(returnData.OrderID),
+    p_client_name:  returnData.ClientName,
+    p_refund_amount: parseFloat(returnData.RefundAmount),
+    p_currency:     returnData.Currency,
+    p_reason:       returnData.Reason,
+    p_store_id:     parseInt(returnData.StoreID),
+    p_agent_id:     parseInt(returnData.AgentID),
+    p_turn_id:      returnData.TurnID ? parseInt(returnData.TurnID) : null,
+    p_items:        returnData.items,
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
 // ─── SALES TURNS ──────────────────────────────────────────────────────────────
 
 export async function getCurrentTurn(userId) {
@@ -504,6 +541,93 @@ export async function addExpense({ category, description, amount, currency, stor
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
   return data;
+}
+
+// ─── SERVICE ──────────────────────────────────────────────────────────────────
+
+export async function getServiceItems(storeId) {
+  const query = supabase
+    .from("service")
+    .select("*")
+    .eq('"Status"', "at_service")
+    .order('"SentDate"', { ascending: false });
+  if (storeId) query.eq('"StoreID"', storeId);
+  return throwOnError(await query);
+}
+
+export async function searchProductByIMEI(imei, storeId) {
+  const { data, error } = await supabase
+    .from("products")
+    .select("*")
+    .ilike('"IMEI"', `%${imei}%`)
+    .eq('"StoreID"', storeId);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function sendToService({ productId, reason, sentBy }) {
+  // Fetch full product details
+  const product = throwOnError(
+    await supabase.from("products").select("*").eq('"ID"', productId).single()
+  );
+
+  // Insert into service table
+  const serviceRecord = throwOnError(
+    await supabase
+      .from("service")
+      .insert({
+        ProductID:   product.ID,
+        ProductName: product.Name,
+        IMEI:        product.IMEI,
+        Color:       product.Color,
+        Storage:     product.Storage,
+        Price:       product.Price,
+        SalePrice:   product.SalePrice,
+        Currency:    product.Currency,
+        StoreID:     product.StoreID,
+        SupplierID:  product.SupplierID,
+        SentDate:    new Date().toISOString(),
+        SentBy:      sentBy,
+        Reason:      reason,
+        Status:      "at_service",
+      })
+      .select()
+      .single()
+  );
+
+  // Remove from active stock
+  const { error } = await supabase.from("products").delete().eq('"ID"', productId);
+  if (error) throw new Error(error.message);
+
+  return serviceRecord;
+}
+
+export async function returnFromService(serviceId) {
+  // Fetch service record
+  const record = throwOnError(
+    await supabase.from("service").select("*").eq('"ID"', serviceId).single()
+  );
+
+  // Put product back in stock
+  const { error: pe } = await supabase.from("products").insert({
+    Name:       record.ProductName,
+    IMEI:       record.IMEI,
+    Color:      record.Color,
+    Storage:    record.Storage,
+    Price:      record.Price,
+    SalePrice:  record.SalePrice,
+    Currency:   record.Currency,
+    StoreID:    record.StoreID,
+    SupplierID: record.SupplierID,
+  });
+  if (pe) throw new Error(pe.message);
+
+  // Mark service record as returned
+  const { error: se } = await supabase
+    .from("service")
+    .update({ Status: "returned", ReturnDate: new Date().toISOString() })
+    .eq('"ID"', serviceId);
+  if (se) throw new Error(se.message);
 }
 
 // ─── PHONE MODELS ─────────────────────────────────────────────────────────────

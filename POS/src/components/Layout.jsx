@@ -7,7 +7,7 @@ import {
 import {
   Dashboard, ShoppingCart, LocalShipping, Inventory2, SwapHoriz,
   LockClock, CurrencyExchange, People, Store, PhoneAndroid,
-  Logout, Menu as MenuIcon, Receipt,
+  Logout, Menu as MenuIcon, Receipt, Build,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { closeTurn } from "../services/api";
@@ -22,6 +22,7 @@ const NAV_ITEMS = [
   { label: "Kërkesat", path: "/requests", icon: <SwapHoriz fontSize="small" /> },
   { label: "Turni", path: "/turn", icon: <LockClock fontSize="small" /> },
   { label: "Lëvizje Stoku", path: "/stockmove", icon: <CurrencyExchange fontSize="small" /> },
+  { label: "Servis",        path: "/service",   icon: <Build fontSize="small" /> },
 ];
 
 const ADMIN_NAV_ITEMS = [

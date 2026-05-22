@@ -14,9 +14,11 @@ import CreateOrder from "./pages/orders/Create";
 import Requests from "./pages/Requests";
 import TurnPage from "./pages/turn";
 import PayOrderForm from "./pages/orders/PayOrder";
+import ReturnOrder from "./pages/orders/ReturnOrder";
 import ProductsTable from "./pages/StockChange";
 import PhoneModels from "./pages/PhoneModels";
 import ExpensesPage from "./pages/Expenses";
+import ServicePage from "./pages/Service";
 
 const theme = createTheme({
   typography: {
@@ -219,8 +221,10 @@ function App() {
           <Route path="/turn" element={<ProtectedRoute><TurnPage /></ProtectedRoute>} />
           <Route path="/stockmove" element={<ProtectedRoute><ProductsTable /></ProtectedRoute>} />
           <Route path="/pay-order/:orderId" element={<ProtectedRoute><PayOrderForm /></ProtectedRoute>} />
+          <Route path="/return-order/:orderId" element={<ProtectedRoute><ReturnOrder /></ProtectedRoute>} />
           <Route path="/models" element={<ProtectedRoute><PhoneModels /></ProtectedRoute>} />
           <Route path="/expenses" element={<AdminRoute><ExpensesPage /></AdminRoute>} />
+          <Route path="/service" element={<ProtectedRoute><ServicePage /></ProtectedRoute>} />
         </Routes>
       </Layout>
     </ThemeProvider>
