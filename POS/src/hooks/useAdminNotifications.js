@@ -30,15 +30,15 @@ export function useAdminNotifications() {
 
   async function enableNotifications() {
     const OneSignal = window.OneSignal;
-    if (!OneSignal?.Notifications) {
+    if (!OneSignal?.User?.PushSubscription) {
       alert("Njoftimet nuk janë gati, provo sërish pas disa sekondash.");
       return;
     }
     try {
-      await OneSignal.Notifications.requestPermission();
-      if (OneSignal.Notifications.permission) {
-        await OneSignal.User?.PushSubscription?.optIn();
+      if (Notification.permission !== "granted") {
+        await OneSignal.Notifications.requestPermission();
       }
+      await OneSignal.User.PushSubscription.optIn();
       const opted = OneSignal.User?.PushSubscription?.optedIn ?? false;
       setSubscribed(!!opted);
       if (opted) {
