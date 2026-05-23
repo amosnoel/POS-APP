@@ -1,6 +1,16 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 
+function detectEnv() {
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true;
+  const supported =
+    "Notification" in window &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window;
+  return { isIOS, isStandalone, supported };
+}
+
 const VAPID_PUBLIC_KEY =
   "BIgflGjPtVo5ysbM83VtGI2vSQrvKwGz9RamyiF8FAkPA5QkpWfrNsC9xwjt0EP_eDl9PuUZYaXQVDTM8Mp3D4c";
 
@@ -43,10 +53,7 @@ async function registerPush() {
 
 export function useAdminNotifications() {
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
-  const supported =
-    "Notification" in window &&
-    "serviceWorker" in navigator &&
-    "PushManager" in window;
+  const { isIOS, isStandalone, supported } = detectEnv();
 
   const [permission, setPermission] = useState(
     "Notification" in window ? Notification.permission : "denied",
@@ -68,7 +75,10 @@ export function useAdminNotifications() {
     }
   }
 
+  // iOS Safari browser: push not supported, show "add to home screen" prompt
+  const showIOSPrompt = isAdmin && isIOS && !isStandalone && !supported;
+  // All other browsers where push is supported but not yet allowed
   const showBanner = isAdmin && supported && permission !== "granted";
 
-  return { permission, enableNotifications, showBanner };
+  return { permission, enableNotifications, showBanner, showIOSPrompt };
 }

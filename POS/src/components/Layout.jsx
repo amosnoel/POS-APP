@@ -33,7 +33,7 @@ const ADMIN_NAV_ITEMS = [
   { label: "Modelet", path: "/models", icon: <PhoneAndroid fontSize="small" /> },
 ];
 
-function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications, permission }) {
+function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications, permission, showIOSPrompt }) {
   const location = useLocation();
   const name = localStorage.getItem("name");
   const role = localStorage.getItem("role");
@@ -114,6 +114,16 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
             </Typography>
           </Box>
         </Box>
+        {showIOSPrompt && (
+          <Box sx={{ mb: 1, p: 1.5, borderRadius: "8px", border: "1px solid #f59e0b", bgcolor: "rgba(245,158,11,0.08)" }}>
+            <Typography variant="caption" color="#f59e0b" fontWeight={600} display="block" mb={0.5}>
+              Për njoftime në iPhone:
+            </Typography>
+            <Typography variant="caption" color="#94a3b8" lineHeight={1.5}>
+              Shtype <strong style={{ color: "#f1f5f9" }}>Ndaj</strong> → <strong style={{ color: "#f1f5f9" }}>Shto në Ekranin Kryesor</strong>, hap aplikacionin nga atje, pastaj aktivizo njoftimet.
+            </Typography>
+          </Box>
+        )}
         {showBanner && (
           <Button
             fullWidth
@@ -164,7 +174,7 @@ export default function Layout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutDialog, setLogoutDialog] = useState(false);
   const userId = localStorage.getItem("ID");
-  const { showBanner, enableNotifications, permission } = useAdminNotifications();
+  const { showBanner, enableNotifications, permission, showIOSPrompt } = useAdminNotifications();
 
   const handleNavigate = (path) => {
     navigate(path);
@@ -204,7 +214,7 @@ export default function Layout({ children }) {
           },
         }}
       >
-        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} showBanner={showBanner} enableNotifications={enableNotifications} permission={permission} />
+        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} showBanner={showBanner} enableNotifications={enableNotifications} permission={permission} showIOSPrompt={showIOSPrompt} />
       </Drawer>
 
       {/* Mobile temporary sidebar */}
@@ -218,7 +228,7 @@ export default function Layout({ children }) {
           "& .MuiDrawer-paper": { width: SIDEBAR_WIDTH, border: "none" },
         }}
       >
-        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} showBanner={showBanner} enableNotifications={enableNotifications} permission={permission} />
+        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} showBanner={showBanner} enableNotifications={enableNotifications} permission={permission} showIOSPrompt={showIOSPrompt} />
       </Drawer>
 
       {/* Main area */}
