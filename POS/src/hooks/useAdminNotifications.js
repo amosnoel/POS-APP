@@ -29,10 +29,14 @@ async function registerPush() {
   });
 
   const { endpoint, keys } = sub.toJSON();
+  console.log("[push] subscribing endpoint:", endpoint);
 
-  await supabase
+  const { error } = await supabase
     .from("push_subscriptions")
     .upsert({ endpoint, keys }, { onConflict: "endpoint" });
+
+  if (error) console.error("[push] failed to save subscription:", error);
+  else console.log("[push] subscription saved to Supabase");
 
   return permission;
 }

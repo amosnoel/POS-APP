@@ -311,7 +311,9 @@ export async function createRequest({ admin_id, user_id, product1_id, product2_i
       body: `Kërkesë #${result.RequestID} pret aprovimin tuaj.`,
       tag: `request-${result.RequestID}`,
     },
-  }).catch(() => {});
+  }).then(({ data, error }) => {
+    console.log("[push] edge fn response:", data, error);
+  }).catch((e) => console.error("[push] edge fn failed:", e));
   return result;
 }
 
