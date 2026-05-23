@@ -12,7 +12,7 @@ function detectEnv() {
 }
 
 const VAPID_PUBLIC_KEY =
-  "BIgflGjPtVo5ysbM83VtGI2vSQrvKwGz9RamyiF8FAkPA5QkpWfrNsC9xwjt0EP_eDl9PuUZYaXQVDTM8Mp3D4c";
+  "BLAoVtwiPTNub1Xq6phazVKzAnzvsJhEiHPvmclQ6_yC2SpFCDHKY56WPYqm8gtlVUYdiDAoH3jlWx148oysBns";
 
 function urlBase64ToUint8Array(b64) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
