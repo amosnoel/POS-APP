@@ -100,7 +100,7 @@ export default function ProductsPage() {
                           <TableCell>Ngjyra</TableCell>
                           <TableCell>Memoria</TableCell>
                           <TableCell>Furnitori</TableCell>
-                          {isAdmin && <TableCell />}
+                          <TableCell />
                         </TableRow>
                       </TableHead>
                       <TableBody>
@@ -114,23 +114,21 @@ export default function ProductsPage() {
                             <TableCell sx={{ color: "text.secondary" }}>
                               {supplies.find((s) => s.ID === product.SupplierID)?.SupplierName ?? "—"}
                             </TableCell>
-                            {isAdmin && (
-                              <TableCell align="right">
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  startIcon={<ChangeCircle fontSize="small" />}
-                                  onClick={() => handleOpenDialog(product)}
-                                >
-                                  Ndrysho
-                                </Button>
-                              </TableCell>
-                            )}
+                            <TableCell align="right">
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                startIcon={<ChangeCircle fontSize="small" />}
+                                onClick={() => handleOpenDialog(product)}
+                              >
+                                Ndrysho
+                              </Button>
+                            </TableCell>
                           </TableRow>
                         ))}
                         {filtered.length === 0 && (
                           <TableRow>
-                            <TableCell colSpan={isAdmin ? 7 : 6} align="center" sx={{ py: 3, color: "text.secondary" }}>
+                            <TableCell colSpan={7} align="center" sx={{ py: 3, color: "text.secondary" }}>
                               Nuk ka produkte në këtë dyqan.
                             </TableCell>
                           </TableRow>

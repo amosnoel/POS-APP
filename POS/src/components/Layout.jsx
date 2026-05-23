@@ -2,15 +2,16 @@ import { useState } from "react";
 import {
   Box, Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText,
   Typography, Avatar, Button, Dialog, DialogTitle, DialogActions,
-  AppBar, Toolbar, IconButton, Divider,
+  AppBar, Toolbar, IconButton, Divider, Tooltip,
 } from "@mui/material";
 import {
   Dashboard, ShoppingCart, LocalShipping, Inventory2, SwapHoriz,
   LockClock, CurrencyExchange, People, Store, PhoneAndroid,
-  Logout, Menu as MenuIcon, Receipt, Build,
+  Logout, Menu as MenuIcon, Receipt, Build, NotificationsActive, NotificationsOff,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { closeTurn } from "../services/api";
+import { useAdminNotifications } from "../hooks/useAdminNotifications";
 
 const SIDEBAR_WIDTH = 248;
 
@@ -37,6 +38,7 @@ function SidebarContent({ onNavigate, onLogout }) {
   const name = localStorage.getItem("name");
   const role = localStorage.getItem("role");
   const isAdmin = role?.toLowerCase() === "admin";
+  const { showBanner, enableNotifications, permission } = useAdminNotifications();
 
   const isActive = (path) =>
     path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
@@ -113,6 +115,30 @@ function SidebarContent({ onNavigate, onLogout }) {
             </Typography>
           </Box>
         </Box>
+        {showBanner && (
+          <Button
+            fullWidth
+            size="small"
+            startIcon={<NotificationsOff sx={{ fontSize: 16 }} />}
+            onClick={enableNotifications}
+            sx={{
+              color: "#f59e0b",
+              border: "1px solid #f59e0b",
+              borderRadius: "8px",
+              fontSize: 13,
+              mb: 1,
+              "&:hover": { borderColor: "#fbbf24", color: "#fbbf24", bgcolor: "rgba(245,158,11,0.08)" },
+            }}
+          >
+            Aktivizo njoftimet
+          </Button>
+        )}
+        {!showBanner && permission === "granted" && (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, px: 0.5 }}>
+            <NotificationsActive sx={{ fontSize: 14, color: "#22c55e" }} />
+            <Typography variant="caption" color="#22c55e">Njoftimet aktive</Typography>
+          </Box>
+        )}
         <Button
           fullWidth
           size="small"

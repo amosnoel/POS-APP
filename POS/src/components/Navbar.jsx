@@ -11,16 +11,18 @@ import {
   DialogTitle,
   DialogActions,
 } from "@mui/material";
-import { AccountCircle, Logout } from "@mui/icons-material";
+import { AccountCircle, Logout, NotificationsOff } from "@mui/icons-material";
 import { CloseButton, ConfirmButton } from "../assets/DialogButtons";
 import { useNavigate } from "react-router-dom";
 import { closeTurn } from "../services/api";
+import { useAdminNotifications } from "../hooks/useAdminNotifications";
 
 export default function Navbar() {
   const name = localStorage.getItem("name");
   const [dialog, setDialog] = useState(false);
   const navigate = useNavigate();
   const userId = localStorage.getItem("ID");
+  const { showBanner, enableNotifications } = useAdminNotifications();
 
   const handleLogout = async () => {
     try {
@@ -54,6 +56,20 @@ export default function Navbar() {
           </Typography>
 
           <Box display="flex" alignItems="center">
+            {showBanner && (
+              <Tooltip title="Aktivizo njoftimet për kërkesat e reja">
+                <Button
+                  size="small"
+                  color="warning"
+                  variant="outlined"
+                  startIcon={<NotificationsOff fontSize="small" />}
+                  onClick={enableNotifications}
+                  sx={{ mr: 1, borderColor: "warning.main", color: "warning.light", textTransform: "none", fontSize: 12 }}
+                >
+                  Aktivizo njoftimet
+                </Button>
+              </Tooltip>
+            )}
             <Tooltip title="Profili">
               <Button
                 type="button"
