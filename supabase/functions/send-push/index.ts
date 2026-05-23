@@ -6,10 +6,14 @@ const supabase = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
 
+function toUrlSafeBase64(key: string): string {
+  return key.trim().replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 webpush.setVapidDetails(
   "mailto:admin@posapp.local",
-  Deno.env.get("VAPID_PUBLIC_KEY")!,
-  Deno.env.get("VAPID_PRIVATE_KEY")!,
+  toUrlSafeBase64(Deno.env.get("VAPID_PUBLIC_KEY")!),
+  toUrlSafeBase64(Deno.env.get("VAPID_PRIVATE_KEY")!),
 );
 
 const CORS = {
