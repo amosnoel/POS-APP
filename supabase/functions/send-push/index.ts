@@ -176,6 +176,10 @@ async function sendPush(
   }
 
   const res = await fetch(endpoint, { method: "POST", headers, body });
+  if (res.status !== 201) {
+    const text = await res.text().catch(() => "");
+    console.error("[send-push] Apple response:", res.status, text);
+  }
   return res.status;
 }
 
