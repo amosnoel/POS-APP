@@ -1,13 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { SignJWT, importJWK } from "npm:jose";
 
-const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY")!.trim()
-  .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY")!.trim()
-  .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// VAPID_PUBLIC_KEY: base64url, 65-byte uncompressed P-256 point
+// VAPID_PRIVATE_KEY: standard base64, PKCS#8 DER of P-256 private key
+const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY")!.trim();
+const VAPID_PRIVATE_KEY_B64 = Deno.env.get("VAPID_PRIVATE_KEY")!.trim();
 const CONTACT = "mailto:admin@posapp.local";
 
-console.log("[send-push] VAPID public key (first 20):", VAPID_PUBLIC_KEY.slice(0, 20));
+console.log("[send-push] boot, pubkey prefix:", VAPID_PUBLIC_KEY.slice(0, 10));
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -20,7 +19,7 @@ const supabase = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
 
-// ── base64url helpers ─────────────────────────────────────────────────────────
+// ── helpers ───────────────────────────────────────────────────────────────────
 
 function b64url(data: ArrayBuffer | Uint8Array): string {
   const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
@@ -30,26 +29,52 @@ function b64url(data: ArrayBuffer | Uint8Array): string {
 
 function fromB64url(s: string): Uint8Array {
   const pad = "=".repeat((4 - (s.length % 4)) % 4);
-  return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad), (c) => c.charCodeAt(0));
+  return Uint8Array.from(
+    atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad),
+    (c) => c.charCodeAt(0),
+  );
 }
 
-// ── VAPID JWT (via npm:jose) ──────────────────────────────────────────────────
+function fromB64(s: string): Uint8Array {
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+}
+
+// ── VAPID JWT — PKCS#8 import, no JWK construction ───────────────────────────
+
+let _signingKey: CryptoKey | null = null;
+
+async function getSigningKey(): Promise<CryptoKey> {
+  if (_signingKey) return _signingKey;
+  const pkcs8 = fromB64(VAPID_PRIVATE_KEY_B64);
+  _signingKey = await crypto.subtle.importKey(
+    "pkcs8",
+    pkcs8,
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"],
+  );
+  return _signingKey;
+}
 
 async function vapidJwt(audience: string): Promise<string> {
-  const pubBytes = fromB64url(VAPID_PUBLIC_KEY);
-  const prvBytes = fromB64url(VAPID_PRIVATE_KEY);
+  const key = await getSigningKey();
+  const enc = new TextEncoder();
 
-  const privateKey = await importJWK({
-    kty: "EC", crv: "P-256",
-    d: b64url(prvBytes),
-    x: b64url(pubBytes.slice(1, 33)),
-    y: b64url(pubBytes.slice(33, 65)),
-  }, "ES256");
+  const header = b64url(enc.encode(JSON.stringify({ alg: "ES256", typ: "JWT" })));
+  const payload = b64url(enc.encode(JSON.stringify({
+    aud: audience,
+    exp: Math.floor(Date.now() / 1000) + 43200,
+    sub: CONTACT,
+  })));
 
-  return await new SignJWT({ aud: audience, sub: CONTACT })
-    .setProtectedHeader({ alg: "ES256", typ: "JWT" })
-    .setExpirationTime("12h")
-    .sign(privateKey);
+  const sigInput = `${header}.${payload}`;
+  const sig = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    key,
+    enc.encode(sigInput),
+  );
+
+  return `${sigInput}.${b64url(sig)}`;
 }
 
 // ── aes128gcm payload encryption (RFC 8291) ───────────────────────────────────
@@ -60,8 +85,8 @@ async function encryptPayload(
   auth: string,
 ): Promise<Uint8Array> {
   const enc = new TextEncoder();
-  const receiverPubRaw = fromB64url(p256dh); // 65 bytes
-  const authSecret = fromB64url(auth);        // 16 bytes
+  const receiverPubRaw = fromB64url(p256dh);
+  const authSecret = fromB64url(auth);
 
   const receiverKey = await crypto.subtle.importKey(
     "raw", receiverPubRaw, { name: "ECDH", namedCurve: "P-256" }, false, [],
@@ -72,7 +97,7 @@ async function encryptPayload(
   );
   const senderPubRaw = new Uint8Array(
     await crypto.subtle.exportKey("raw", senderPair.publicKey),
-  ); // 65 bytes
+  );
 
   const ecdhBits = await crypto.subtle.deriveBits(
     { name: "ECDH", public: receiverKey }, senderPair.privateKey, 256,
@@ -80,7 +105,6 @@ async function encryptPayload(
 
   const salt = crypto.getRandomValues(new Uint8Array(16));
 
-  // PRK_combine = HKDF(salt=authSecret, IKM=ecdhSecret, info=authInfo, len=32)
   const ecdhKey = await crypto.subtle.importKey("raw", ecdhBits, "HKDF", false, ["deriveBits"]);
   const authInfo = new Uint8Array([
     ...enc.encode("WebPush: info\0"),
@@ -92,7 +116,6 @@ async function encryptPayload(
     ecdhKey, 256,
   );
 
-  // CEK + nonce = HKDF(salt=salt, IKM=ikm, info=..., len=...)
   const ikmKey = await crypto.subtle.importKey("raw", ikmBits, "HKDF", false, ["deriveBits"]);
   const cekBits = await crypto.subtle.deriveBits(
     { name: "HKDF", hash: "SHA-256", salt, info: enc.encode("Content-Encoding: aes128gcm\0") },
@@ -106,7 +129,6 @@ async function encryptPayload(
   const cek = await crypto.subtle.importKey("raw", cekBits, "AES-GCM", false, ["encrypt"]);
   const nonce = new Uint8Array(nonceBits);
 
-  // Append 0x02 delimiter (single-record message)
   const plaintextBytes = enc.encode(plaintext);
   const padded = new Uint8Array(plaintextBytes.length + 1);
   padded.set(plaintextBytes);
@@ -116,7 +138,6 @@ async function encryptPayload(
     await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, cek, padded),
   );
 
-  // aes128gcm record: salt(16) | rs(4) | idlen(1) | keyid(65) | ciphertext
   const rs = 4096;
   const out = new Uint8Array(16 + 4 + 1 + senderPubRaw.length + ciphertext.length);
   let o = 0;
@@ -160,7 +181,6 @@ async function sendPush(
     headers["Content-Length"] = "0";
   }
 
-  console.log("[send-push] Authorization:", headers["Authorization"].slice(0, 80));
   const res = await fetch(endpoint, { method: "POST", headers, body });
   if (res.status !== 201) {
     const text = await res.text().catch(() => "");
@@ -179,8 +199,6 @@ Deno.serve(async (req) => {
       title: "Kërkesë e re!",
       body: "Një kërkesë pret aprovimin tuaj.",
     }));
-
-    console.log("[send-push] payload:", JSON.stringify(payload));
 
     const { data: subs, error } = await supabase
       .from("push_subscriptions")
