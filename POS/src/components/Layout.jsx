@@ -33,12 +33,11 @@ const ADMIN_NAV_ITEMS = [
   { label: "Modelet", path: "/models", icon: <PhoneAndroid fontSize="small" /> },
 ];
 
-function SidebarContent({ onNavigate, onLogout }) {
+function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications, permission }) {
   const location = useLocation();
   const name = localStorage.getItem("name");
   const role = localStorage.getItem("role");
   const isAdmin = role?.toLowerCase() === "admin";
-  const { showBanner, enableNotifications, permission } = useAdminNotifications();
 
   const isActive = (path) =>
     path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
@@ -165,6 +164,7 @@ export default function Layout({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutDialog, setLogoutDialog] = useState(false);
   const userId = localStorage.getItem("ID");
+  const { showBanner, enableNotifications, permission } = useAdminNotifications();
 
   const handleNavigate = (path) => {
     navigate(path);
@@ -204,7 +204,7 @@ export default function Layout({ children }) {
           },
         }}
       >
-        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} />
+        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} showBanner={showBanner} enableNotifications={enableNotifications} permission={permission} />
       </Drawer>
 
       {/* Mobile temporary sidebar */}
@@ -218,7 +218,7 @@ export default function Layout({ children }) {
           "& .MuiDrawer-paper": { width: SIDEBAR_WIDTH, border: "none" },
         }}
       >
-        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} />
+        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} showBanner={showBanner} enableNotifications={enableNotifications} permission={permission} />
       </Drawer>
 
       {/* Main area */}

@@ -1,55 +1,67 @@
-import { useEffect, useRef, useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 
+const VAPID_PUBLIC_KEY =
+  "BIgflGjPtVo5ysbM83VtGI2vSQrvKwGz9RamyiF8FAkPA5QkpWfrNsC9xwjt0EP_eDl9PuUZYaXQVDTM8Mp3D4c";
+
+function urlBase64ToUint8Array(b64) {
+  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+  const base64 = (b64 + pad).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+async function registerPush() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") return permission;
+
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  await navigator.serviceWorker.ready;
+
+  const existing = await reg.pushManager.getSubscription();
+  if (existing) await existing.unsubscribe();
+
+  const sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+  });
+
+  const { endpoint, keys } = sub.toJSON();
+
+  await supabase
+    .from("push_subscriptions")
+    .upsert({ endpoint, keys }, { onConflict: "endpoint" });
+
+  return permission;
+}
+
 export function useAdminNotifications() {
-  const channelRef = useRef(null);
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
+  const supported =
+    "Notification" in window &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window;
+
   const [permission, setPermission] = useState(
-    "Notification" in window ? Notification.permission : "denied"
+    "Notification" in window ? Notification.permission : "denied",
   );
 
-  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
-  const supported = "Notification" in window;
-
-  function subscribeToRealtime() {
-    if (channelRef.current) return;
-    channelRef.current = supabase
-      .channel("admin-request-notifications")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "requests" },
-        (payload) => {
-          const req = payload.new;
-          if (req.Status !== "Pending") return;
-          new Notification("Kërkesë e re!", {
-            body: `Kërkesë #${req.RequestID} pret aprovimin tuaj.`,
-            icon: "/vite.svg",
-            tag: `request-${req.RequestID}`,
-          });
-        }
-      )
-      .subscribe();
-  }
-
-  // If permission was already granted (e.g. Chrome after first visit), subscribe immediately
   useEffect(() => {
     if (!isAdmin || !supported) return;
     if (Notification.permission === "granted") {
-      subscribeToRealtime();
+      registerPush().catch(() => {});
     }
-    return () => {
-      if (channelRef.current) {
-        supabase.removeChannel(channelRef.current);
-        channelRef.current = null;
-      }
-    };
   }, []);
 
-  // Called from a button click — required by Safari
   async function enableNotifications() {
-    if (!supported) return;
-    const result = await Notification.requestPermission();
-    setPermission(result);
-    if (result === "granted") subscribeToRealtime();
+    try {
+      const result = await registerPush();
+      if (result) setPermission(result);
+    } catch (err) {
+      console.error("Push registration failed:", err);
+    }
   }
 
   const showBanner = isAdmin && supported && permission !== "granted";

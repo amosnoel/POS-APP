@@ -291,7 +291,7 @@ export async function getRequests() {
 }
 
 export async function createRequest({ admin_id, user_id, product1_id, product2_id }) {
-  return throwOnError(
+  const result = throwOnError(
     await supabase
       .from("requests")
       .insert({
@@ -305,6 +305,14 @@ export async function createRequest({ admin_id, user_id, product1_id, product2_i
       .select()
       .single()
   );
+  supabase.functions.invoke("send-push", {
+    body: {
+      title: "Kërkesë e re!",
+      body: `Kërkesë #${result.RequestID} pret aprovimin tuaj.`,
+      tag: `request-${result.RequestID}`,
+    },
+  }).catch(() => {});
+  return result;
 }
 
 export async function updateRequest(requestId, status) {
