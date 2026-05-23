@@ -67,10 +67,28 @@ export function useAdminNotifications() {
   }, []);
 
   async function enableNotifications() {
+    if (!("Notification" in window)) {
+      alert("Njoftimet nuk mbështeten në këtë shfletues.");
+      return;
+    }
+    if (!("PushManager" in window)) {
+      alert("Push nuk mbështetet. Sigurohu që aplikacioni është hapur nga ikona e Home Screen (jo nga Safari).");
+      return;
+    }
+    if (Notification.permission === "denied") {
+      alert("Njoftimet janë bllokuar. Shko te: Cilësimet iPhone → [POS App] → Njoftimet → Lejo.");
+      return;
+    }
     try {
       const result = await registerPush();
-      if (result) setPermission(result);
+      if (result === "granted") {
+        setPermission("granted");
+        alert("Njoftimet u aktivizuan me sukses!");
+      } else {
+        alert(`Rezultati: ${result}`);
+      }
     } catch (err) {
+      alert(`Gabim: ${err.message}`);
       console.error("Push registration failed:", err);
     }
   }
