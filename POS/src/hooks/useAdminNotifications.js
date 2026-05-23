@@ -36,6 +36,9 @@ export function useAdminNotifications() {
     }
     try {
       await OneSignal.Notifications.requestPermission();
+      if (OneSignal.Notifications.permission) {
+        await OneSignal.User?.PushSubscription?.optIn();
+      }
       const opted = OneSignal.User?.PushSubscription?.optedIn ?? false;
       setSubscribed(!!opted);
       if (opted) {
