@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { SignJWT, importJWK } from "npm:jose";
 
 const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY")!.trim()
   .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -30,41 +31,23 @@ function fromB64url(s: string): Uint8Array {
   return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad), (c) => c.charCodeAt(0));
 }
 
-// ── VAPID JWT (manual crypto.subtle — works in Deno) ─────────────────────────
+// ── VAPID JWT (via npm:jose) ──────────────────────────────────────────────────
 
 async function vapidJwt(audience: string): Promise<string> {
   const pubBytes = fromB64url(VAPID_PUBLIC_KEY);
   const prvBytes = fromB64url(VAPID_PRIVATE_KEY);
 
-  const key = await crypto.subtle.importKey(
-    "jwk",
-    {
-      kty: "EC", crv: "P-256",
-      d: b64url(prvBytes),
-      x: b64url(pubBytes.slice(1, 33)),
-      y: b64url(pubBytes.slice(33, 65)),
-    },
-    { name: "ECDSA", namedCurve: "P-256" },
-    false,
-    ["sign"],
-  );
+  const privateKey = await importJWK({
+    kty: "EC", crv: "P-256",
+    d: b64url(prvBytes),
+    x: b64url(pubBytes.slice(1, 33)),
+    y: b64url(pubBytes.slice(33, 65)),
+  }, "ES256");
 
-  const enc = new TextEncoder();
-  const header = b64url(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
-  const payload = b64url(enc.encode(JSON.stringify({
-    aud: audience,
-    exp: Math.floor(Date.now() / 1000) + 43200,
-    sub: CONTACT,
-  })));
-
-  const sigInput = `${header}.${payload}`;
-  const sig = await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" },
-    key,
-    enc.encode(sigInput),
-  );
-
-  return `${sigInput}.${b64url(sig)}`;
+  return await new SignJWT({ aud: audience, sub: CONTACT })
+    .setProtectedHeader({ alg: "ES256", typ: "JWT" })
+    .setExpirationTime("12h")
+    .sign(privateKey);
 }
 
 // ── aes128gcm payload encryption (RFC 8291) ───────────────────────────────────
