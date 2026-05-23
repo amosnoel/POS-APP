@@ -10,43 +10,47 @@ export function useAdminNotifications() {
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const { isIOS, isStandalone } = detectEnv();
 
-  const [permission, setPermission] = useState(
-    "Notification" in window ? Notification.permission : "denied",
-  );
+  const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
     if (!isAdmin) return;
-    const sync = () => {
-      if ("Notification" in window) setPermission(Notification.permission);
+
+    const check = async (OneSignal) => {
+      const opted = OneSignal.User?.PushSubscription?.optedIn ?? false;
+      setSubscribed(!!opted);
     };
+
     if (window.OneSignalDeferred) {
-      window.OneSignalDeferred.push((OneSignal) => {
-        sync();
-        OneSignal.Notifications.addEventListener("permissionChange", sync);
+      window.OneSignalDeferred.push(async (OneSignal) => {
+        await check(OneSignal);
+        OneSignal.User?.PushSubscription?.addEventListener("change", () => check(OneSignal));
       });
     }
   }, [isAdmin]);
 
   async function enableNotifications() {
-    if (!window.OneSignalDeferred) {
-      alert("Njoftimet nuk janë gati, provo sërish.");
+    const OneSignal = window.OneSignal;
+    if (!OneSignal?.Notifications) {
+      alert("Njoftimet nuk janë gati, provo sërish pas disa sekondash.");
       return;
     }
-    window.OneSignalDeferred.push(async (OneSignal) => {
-      try {
-        await OneSignal.Notifications.requestPermission();
-        if ("Notification" in window) setPermission(Notification.permission);
-        if (Notification.permission === "granted") {
-          alert("Njoftimet u aktivizuan me sukses!");
-        }
-      } catch (err) {
-        alert(`Gabim: ${err.message}`);
+    try {
+      await OneSignal.Notifications.requestPermission();
+      const opted = OneSignal.User?.PushSubscription?.optedIn ?? false;
+      setSubscribed(!!opted);
+      if (opted) {
+        alert("Njoftimet u aktivizuan me sukses!");
+      } else {
+        alert("Leja nuk u dha. Kontrollo cilësimet e njoftimeve.");
       }
-    });
+    } catch (err) {
+      alert(`Gabim: ${err.message}`);
+    }
   }
 
   const showIOSPrompt = isAdmin && isIOS && !isStandalone;
-  const showBanner = isAdmin && !showIOSPrompt && permission !== "granted";
+  const showBanner = isAdmin && !showIOSPrompt && !subscribed;
+  const permission = subscribed ? "granted" : "default";
 
   return { permission, enableNotifications, showBanner, showIOSPrompt };
 }
