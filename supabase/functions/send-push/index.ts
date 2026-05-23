@@ -39,6 +39,25 @@ function fromB64(s: string): Uint8Array {
   return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 }
 
+// ── DER → IEEE P1363 signature conversion ────────────────────────────────────
+
+function derToP1363(der: Uint8Array): Uint8Array {
+  let pos = 1;
+  if (der[pos] & 0x80) pos += der[pos] & 0x7f;
+  pos += 1; // skip length byte(s)
+  pos += 1; // skip 0x02 (r tag)
+  const rLen = der[pos++];
+  const r = der.slice(pos, pos + rLen); pos += rLen;
+  pos += 1; // skip 0x02 (s tag)
+  const sLen = der[pos++];
+  const s = der.slice(pos, pos + sLen);
+
+  const out = new Uint8Array(64);
+  out.set(r.slice(-32), 32 - Math.min(r.length, 32));
+  out.set(s.slice(-32), 64 - Math.min(s.length, 32));
+  return out;
+}
+
 // ── VAPID JWT — PKCS#8 import, no JWK construction ───────────────────────────
 
 let _signingKey: CryptoKey | null = null;
@@ -68,13 +87,17 @@ async function vapidJwt(audience: string): Promise<string> {
   })));
 
   const sigInput = `${header}.${payload}`;
-  const sig = await crypto.subtle.sign(
+  const sigBuf = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     key,
     enc.encode(sigInput),
   );
+  const sig = new Uint8Array(sigBuf);
+  console.log("[send-push] sig length:", sig.length, "first bytes:", sig[0], sig[1]);
 
-  return `${sigInput}.${b64url(sig)}`;
+  // JWT requires IEEE P1363 (r||s, 64 bytes). If Deno returns DER, convert.
+  const finalSig = sig.length === 64 ? sig : derToP1363(sig);
+  return `${sigInput}.${b64url(finalSig)}`;
 }
 
 // ── aes128gcm payload encryption (RFC 8291) ───────────────────────────────────
