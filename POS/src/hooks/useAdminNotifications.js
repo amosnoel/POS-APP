@@ -40,6 +40,7 @@ async function registerPush() {
 
   const subJson = sub.toJSON();
   const endpoint = subJson.endpoint;
+  const sub_keys = subJson.keys ?? null;
 
   if (!endpoint) {
     throw new Error(`Subscription e pavlefshme: endpoint mungon`);
@@ -47,7 +48,7 @@ async function registerPush() {
 
   const { error } = await supabase
     .from("push_subscriptions")
-    .upsert({ endpoint }, { onConflict: "endpoint" });
+    .upsert({ endpoint, sub_keys }, { onConflict: "endpoint" });
 
   if (error) {
     throw new Error(`Ruajtja dështoi: ${error.message} (code: ${error.code})`);
