@@ -7,6 +7,8 @@ const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY")!.trim()
   .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const CONTACT = "mailto:admin@posapp.local";
 
+console.log("[send-push] VAPID public key (first 20):", VAPID_PUBLIC_KEY.slice(0, 20));
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -162,7 +164,7 @@ async function sendPush(
   const res = await fetch(endpoint, { method: "POST", headers, body });
   if (res.status !== 201) {
     const text = await res.text().catch(() => "");
-    console.error("[send-push] Apple response:", res.status, text);
+    console.log("[send-push] Apple response:", res.status, text);
   }
   return res.status;
 }
