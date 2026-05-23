@@ -97,7 +97,9 @@ async function vapidJwt(audience: string): Promise<string> {
 
   // JWT requires IEEE P1363 (r||s, 64 bytes). If Deno returns DER, convert.
   const finalSig = sig.length === 64 ? sig : derToP1363(sig);
-  return `${sigInput}.${b64url(finalSig)}`;
+  const jwt = `${sigInput}.${b64url(finalSig)}`;
+  console.log("[send-push] JWT:", jwt);
+  return jwt;
 }
 
 // ── aes128gcm payload encryption (RFC 8291) ───────────────────────────────────
