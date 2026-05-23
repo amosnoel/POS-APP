@@ -158,6 +158,7 @@ async function sendPush(
     headers["Content-Length"] = "0";
   }
 
+  console.log("[send-push] Authorization:", headers["Authorization"].slice(0, 80));
   const res = await fetch(endpoint, { method: "POST", headers, body });
   if (res.status !== 201) {
     const text = await res.text().catch(() => "");
