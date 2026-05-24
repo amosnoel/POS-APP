@@ -5,7 +5,7 @@ import {
 } from "@mui/material";
 import { Visibility, VisibilityOff, LoginOutlined } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
-import { loginUser } from "../services/api";
+import { loginUser, getOrOpenStoreTurn } from "../services/api";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -29,8 +29,21 @@ export default function LoginPage() {
       localStorage.setItem("name", user.Name);
       localStorage.setItem("ID", user.ID);
       localStorage.setItem("StoreID", user.StoreID ?? "");
-      if (user.TurnID) localStorage.setItem("Turn", user.TurnID);
-      else localStorage.removeItem("Turn");
+      // Join existing store turn (or open one if none exists), deduplicating any
+      // per-user turns the login RPC may have created.
+      if (user.StoreID) {
+        try {
+          const storeTurn = await getOrOpenStoreTurn(user.StoreID, user.ID);
+          if (storeTurn?.TurnID) localStorage.setItem("Turn", storeTurn.TurnID);
+          else localStorage.removeItem("Turn");
+        } catch {
+          if (user.TurnID) localStorage.setItem("Turn", user.TurnID);
+          else localStorage.removeItem("Turn");
+        }
+      } else {
+        if (user.TurnID) localStorage.setItem("Turn", user.TurnID);
+        else localStorage.removeItem("Turn");
+      }
       setTimeout(() => navigate("/"), 300);
     } catch (err) {
       setError(err.message || "Gabim gjatë hyrjes. Provoni përsëri.");

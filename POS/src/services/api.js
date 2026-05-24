@@ -451,7 +451,7 @@ export async function getCurrentTurn(userId) {
     .limit(1)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return data; // null if no open turn
+  return data;
 }
 
 export async function getAllTurns(userId) {
@@ -471,6 +471,70 @@ export async function closeTurn(userId) {
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
   return data;
+}
+
+// ─── STORE-LEVEL SHARED TURNS ────────────────────────────────────────────────
+
+export async function getOpenStoreTurn(storeId) {
+  const { data, error } = await supabase
+    .from("sales_turns")
+    .select('*, stores("StoreName")')
+    .eq('"StoreID"', storeId)
+    .is('"ClosedAt"', null)
+    .order('"OpenedAt"', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function getOrOpenStoreTurn(storeId, userId) {
+  const { data, error } = await supabase.rpc("get_or_open_store_turn", {
+    p_store_id: parseInt(storeId),
+    p_user_id:  parseInt(userId),
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function closeStoreTurn(storeId) {
+  const { data, error } = await supabase.rpc("close_store_turn", {
+    p_store_id: parseInt(storeId),
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function getStoreTurns(storeId) {
+  return throwOnError(
+    await supabase
+      .from("sales_turns")
+      .select('*, stores("StoreName")')
+      .eq('"StoreID"', storeId)
+      .order('"OpenedAt"', { ascending: false })
+  );
+}
+
+export async function getAllOpenTurns() {
+  return throwOnError(
+    await supabase
+      .from("sales_turns")
+      .select('*, stores("StoreName")')
+      .is('"ClosedAt"', null)
+      .order('"OpenedAt"', { ascending: false })
+  );
+}
+
+export async function getAllTurnsAdmin() {
+  return throwOnError(
+    await supabase
+      .from("sales_turns")
+      .select('*, stores("StoreName")')
+      .order('"OpenedAt"', { ascending: false })
+      .limit(100)
+  );
 }
 
 export async function getTurnSales(turnId) {

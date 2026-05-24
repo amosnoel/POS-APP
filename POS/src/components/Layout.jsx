@@ -13,7 +13,6 @@ import {
   BarChart, History, EmojiEvents,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
-import { closeTurn } from "../services/api";
 import { useAdminNotifications } from "../hooks/useAdminNotifications";
 import { useColorMode } from "../App";
 import { supabase } from "../lib/supabase";
@@ -375,10 +374,7 @@ export default function Layout({ children }) {
   };
 
   const handleLogout = async () => {
-    try {
-      if (userId) await closeTurn(userId);
-    } catch (_) {}
-    finally {
+    {
       localStorage.removeItem("name");
       localStorage.removeItem("ID");
       localStorage.removeItem("StoreID");

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Box, Card, CardContent, Typography, Button, Chip, CircularProgress } from "@mui/material";
 import { ShoppingCart, Inventory2Outlined, LockOpen, Lock, Add } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
-import { getCurrentTurn, getOrders, getProducts } from "../services/api";
+import { getOpenStoreTurn, getOrders, getProducts } from "../services/api";
 
 function StatCard({ icon, label, value, color, sub }) {
   return (
@@ -37,7 +37,7 @@ export default function AgentHome() {
   useEffect(() => {
     const today = new Date().toDateString();
     Promise.all([
-      getCurrentTurn(userId),
+      getOpenStoreTurn(storeId),
       getProducts(),
       getOrders(),
     ]).then(([t, products, orders]) => {
