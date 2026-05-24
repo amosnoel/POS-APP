@@ -218,6 +218,16 @@ export async function getSupplyProducts(supplierId) {
   );
 }
 
+export async function searchSupplyByImei(imei) {
+  const { data, error } = await supabase
+    .from("supply_products")
+    .select('*, supply("ID","SupplierName","Date","SupplyCurrency","SupplyValue","SupplyStat")')
+    .eq('"IMEI"', imei.trim())
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function paySupplyAmount(supplierId, storeId, amount) {
   const { data, error } = await supabase.rpc("pay_supply_amount", {
     p_supplier_id: supplierId,

@@ -1,5 +1,5 @@
 import {
-  Add, Delete, Download, DownloadForOffline, Inventory2, Payment,
+  Add, Delete, Download, DownloadForOffline, Inventory2, Payment, Search,
 } from "@mui/icons-material";
 import {
   Alert, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
@@ -13,6 +13,7 @@ import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
   addSupply, getSupplyProducts, paySupplyAmount,
   downloadPaidSuppliesExcel, downloadUnpaidSuppliesExcel,
+  searchSupplyByImei,
 } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
@@ -64,6 +65,26 @@ export default function SupplyPage() {
   const [supplierProducts, setSupplierProducts] = useState([]);
 
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
+
+  const [imeiSearch, setImeiSearch] = useState("");
+  const [imeiResult, setImeiResult] = useState(null);
+  const [imeiSearched, setImeiSearched] = useState(false);
+  const [imeiLoading, setImeiLoading] = useState(false);
+
+  const handleImeiSearch = async () => {
+    if (!imeiSearch.trim()) return;
+    setImeiLoading(true);
+    setImeiSearched(false);
+    try {
+      const result = await searchSupplyByImei(imeiSearch);
+      setImeiResult(result);
+    } catch {
+      setImeiResult(null);
+    } finally {
+      setImeiSearched(true);
+      setImeiLoading(false);
+    }
+  };
 
   useEffect(() => {
     Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance()])
@@ -249,6 +270,74 @@ export default function SupplyPage() {
           Furnizim i ri
         </Button>
       </PageHeader>
+
+      {/* IMEI Search */}
+      <Card sx={{ mb: 3 }}>
+        <CardContent>
+          <Typography variant="subtitle2" fontWeight={600} color="text.secondary" mb={1.5}>
+            Kërko produkt me IMEI
+          </Typography>
+          <Box sx={{ display: "flex", gap: 1 }}>
+            <TextField
+              size="small"
+              fullWidth
+              placeholder="Shkruaj IMEI..."
+              value={imeiSearch}
+              onChange={(e) => { setImeiSearch(e.target.value); setImeiSearched(false); }}
+              onKeyDown={(e) => e.key === "Enter" && handleImeiSearch()}
+              inputProps={{ maxLength: 15, style: { fontFamily: "monospace" } }}
+            />
+            <Button variant="contained" startIcon={<Search />} onClick={handleImeiSearch} disabled={!imeiSearch.trim() || imeiLoading}>
+              Kërko
+            </Button>
+          </Box>
+          {imeiSearched && (
+            <Box sx={{ mt: 2 }}>
+              {imeiResult ? (
+                <Box sx={{ p: 2, bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2 }}>
+                  <Typography variant="body2" fontWeight={700} color="#15803d" mb={1}>
+                    Produkti u gjet në Furnizimin #{imeiResult.supply?.ID}
+                  </Typography>
+                  <Grid container spacing={1.5}>
+                    <Grid item xs={6} sm={3}>
+                      <Typography variant="caption" color="text.secondary" display="block">Produkti</Typography>
+                      <Typography variant="body2" fontWeight={600}>{imeiResult.Name}</Typography>
+                    </Grid>
+                    <Grid item xs={6} sm={3}>
+                      <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
+                      <Typography variant="body2" fontWeight={600}>{imeiResult.supply?.SupplierName}</Typography>
+                    </Grid>
+                    <Grid item xs={6} sm={3}>
+                      <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
+                      <Typography variant="body2">{imeiResult.supply?.Date ? new Date(imeiResult.supply.Date).toLocaleDateString("en-GB") : "—"}</Typography>
+                    </Grid>
+                    <Grid item xs={6} sm={3}>
+                      <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
+                      <Chip label={imeiResult.supply?.SupplyStat} size="small" color={STAT_COLOR[imeiResult.supply?.SupplyStat] ?? "default"} variant="outlined" />
+                    </Grid>
+                    <Grid item xs={6} sm={3}>
+                      <Typography variant="caption" color="text.secondary" display="block">Ngjyra</Typography>
+                      <Typography variant="body2">{imeiResult.Color || "—"}</Typography>
+                    </Grid>
+                    <Grid item xs={6} sm={3}>
+                      <Typography variant="caption" color="text.secondary" display="block">Memoria</Typography>
+                      <Typography variant="body2">{imeiResult.Storage || "—"}</Typography>
+                    </Grid>
+                    <Grid item xs={6} sm={3}>
+                      <Typography variant="caption" color="text.secondary" display="block">Çmimi blerjes</Typography>
+                      <Typography variant="body2">{imeiResult.Price} {imeiResult.Currency}</Typography>
+                    </Grid>
+                  </Grid>
+                </Box>
+              ) : (
+                <Box sx={{ p: 2, bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2 }}>
+                  <Typography variant="body2" color="#c2410c">IMEI nuk u gjet në asnjë furnizim.</Typography>
+                </Box>
+              )}
+            </Box>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Balance cards — admin only */}
       {isAdmin && <Grid container spacing={2.5} sx={{ mb: 3 }}>
