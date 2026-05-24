@@ -102,11 +102,14 @@ export default function AdminHome() {
 
         const countByKey = {};
         for (const p of products) {
-          const key = `${p.Name}__${p.Storage ?? ""}__${p.Color ?? ""}__${p.StoreID}`;
+          const key = `${p.Name}__${p.Storage ?? ""}__${p.Color ?? ""}`;
           if (!countByKey[key]) {
-            countByKey[key] = { name: p.Name, storage: p.Storage, color: p.Color, storeId: p.StoreID, count: 0 };
+            countByKey[key] = { name: p.Name, storage: p.Storage, color: p.Color, storeIds: [], count: 0 };
           }
           countByKey[key].count++;
+          if (!countByKey[key].storeIds.includes(p.StoreID)) {
+            countByKey[key].storeIds.push(p.StoreID);
+          }
         }
         const lowStock = Object.values(countByKey).filter((item) => item.count <= 1);
         setLowStockItems(lowStock);
@@ -241,7 +244,7 @@ export default function AdminHome() {
                       {item.name} {item.storage} {item.color}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      {storeMap[item.storeId] ?? `Dyqani ${item.storeId}`}
+                      {item.storeIds.map((id) => storeMap[id] ?? `Dyqani ${id}`).join(", ")}
                     </Typography>
                   </Box>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
