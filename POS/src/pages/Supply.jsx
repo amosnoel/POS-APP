@@ -671,9 +671,10 @@ export default function SupplyPage() {
             </TextField>
             <TextField label="Emri i aksesorit" fullWidth value={newAccessory.name} onChange={(e) => setNewAccessory({ ...newAccessory, name: e.target.value })} />
             <Grid container spacing={1.5}>
-              <Grid item xs={6}><TextField label="Çmimi" type="number" fullWidth value={newAccessory.price} onChange={(e) => setNewAccessory({ ...newAccessory, price: parseFloat(e.target.value) })} /></Grid>
+              <Grid item xs={6}><TextField label="Çmimi blerjes" type="number" fullWidth value={newAccessory.price} onChange={(e) => setNewAccessory({ ...newAccessory, price: parseFloat(e.target.value) })} /></Grid>
+              <Grid item xs={6}><TextField label="Çmimi shitjes" type="number" fullWidth value={newAccessory.salePrice} onChange={(e) => setNewAccessory({ ...newAccessory, salePrice: e.target.value })} /></Grid>
               <Grid item xs={6}><TextField label="Sasia" type="number" fullWidth value={accessoryCount} onChange={(e) => setAccessoryCount(Number(e.target.value))} /></Grid>
-              <Grid item xs={6}><TextField select label="Monedha" fullWidth value={newAccessory.Currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField></Grid>
+              <Grid item xs={6}><TextField select label="Monedha" fullWidth value={newAccessory.Currency} onChange={(e) => setNewAccessory({ ...newAccessory, Currency: e.target.value })}>{CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField></Grid>
               <Grid item xs={6}><TextField label="IMEI (opsionale)" fullWidth value={newAccessory.imei} onChange={(e) => setNewAccessory({ ...newAccessory, imei: e.target.value })} /></Grid>
             </Grid>
             <Button variant="outlined" startIcon={<Add />} onClick={handleAddAccesories} sx={{ alignSelf: "flex-start" }}>
