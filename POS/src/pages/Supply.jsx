@@ -3,7 +3,7 @@ import {
   FileUpload, TableChart,
 } from "@mui/icons-material";
 import {
-  Alert, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
+  Alert, Autocomplete, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
   DialogTitle, IconButton, MenuItem, Snackbar, Tab, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Tabs, TextField,
   Typography, Grid, Chip, CircularProgress,
@@ -16,7 +16,7 @@ import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
   addSupply, getSupplyProducts, paySupplyAmount,
   downloadPaidSuppliesExcel, downloadUnpaidSuppliesExcel,
-  searchSupplyByImei, getOrders, getExpenses,
+  searchSupplyByImei, getOrders, getExpenses, getPhoneModels,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
@@ -84,6 +84,7 @@ export default function SupplyPage() {
   const fileInputRef = useRef(null);
 
   const [exportLoading, setExportLoading] = useState(false);
+  const [phoneModels, setPhoneModels] = useState([]);
 
   const handleImeiSearch = async () => {
     if (!imeiSearch.trim()) return;
@@ -101,9 +102,10 @@ export default function SupplyPage() {
   };
 
   useEffect(() => {
-    Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance()])
-      .then(([s, sup, bal, allBal]) => {
+    Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance(), getPhoneModels()])
+      .then(([s, sup, bal, allBal, models]) => {
         setStores(s); setSupply(sup); setBalance(bal); setALL_Balance(allBal);
+        setPhoneModels(models.sort((a, b) => a.brand.localeCompare(b.brand)));
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -567,7 +569,20 @@ export default function SupplyPage() {
           {formTabValue === 1 && (
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
               {/* Product details */}
-              <TextField label="Emri i produktit *" fullWidth value={newProduct.name} onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })} />
+              <Autocomplete
+                freeSolo
+                options={phoneModels}
+                groupBy={(opt) => opt.brand}
+                getOptionLabel={(opt) => (typeof opt === "string" ? opt : opt.model_name)}
+                inputValue={newProduct.name}
+                onInputChange={(_, val) => setNewProduct((prev) => ({ ...prev, name: val }))}
+                onChange={(_, val) => {
+                  if (val && typeof val === "object") {
+                    setNewProduct((prev) => ({ ...prev, name: val.model_name }));
+                  }
+                }}
+                renderInput={(params) => <TextField {...params} label="Emri i produktit *" fullWidth />}
+              />
               <Grid container spacing={1.5}>
                 <Grid item xs={6}><TextField label="Çmimi blerjes" fullWidth type="number" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: parseFloat(e.target.value) })} /></Grid>
                 <Grid item xs={6}><TextField label="Çmimi shitjes" fullWidth type="number" value={newProduct.sale_price} onChange={(e) => setNewProduct({ ...newProduct, sale_price: parseFloat(e.target.value) })} /></Grid>

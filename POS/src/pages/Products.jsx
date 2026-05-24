@@ -3,10 +3,10 @@ import {
   Table, TableHead, TableRow, TableCell, TableBody, Typography, IconButton,
   Paper, TableContainer, CircularProgress, Button, Dialog, DialogTitle,
   DialogContent, FormControl, InputLabel, Select, MenuItem, DialogActions,
-  Box, Card, CardContent, Chip, Snackbar, Alert,
+  Box, Card, CardContent, Chip, Snackbar, Alert, TextField,
 } from "@mui/material";
 import { ChangeCircle, Download } from "@mui/icons-material";
-import { getProducts, getStores, getSupply, createRequest, downloadStockExcel } from "../services/api";
+import { getProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 export default function ProductsPage() {
@@ -15,15 +15,26 @@ export default function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [stores, setStores] = useState([]);
   const [supplies, setSupplies] = useState([]);
+  const [phoneModels, setPhoneModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [targetProductId, setTargetProductId] = useState("");
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
+  // Filters
+  const [brandFilter, setBrandFilter] = useState("");
+  const [nameFilter, setNameFilter] = useState("");
+  const [imeiFilter, setImeiFilter] = useState("");
+
   useEffect(() => {
-    Promise.all([getProducts(), getStores(), getSupply()])
-      .then(([p, s, sup]) => { setProducts(p); setStores(s); setSupplies(sup); })
+    Promise.all([getProducts(), getStores(), getSupply(), getPhoneModels()])
+      .then(([p, s, sup, models]) => {
+        setProducts(p);
+        setStores(s);
+        setSupplies(sup);
+        setPhoneModels(models);
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -65,21 +76,86 @@ export default function ProductsPage() {
     }
   };
 
+  // Unique brands from phone_models
+  const brands = [...new Set(phoneModels.map((m) => m.brand))].sort();
+
+  // Model names for the selected brand (for matching)
+  const brandModelNames = brandFilter
+    ? new Set(phoneModels.filter((m) => m.brand === brandFilter).map((m) => m.model_name))
+    : null;
+
+  const applyFilters = (list) =>
+    list.filter((p) => {
+      const brandMatch = !brandFilter || brandModelNames.has(p.Name);
+      const nameMatch = !nameFilter || p.Name?.toLowerCase().includes(nameFilter.toLowerCase());
+      const imeiMatch = !imeiFilter || p.IMEI?.toLowerCase().includes(imeiFilter.toLowerCase());
+      return brandMatch && nameMatch && imeiMatch;
+    });
+
+  const visibleStores = isAdmin ? stores : stores.filter((s) => String(s.StoreID) === String(myStoreId));
+  const anyFilterActive = brandFilter || nameFilter || imeiFilter;
+
+  const totalVisible = visibleStores.reduce(
+    (sum, store) => sum + applyFilters(products.filter((p) => p.StoreID === store.StoreID)).length,
+    0
+  );
+
   return (
     <Box>
-      <PageHeader title="Produktet" subtitle={`${isAdmin ? products.length : products.filter((p) => String(p.StoreID) === String(myStoreId)).length} produkte gjithsej`}>
+      <PageHeader
+        title="Produktet"
+        subtitle={`${totalVisible} produkte${anyFilterActive ? " (filtruara)" : " gjithsej"}`}
+      >
         <Button variant="outlined" startIcon={<Download />} onClick={handleDownloadStock}>
           Shkarko Stokun
         </Button>
       </PageHeader>
+
+      {/* Filter bar */}
+      <Card sx={{ mb: 2 }}>
+        <CardContent>
+          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+            <TextField
+              label="Marka" select value={brandFilter}
+              onChange={(e) => setBrandFilter(e.target.value)}
+              sx={{ flex: "1 1 140px" }}
+            >
+              <MenuItem value="">Të gjitha markat</MenuItem>
+              {brands.map((b) => <MenuItem key={b} value={b}>{b}</MenuItem>)}
+            </TextField>
+            <TextField
+              label="Kërko sipas modelit"
+              value={nameFilter}
+              onChange={(e) => setNameFilter(e.target.value)}
+              sx={{ flex: "2 1 180px" }}
+            />
+            <TextField
+              label="Kërko sipas IMEI"
+              value={imeiFilter}
+              onChange={(e) => setImeiFilter(e.target.value)}
+              sx={{ flex: "2 1 180px", "& input": { fontFamily: "monospace" } }}
+              inputProps={{ maxLength: 15 }}
+            />
+            {anyFilterActive && (
+              <Button
+                variant="outlined" color="inherit"
+                onClick={() => { setBrandFilter(""); setNameFilter(""); setImeiFilter(""); }}
+                sx={{ height: 40 }}
+              >
+                Pastro
+              </Button>
+            )}
+          </Box>
+        </CardContent>
+      </Card>
 
       {loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
           <CircularProgress />
         </Box>
       ) : (
-        (isAdmin ? stores : stores.filter((s) => String(s.StoreID) === String(myStoreId))).map((store) => {
-          const filtered = products.filter((p) => p.StoreID === store.StoreID);
+        visibleStores.map((store) => {
+          const filtered = applyFilters(products.filter((p) => p.StoreID === store.StoreID));
           return (
             <Box key={store.StoreID} sx={{ mb: 3 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
@@ -96,6 +172,7 @@ export default function ProductsPage() {
                         <TableRow>
                           <TableCell>NR</TableCell>
                           <TableCell>Emri</TableCell>
+                          <TableCell sx={{ fontFamily: "monospace" }}>IMEI</TableCell>
                           <TableCell>Çmimi</TableCell>
                           <TableCell>Ngjyra</TableCell>
                           <TableCell>Memoria</TableCell>
@@ -108,6 +185,9 @@ export default function ProductsPage() {
                           <TableRow key={product.ID}>
                             <TableCell sx={{ color: "text.secondary" }}>{product.ID}</TableCell>
                             <TableCell sx={{ fontWeight: 500 }}>{product.Name}</TableCell>
+                            <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>
+                              {product.IMEI || "—"}
+                            </TableCell>
                             <TableCell>{product.Price} {product.Currency}</TableCell>
                             <TableCell>{product.Color || "—"}</TableCell>
                             <TableCell>{product.Storage || "—"}</TableCell>
@@ -128,8 +208,8 @@ export default function ProductsPage() {
                         ))}
                         {filtered.length === 0 && (
                           <TableRow>
-                            <TableCell colSpan={7} align="center" sx={{ py: 3, color: "text.secondary" }}>
-                              Nuk ka produkte në këtë dyqan.
+                            <TableCell colSpan={8} align="center" sx={{ py: 3, color: "text.secondary" }}>
+                              {anyFilterActive ? "Nuk ka produkte që përputhen me filtrat." : "Nuk ka produkte në këtë dyqan."}
                             </TableCell>
                           </TableRow>
                         )}
