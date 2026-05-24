@@ -1,20 +1,24 @@
 import {
   Add, Delete, Download, DownloadForOffline, Inventory2, Payment, Search,
+  FileUpload, TableChart,
 } from "@mui/icons-material";
 import {
   Alert, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
   DialogTitle, IconButton, MenuItem, Snackbar, Tab, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Tabs, TextField,
-  Typography, Grid, Chip,
+  Typography, Grid, Chip, CircularProgress,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import jsPDF from "jspdf";
+import * as XLSX from "xlsx";
+import dayjs from "dayjs";
 import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
   addSupply, getSupplyProducts, paySupplyAmount,
   downloadPaidSuppliesExcel, downloadUnpaidSuppliesExcel,
-  searchSupplyByImei,
+  searchSupplyByImei, getOrders, getExpenses,
 } from "../services/api";
+import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
 
 const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "ALL"];
@@ -70,6 +74,16 @@ export default function SupplyPage() {
   const [imeiResult, setImeiResult] = useState(null);
   const [imeiSearched, setImeiSearched] = useState(false);
   const [imeiLoading, setImeiLoading] = useState(false);
+
+  const [importOpen, setImportOpen] = useState(false);
+  const [importRows, setImportRows] = useState([]);
+  const [importSupplierName, setImportSupplierName] = useState("");
+  const [importStore, setImportStore] = useState(storeId ?? 0);
+  const [importCurrency, setImportCurrency] = useState("EUR");
+  const [importLoading, setImportLoading] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const [exportLoading, setExportLoading] = useState(false);
 
   const handleImeiSearch = async () => {
     if (!imeiSearch.trim()) return;
@@ -171,6 +185,94 @@ export default function SupplyPage() {
     }
   };
 
+  const handleFileImport = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const wb = XLSX.read(evt.target.result, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(ws, { defval: "" });
+      const rows = json.map((r) => ({
+        Name: String(r["Name"] ?? r["Emri"] ?? ""),
+        Price: parseFloat(r["Price"] ?? r["Çmimi"] ?? 0) || 0,
+        SalePrice: parseFloat(r["SalePrice"] ?? r["ÇmimiShitjes"] ?? 0) || 0,
+        Currency: String(r["Currency"] ?? r["Monedha"] ?? "EUR"),
+        Color: String(r["Color"] ?? r["Ngjyra"] ?? ""),
+        Storage: String(r["Storage"] ?? r["Memoria"] ?? ""),
+        IMEI: String(r["IMEI"] ?? ""),
+      }));
+      setImportRows(rows);
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = "";
+  };
+
+  const handleConfirmImport = async () => {
+    if (!importSupplierName.trim() || importRows.length === 0) return;
+    const validRows = importRows.filter((r) => r.Name && r.IMEI);
+    if (validRows.length === 0) return;
+    setImportLoading(true);
+    try {
+      await addSupply({
+        supplierName: importSupplierName,
+        supplyCurrency: importCurrency,
+        storeSupplied: importStore,
+        products: validRows.map((r) => ({
+          name: r.Name,
+          price: r.Price,
+          sale_price: r.SalePrice,
+          currency: r.Currency || importCurrency,
+          color: r.Color,
+          storage: r.Storage,
+          imei: r.IMEI,
+        })),
+        turnId,
+      });
+      setSnackbar({ open: true, message: "Importimi u krye me sukses!", severity: "success" });
+      setImportOpen(false);
+      setImportRows([]);
+      setImportSupplierName("");
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (err) {
+      setSnackbar({ open: true, message: "Gabim gjatë importimit: " + err.message, severity: "error" });
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const handleExportAll = async () => {
+    setExportLoading(true);
+    try {
+      const [supplyData, ordersData, expensesData] = await Promise.all([
+        getSupply(),
+        getOrders(),
+        getExpenses(),
+      ]);
+      const { data: supplyProductsData } = await supabase.from("supply_products").select("*");
+
+      const wb = XLSX.utils.book_new();
+
+      const supplyWs = XLSX.utils.json_to_sheet(supplyData.length ? supplyData : [{}]);
+      XLSX.utils.book_append_sheet(wb, supplyWs, "Furnizime");
+
+      const ordersWs = XLSX.utils.json_to_sheet(ordersData.length ? ordersData : [{}]);
+      XLSX.utils.book_append_sheet(wb, ordersWs, "Porosi");
+
+      const spWs = XLSX.utils.json_to_sheet((supplyProductsData ?? []).length ? supplyProductsData : [{}]);
+      XLSX.utils.book_append_sheet(wb, spWs, "Produkte Furnizimi");
+
+      const expWs = XLSX.utils.json_to_sheet(expensesData.length ? expensesData : [{}]);
+      XLSX.utils.book_append_sheet(wb, expWs, "Shpenzime");
+
+      XLSX.writeFile(wb, `pos_export_${dayjs().format("YYYY-MM-DD")}.xlsx`);
+    } catch (err) {
+      setSnackbar({ open: true, message: "Gabim gjatë eksportimit: " + err.message, severity: "error" });
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
   const fetchSupplyProducts = async (id) => {
     try {
       const data = await getSupplyProducts(id);
@@ -261,8 +363,21 @@ export default function SupplyPage() {
             <Button variant="outlined" size="small" color="error" startIcon={<Download />} onClick={handleDownloadAllInvoices}>
               Të gjitha faturat
             </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              color="success"
+              startIcon={exportLoading ? <CircularProgress size={14} /> : <TableChart />}
+              onClick={handleExportAll}
+              disabled={exportLoading}
+            >
+              Eksporto Gjithçka
+            </Button>
           </>
         )}
+        <Button variant="outlined" startIcon={<FileUpload />} onClick={() => setImportOpen(true)}>
+          Import CSV
+        </Button>
         <Button variant="contained" startIcon={<Inventory2 />} onClick={() => setAddAccessoriesOpen(true)}>
           Aksesorë
         </Button>
@@ -270,6 +385,8 @@ export default function SupplyPage() {
           Furnizim i ri
         </Button>
       </PageHeader>
+
+      <input type="file" accept=".xlsx,.csv" ref={fileInputRef} style={{ display: "none" }} onChange={handleFileImport} />
 
       {/* IMEI Search */}
       <Card sx={{ mb: 3 }}>
@@ -698,6 +815,119 @@ export default function SupplyPage() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setSupplierProductsModalOpen(false)} variant="outlined">Mbyll</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Import CSV Dialog */}
+      <Dialog open={importOpen} onClose={() => { setImportOpen(false); setImportRows([]); }} fullWidth maxWidth="lg">
+        <DialogTitle sx={{ fontWeight: 600 }}>Import CSV / Excel</DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 1 }}>
+            <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+              <TextField
+                label="Emri i furnitorit *"
+                value={importSupplierName}
+                onChange={(e) => setImportSupplierName(e.target.value)}
+                sx={{ flex: "1 1 200px" }}
+              />
+              <TextField
+                select
+                label="Monedha"
+                value={importCurrency}
+                onChange={(e) => setImportCurrency(e.target.value)}
+                sx={{ flex: "0 0 120px" }}
+              >
+                {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+              </TextField>
+              <TextField
+                select
+                label="Dyqani"
+                value={importStore}
+                onChange={(e) => isAdmin && setImportStore(e.target.value)}
+                inputProps={{ readOnly: !isAdmin }}
+                sx={{ flex: "1 1 160px" }}
+              >
+                {(isAdmin ? stores : stores.filter((st) => String(st.StoreID) === String(storeId))).map((st) => (
+                  <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>
+                ))}
+              </TextField>
+              <Button
+                variant="outlined"
+                startIcon={<FileUpload />}
+                onClick={() => fileInputRef.current?.click()}
+                sx={{ alignSelf: "center" }}
+              >
+                Zgjidh skedarin
+              </Button>
+            </Box>
+            <Typography variant="caption" color="text.secondary">
+              Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, IMEI (një rresht për produkt/IMEI)
+            </Typography>
+            {importRows.length > 0 && (
+              <TableContainer sx={{ maxHeight: 400, border: "1px solid #e2e8f0", borderRadius: 2 }}>
+                <Table size="small" stickyHeader>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>#</TableCell>
+                      <TableCell>Emri</TableCell>
+                      <TableCell>IMEI</TableCell>
+                      <TableCell>Çmimi</TableCell>
+                      <TableCell>Shitja</TableCell>
+                      <TableCell>Monedha</TableCell>
+                      <TableCell>Ngjyra</TableCell>
+                      <TableCell>Memoria</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {importRows.map((row, i) => {
+                      const invalid = !row.Name || !row.IMEI;
+                      return (
+                        <TableRow key={i} sx={invalid ? { bgcolor: "#fff7ed" } : {}}>
+                          <TableCell sx={{ color: "text.secondary" }}>{i + 1}</TableCell>
+                          <TableCell sx={{ fontWeight: 500, color: !row.Name ? "error.main" : "inherit" }}>
+                            {row.Name || "—"}
+                          </TableCell>
+                          <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: !row.IMEI ? "error.main" : "text.secondary" }}>
+                            {row.IMEI || "Mungon"}
+                          </TableCell>
+                          <TableCell>{row.Price}</TableCell>
+                          <TableCell>{row.SalePrice}</TableCell>
+                          <TableCell>{row.Currency}</TableCell>
+                          <TableCell>{row.Color}</TableCell>
+                          <TableCell>{row.Storage}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+            {importRows.length > 0 && (
+              <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
+                <Chip label={`${importRows.length} rreshta total`} size="small" />
+                <Chip
+                  label={`${importRows.filter((r) => r.Name && r.IMEI).length} të vlefshëm`}
+                  size="small"
+                  color="success"
+                />
+                {importRows.some((r) => !r.Name || !r.IMEI) && (
+                  <Chip label={`${importRows.filter((r) => !r.Name || !r.IMEI).length} me gabime (do të kalohen)`} size="small" color="warning" />
+                )}
+              </Box>
+            )}
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => { setImportOpen(false); setImportRows([]); }} color="inherit">Anulo</Button>
+          <Button
+            variant="contained"
+            color="success"
+            onClick={handleConfirmImport}
+            disabled={importLoading || importRows.filter((r) => r.Name && r.IMEI).length === 0 || !importSupplierName.trim()}
+            startIcon={importLoading ? <CircularProgress size={14} /> : undefined}
+          >
+            Konfirmo Importin ({importRows.filter((r) => r.Name && r.IMEI).length} produkte)
+          </Button>
         </DialogActions>
       </Dialog>
 

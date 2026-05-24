@@ -6,9 +6,11 @@ import {
 } from "@mui/material";
 import {
   LockOpen, Lock, ShoppingCart, LocalShipping,
-  ExpandMore, ExpandLess,
+  ExpandMore, ExpandLess, PictureAsPdf,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import { getCurrentTurn, getAllTurns, closeTurn, getTurnSales, getTurnSupplies } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
@@ -34,6 +36,78 @@ const TurnHistoryRow = ({ turn, index }) => {
       setDetails({ orders: o, supplies: s });
     } catch { setDetails({ orders: [], supplies: [] }); }
     finally { setLoading(false); }
+  };
+
+  const handleZReport = () => {
+    if (!details) return;
+    const doc = new jsPDF();
+    const storeName = turn.stores?.StoreName ?? `Dyqani #${turn.StoreID}`;
+
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text(`Raport Z - Turn #${index + 1} - ${storeName}`, 14, 20);
+
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Hapur: ${new Date(turn.OpenedAt).toLocaleString("en-GB")}`, 14, 32);
+    if (turn.ClosedAt) {
+      doc.text(`Mbyllur: ${new Date(turn.ClosedAt).toLocaleString("en-GB")}`, 14, 40);
+    }
+    doc.text(`Balanca EUR: € ${turn.Balance}`, 14, 50);
+    doc.text(`Balanca ALL: ${turn.ALL_Balance} L`, 14, 58);
+
+    let currentY = 68;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.text(`Shitjet (${details.orders.length})`, 14, currentY);
+    currentY += 4;
+
+    autoTable(doc, {
+      startY: currentY,
+      head: [["Klienti", "Produktet", "Paguar", "Monedha", "Statusi"]],
+      body: details.orders.map((o) => [
+        o.ClientName || "—",
+        (o.Products ?? []).join(", ") || "—",
+        String(o.AmountPaid ?? ""),
+        o.Currency || "",
+        o.Status || "",
+      ]),
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [37, 99, 235] },
+    });
+
+    currentY = doc.lastAutoTable.finalY + 10;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.text(`Furnizimet (${details.supplies.length})`, 14, currentY);
+    currentY += 4;
+
+    autoTable(doc, {
+      startY: currentY,
+      head: [["Furnitori", "Produktet", "Vlera", "Monedha"]],
+      body: details.supplies.map((s) => [
+        s.SupplierName || "—",
+        (s.Products ?? []).join(", ") || "—",
+        String(s.SupplyValue ?? ""),
+        s.SupplyCurrency || "",
+      ]),
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [220, 38, 38] },
+    });
+
+    currentY = doc.lastAutoTable.finalY + 12;
+
+    const totalEUR = details.orders.filter((o) => o.Currency === "EUR").reduce((s, o) => s + (parseFloat(o.AmountPaid) || 0), 0);
+    const totalALL = details.orders.filter((o) => o.Currency === "ALL").reduce((s, o) => s + (parseFloat(o.AmountPaid) || 0), 0);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text(`Total EUR: € ${totalEUR.toFixed(2)}`, 14, currentY);
+    doc.text(`Total ALL: ${totalALL.toFixed(2)} L`, 14, currentY + 8);
+
+    doc.save(`raport_z_turn_${index + 1}.pdf`);
   };
 
   return (
@@ -88,83 +162,98 @@ const TurnHistoryRow = ({ turn, index }) => {
             <CircularProgress size={24} />
           </Box>
         ) : details && (
-          <Box sx={{ display: "flex", gap: 0, flexWrap: "wrap" }}>
-            {/* Sales */}
-            <Box sx={{ flex: "1 1 300px", borderRight: "1px solid #f1f5f9" }}>
-              <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "#f8fafc" }}>
-                <ShoppingCart fontSize="small" color="success" />
-                <Typography fontWeight={600} fontSize={13}>Shitjet ({details.orders.length})</Typography>
-              </Box>
-              {details.orders.length === 0 ? (
-                <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shitje.</Typography>
-              ) : (
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Klienti</TableCell>
-                      <TableCell>Produktet</TableCell>
-                      <TableCell align="right">Paguar</TableCell>
-                      <TableCell align="right">Statusi</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {details.orders.map((o, i) => (
-                      <TableRow key={i}>
-                        <TableCell sx={{ fontWeight: 500 }}>{o.ClientName || "—"}</TableCell>
-                        <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>
-                          {o.Products?.join(", ") || "—"}
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
-                          {o.AmountPaid} {o.Currency}
-                        </TableCell>
-                        <TableCell align="right">
-                          <Chip
-                            label={o.Status}
-                            size="small"
-                            color={o.Status === "Paid" ? "success" : o.Status === "Partial" ? "info" : "warning"}
-                            variant="outlined"
-                          />
-                        </TableCell>
+          <Box>
+            <Box sx={{ display: "flex", gap: 0, flexWrap: "wrap" }}>
+              {/* Sales */}
+              <Box sx={{ flex: "1 1 300px", borderRight: "1px solid #f1f5f9" }}>
+                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "#f8fafc" }}>
+                  <ShoppingCart fontSize="small" color="success" />
+                  <Typography fontWeight={600} fontSize={13}>Shitjet ({details.orders.length})</Typography>
+                </Box>
+                {details.orders.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shitje.</Typography>
+                ) : (
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Klienti</TableCell>
+                        <TableCell>Produktet</TableCell>
+                        <TableCell align="right">Paguar</TableCell>
+                        <TableCell align="right">Statusi</TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </Box>
+                    </TableHead>
+                    <TableBody>
+                      {details.orders.map((o, i) => (
+                        <TableRow key={i}>
+                          <TableCell sx={{ fontWeight: 500 }}>{o.ClientName || "—"}</TableCell>
+                          <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>
+                            {o.Products?.join(", ") || "—"}
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
+                            {o.AmountPaid} {o.Currency}
+                          </TableCell>
+                          <TableCell align="right">
+                            <Chip
+                              label={o.Status}
+                              size="small"
+                              color={o.Status === "Paid" ? "success" : o.Status === "Partial" ? "info" : "warning"}
+                              variant="outlined"
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </Box>
 
-            {/* Supplies */}
-            <Box sx={{ flex: "1 1 280px" }}>
-              <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "#f8fafc" }}>
-                <LocalShipping fontSize="small" color="error" />
-                <Typography fontWeight={600} fontSize={13}>Blerjet ({details.supplies.length})</Typography>
-              </Box>
-              {details.supplies.length === 0 ? (
-                <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka blerje.</Typography>
-              ) : (
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Furnitori</TableCell>
-                      <TableCell>Produktet</TableCell>
-                      <TableCell align="right">Vlera</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {details.supplies.map((s, i) => (
-                      <TableRow key={i}>
-                        <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName || "—"}</TableCell>
-                        <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>
-                          {s.Products?.join(", ") || "—"}
-                        </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 600, color: "error.main" }}>
-                          -{s.SupplyValue} {s.SupplyCurrency}
-                        </TableCell>
+              {/* Supplies */}
+              <Box sx={{ flex: "1 1 280px" }}>
+                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "#f8fafc" }}>
+                  <LocalShipping fontSize="small" color="error" />
+                  <Typography fontWeight={600} fontSize={13}>Blerjet ({details.supplies.length})</Typography>
+                </Box>
+                {details.supplies.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka blerje.</Typography>
+                ) : (
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Furnitori</TableCell>
+                        <TableCell>Produktet</TableCell>
+                        <TableCell align="right">Vlera</TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+                    </TableHead>
+                    <TableBody>
+                      {details.supplies.map((s, i) => (
+                        <TableRow key={i}>
+                          <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName || "—"}</TableCell>
+                          <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>
+                            {s.Products?.join(", ") || "—"}
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, color: "error.main" }}>
+                            -{s.SupplyValue} {s.SupplyCurrency}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </Box>
             </Box>
+            {turn.ClosedAt && (
+              <Box sx={{ px: 2.5, py: 2, borderTop: "1px solid #f1f5f9", display: "flex", justifyContent: "flex-end" }}>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  startIcon={<PictureAsPdf />}
+                  onClick={handleZReport}
+                >
+                  Shkarko Raportin Z
+                </Button>
+              </Box>
+            )}
           </Box>
         )}
       </Collapse>

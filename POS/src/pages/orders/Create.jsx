@@ -13,6 +13,7 @@ import { useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { getProducts, createOrder } from "../../services/api";
+import { supabase } from "../../lib/supabase";
 import PageHeader from "../../components/PageHeader";
 
 export default function CreateOrder() {
@@ -39,6 +40,9 @@ export default function CreateOrder() {
   const [exchangeProductStorage, setExchangeProductStorage] = useState("");
   const [exchangeProductSalePrice, setExchangeProductSalePrice] = useState("");
   const [exchangeProductImei, setExchangeProductImei] = useState("");
+  const [customers, setCustomers] = useState([]);
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [discounts, setDiscounts] = useState({});
 
   const showSnackbar = (msg, severity = "info") => setSnackbar({ open: true, message: msg, severity });
 
@@ -47,10 +51,17 @@ export default function CreateOrder() {
     getProducts()
       .then((all) => setProducts(all.filter((p) => String(p.StoreID) === String(storeId))))
       .catch(() => showSnackbar("Gabim gjatë ngarkimit të produkteve.", "error"));
+    supabase.from("customers").select("*").order('"ID"').then(({ data }) => {
+      if (data) setCustomers(data);
+    });
   }, []);
 
   const calculateTotal = () => {
-    const base = selectedProducts.reduce((acc, p) => acc + (parseFloat(customPrices[p.ID]) || 0), 0);
+    const base = selectedProducts.reduce((acc, p) => {
+      const price = parseFloat(customPrices[p.ID]) || 0;
+      const disc = parseFloat(discounts[p.ID]) || 0;
+      return acc + price * (1 - disc / 100);
+    }, 0);
     return paymentMethod === "Card" ? base * 1.03 : base;
   };
 
@@ -74,6 +85,7 @@ export default function CreateOrder() {
   const handleDeleteProduct = (productId) => {
     setSelectedProducts((prev) => prev.filter((p) => p.ID !== productId));
     setCustomPrices((prev) => { const u = { ...prev }; delete u[productId]; return u; });
+    setDiscounts((prev) => { const u = { ...prev }; delete u[productId]; return u; });
   };
 
   const validateOrder = () => {
@@ -107,17 +119,23 @@ export default function CreateOrder() {
         Type: exchangeType,
         AmountPaid: paid,
         Status: paid >= total ? "Paid" : paid > 0 ? "Partial" : "Unpaid",
-        OrderItems: selectedProducts.map((p) => ({
-          ProductID:   p.ID,
-          Price:       customPrices[p.ID],
-          ProductName: p.Name,
-          Color:       p.Color,
-          Storage:     p.Storage,
-          IMEI:        p.IMEI ?? null,
-          Currency:    p.Currency,
-          SalePrice:   p.SalePrice,
-          SupplierID:  p.SupplierID ?? null,
-        })),
+        OrderItems: selectedProducts.map((p) => {
+          const basePrice = parseFloat(customPrices[p.ID]) || 0;
+          const disc = parseFloat(discounts[p.ID]) || 0;
+          const finalPrice = basePrice * (1 - disc / 100);
+          return {
+            ProductID:   p.ID,
+            Price:       finalPrice.toFixed(2),
+            ProductName: p.Name,
+            Color:       p.Color,
+            Storage:     p.Storage,
+            IMEI:        p.IMEI ?? null,
+            Currency:    p.Currency,
+            SalePrice:   p.SalePrice,
+            SupplierID:  p.SupplierID ?? null,
+            DiscountPercent: disc,
+          };
+        }),
         ExchangedProducts: exchangedProducts.map((p) => ({
           ProductName: p.name,
           Quantity: p.quantity,
@@ -300,37 +318,70 @@ export default function CreateOrder() {
                       <TableCell>Emri</TableCell>
                       <TableCell>Memoria</TableCell>
                       <TableCell>Çmimi ({currency})</TableCell>
+                      <TableCell>Zbritje %</TableCell>
+                      <TableCell>Çmimi Final</TableCell>
                       <TableCell />
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {selectedProducts.map((product) => (
-                      <TableRow key={product.ID}>
-                        <TableCell sx={{ fontWeight: 500 }}>
-                          {product.Name}
-                          {product.Currency !== currency && (
-                            <Typography variant="caption" color="text.secondary" display="block">
-                              Lista: {product.SalePrice} {product.Currency}
-                            </Typography>
-                          )}
-                        </TableCell>
-                        <TableCell>{product.Storage}</TableCell>
-                        <TableCell>
-                          <TextField
-                            type="number" size="small"
-                            value={customPrices[product.ID] ?? ""}
-                            onChange={(e) => setCustomPrices((prev) => ({ ...prev, [product.ID]: e.target.value }))}
-                            placeholder={product.Currency !== currency ? `në ${currency}` : ""}
-                            sx={{ width: 110 }}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <IconButton size="small" color="error" onClick={() => handleDeleteProduct(product.ID)}>
-                            <Delete fontSize="small" />
-                          </IconButton>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {selectedProducts.map((product) => {
+                      const basePrice = parseFloat(customPrices[product.ID]) || 0;
+                      const disc = parseFloat(discounts[product.ID]) || 0;
+                      const finalPrice = basePrice * (1 - disc / 100);
+                      return (
+                        <TableRow key={product.ID}>
+                          <TableCell sx={{ fontWeight: 500 }}>
+                            {product.Name}
+                            {product.Currency !== currency && (
+                              <Typography variant="caption" color="text.secondary" display="block">
+                                Lista: {product.SalePrice} {product.Currency}
+                              </Typography>
+                            )}
+                          </TableCell>
+                          <TableCell>{product.Storage}</TableCell>
+                          <TableCell>
+                            <TextField
+                              type="number" size="small"
+                              value={customPrices[product.ID] ?? ""}
+                              onChange={(e) => setCustomPrices((prev) => ({ ...prev, [product.ID]: e.target.value }))}
+                              placeholder={product.Currency !== currency ? `në ${currency}` : ""}
+                              sx={{ width: 90 }}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <TextField
+                              type="number" size="small"
+                              value={discounts[product.ID] ?? 0}
+                              onChange={(e) => {
+                                const v = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                                setDiscounts((prev) => ({ ...prev, [product.ID]: v }));
+                              }}
+                              inputProps={{ min: 0, max: 100, step: 1 }}
+                              sx={{ width: 70 }}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            {disc > 0 ? (
+                              <Box>
+                                <Typography variant="body2" fontWeight={600} color="success.main">
+                                  {finalPrice.toFixed(2)}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ textDecoration: "line-through" }}>
+                                  {basePrice.toFixed(2)}
+                                </Typography>
+                              </Box>
+                            ) : (
+                              <Typography variant="body2">{basePrice.toFixed(2)}</Typography>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <IconButton size="small" color="error" onClick={() => handleDeleteProduct(product.ID)}>
+                              <Delete fontSize="small" />
+                            </IconButton>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </TableContainer>
@@ -365,8 +416,28 @@ export default function CreateOrder() {
           <Paper sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={600} mb={2}>Konfigurimet</Typography>
             <TextField
+              select
+              fullWidth
+              label="Klienti ekzistues"
+              value={selectedCustomerId}
+              onChange={(e) => {
+                const id = e.target.value;
+                setSelectedCustomerId(id);
+                if (id) {
+                  const found = customers.find((c) => String(c.ID) === String(id));
+                  if (found) setClientName(found.Name);
+                }
+              }}
+              sx={{ mb: 1.5 }}
+            >
+              <MenuItem value="">— Pa klient —</MenuItem>
+              {customers.map((c) => (
+                <MenuItem key={c.ID} value={c.ID}>{c.Name}{c.Phone ? ` · ${c.Phone}` : ""}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
               fullWidth label="Emri i klientit" value={clientName}
-              onChange={(e) => setClientName(e.target.value)}
+              onChange={(e) => { setClientName(e.target.value); setSelectedCustomerId(""); }}
               sx={{ mb: 2 }}
               error={!clientName.trim() && selectedProducts.length > 0}
             />

@@ -1,6 +1,20 @@
 import { supabase } from "../lib/supabase";
 import * as XLSX from "xlsx";
 
+// ─── AUDIT LOG ────────────────────────────────────────────────────────────────
+
+export async function logAudit(action, entity, entityId, details = {}) {
+  const userId = parseInt(localStorage.getItem("ID")) || null;
+  await supabase.from("audit_log").insert({
+    UserID: userId,
+    Action: action,
+    Entity: entity,
+    EntityID: String(entityId || ""),
+    Details: details,
+    CreatedAt: new Date().toISOString(),
+  }).catch(() => {});
+}
+
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
 function throwOnError({ data, error }) {
@@ -206,6 +220,7 @@ export async function addSupply(formData) {
   const { error: spe } = await supabase.from("supply_products").insert(supplyProductRows);
   if (spe) throw new Error(spe.message);
 
+  logAudit("add_supply", "supply", supply.ID, { supplierName, total });
   return supply;
 }
 
@@ -334,6 +349,7 @@ export async function updateRequest(requestId, status) {
   });
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
+  logAudit("update_request", "requests", requestId, { status });
   return data;
 }
 
@@ -370,6 +386,7 @@ export async function createOrder(orderData) {
   });
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
+  logAudit("create_order", "orders", data?.ID, { clientName: orderData.ClientName, total: orderData.TotalValue });
   return data;
 }
 
@@ -409,6 +426,7 @@ export async function processReturn(returnData) {
   });
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
+  logAudit("process_return", "returns", null, { orderId: returnData.OrderID });
   return data;
 }
 
@@ -560,6 +578,7 @@ export async function addExpense({ category, description, amount, currency, stor
   });
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
+  logAudit("add_expense", "expenses", null, { category, amount });
   return data;
 }
 

@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import {
   Box, Card, CardContent, Typography, CircularProgress,
   Table, TableHead, TableRow, TableCell, TableBody, TableContainer,
-  Chip,
+  Chip, Collapse, IconButton, Button,
 } from "@mui/material";
 import {
   EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart,
+  ExpandMore, ExpandLess, Warning, WhatsApp,
 } from "@mui/icons-material";
-import { getTotalBalance, getTotalALLBalance, getProducts, getOrders } from "../services/api";
+import { getTotalBalance, getTotalALLBalance, getProducts, getOrders, getStores } from "../services/api";
 
 function StatCard({ icon, label, value, color, loading }) {
   return (
@@ -24,11 +25,42 @@ function StatCard({ icon, label, value, color, loading }) {
         {loading ? (
           <CircularProgress size={22} />
         ) : (
-          <Typography variant="h4" fontWeight={700} color="#0f172a">
+          <Typography variant="h4" fontWeight={700}>
             {value}
           </Typography>
         )}
       </CardContent>
+    </Card>
+  );
+}
+
+function CollapsibleCard({ title, count, children }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <Card sx={{ mb: 3 }}>
+      <Box
+        sx={{
+          px: 3, py: 2,
+          borderBottom: open ? "1px solid" : "none",
+          borderColor: "divider",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          cursor: "pointer",
+        }}
+        onClick={() => setOpen((p) => !p)}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Typography fontWeight={600}>{title}</Typography>
+          {count != null && <Chip label={count} size="small" />}
+        </Box>
+        <IconButton size="small">
+          {open ? <ExpandLess /> : <ExpandMore />}
+        </IconButton>
+      </Box>
+      <Collapse in={open}>
+        {children}
+      </Collapse>
     </Card>
   );
 }
@@ -43,6 +75,9 @@ export default function AdminHome() {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ eur: 0, all: 0, products: 0, orders: 0 });
   const [recentOrders, setRecentOrders] = useState([]);
+  const [lowStockItems, setLowStockItems] = useState([]);
+  const [unpaidOrders, setUnpaidOrders] = useState([]);
+  const [storeMap, setStoreMap] = useState({});
 
   useEffect(() => {
     Promise.all([
@@ -50,8 +85,9 @@ export default function AdminHome() {
       getTotalALLBalance(),
       getProducts(),
       getOrders(),
+      getStores(),
     ])
-      .then(([eur, all, products, orders]) => {
+      .then(([eur, all, products, orders, stores]) => {
         setStats({
           eur: eur.toFixed(2),
           all: all.toFixed(0),
@@ -59,15 +95,38 @@ export default function AdminHome() {
           orders: orders.length,
         });
         setRecentOrders([...orders].reverse().slice(0, 8));
+
+        const sMap = {};
+        for (const s of stores) sMap[s.StoreID] = s.StoreName;
+        setStoreMap(sMap);
+
+        const countByKey = {};
+        for (const p of products) {
+          const key = `${p.Name}__${p.Storage ?? ""}__${p.Color ?? ""}__${p.StoreID}`;
+          if (!countByKey[key]) {
+            countByKey[key] = { name: p.Name, storage: p.Storage, color: p.Color, storeId: p.StoreID, count: 0 };
+          }
+          countByKey[key].count++;
+        }
+        const lowStock = Object.values(countByKey).filter((item) => item.count <= 1);
+        setLowStockItems(lowStock);
+
+        const pending = orders
+          .filter((o) => o.Status === "Unpaid" || o.Status === "Partial")
+          .sort((a, b) => new Date(a.OrderDate) - new Date(b.OrderDate));
+        setUnpaidOrders(pending);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
 
+  const today = new Date();
+  const daysDiff = (dateStr) => Math.floor((today - new Date(dateStr)) / 86400000);
+
   return (
     <Box>
       <Box sx={{ mb: 3 }}>
-        <Typography variant="h5" fontWeight={700} color="#0f172a">
+        <Typography variant="h5" fontWeight={700}>
           Dashboard
         </Typography>
         <Typography variant="body2" color="text.secondary">
@@ -90,10 +149,11 @@ export default function AdminHome() {
         </Box>
       </Box>
 
-      <Card>
+      {/* Recent orders */}
+      <Card sx={{ mb: 3 }}>
         <CardContent sx={{ p: 0 }}>
-          <Box sx={{ px: 3, py: 2, borderBottom: "1px solid #f1f5f9" }}>
-            <Typography fontWeight={600} color="#0f172a">
+          <Box sx={{ px: 3, py: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Typography fontWeight={600}>
               Porositë e fundit
             </Typography>
           </Box>
@@ -125,11 +185,11 @@ export default function AdminHome() {
                 ) : (
                   recentOrders.map((order) => (
                     <TableRow key={order.ID}>
-                      <TableCell sx={{ color: "#64748b", fontSize: 13 }}>#{order.ID}</TableCell>
+                      <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>#{order.ID}</TableCell>
                       <TableCell fontWeight={500}>{order.ClientName}</TableCell>
                       <TableCell>{order.TotalValue} {order.Currency}</TableCell>
                       <TableCell>{order.AmountPaid} {order.Currency}</TableCell>
-                      <TableCell sx={{ color: "#64748b", fontSize: 13 }}>
+                      <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
                         {new Date(order.OrderDate).toLocaleDateString()}
                       </TableCell>
                       <TableCell>
@@ -148,6 +208,126 @@ export default function AdminHome() {
           </TableContainer>
         </CardContent>
       </Card>
+
+      {/* Low stock card */}
+      <CollapsibleCard title="Stok i ulët" count={lowStockItems.length}>
+        <CardContent sx={{ p: 0 }}>
+          {loading ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+              <CircularProgress size={24} />
+            </Box>
+          ) : lowStockItems.length === 0 ? (
+            <Typography color="text.secondary" sx={{ p: 3 }}>
+              Nuk ka produkte me stok të ulët.
+            </Typography>
+          ) : (
+            <Box>
+              {lowStockItems.map((item, i) => (
+                <Box
+                  key={i}
+                  sx={{
+                    px: 3, py: 1.5,
+                    borderBottom: i < lowStockItems.length - 1 ? "1px solid" : "none",
+                    borderColor: "divider",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: 1,
+                  }}
+                >
+                  <Box>
+                    <Typography fontWeight={600} fontSize={14}>
+                      {item.name} {item.storage} {item.color}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {storeMap[item.storeId] ?? `Dyqani ${item.storeId}`}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <Chip
+                      icon={<Warning sx={{ fontSize: 14 }} />}
+                      label="Stok i ulët"
+                      size="small"
+                      color="warning"
+                      variant="outlined"
+                    />
+                    <Chip label={`${item.count} cope`} size="small" />
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          )}
+        </CardContent>
+      </CollapsibleCard>
+
+      {/* Partial-pay reminders */}
+      <CollapsibleCard title="Pagesa të hapura" count={unpaidOrders.length}>
+        <CardContent sx={{ p: 0 }}>
+          {loading ? (
+            <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+              <CircularProgress size={24} />
+            </Box>
+          ) : unpaidOrders.length === 0 ? (
+            <Typography color="text.secondary" sx={{ p: 3 }}>
+              Nuk ka pagesa të hapura.
+            </Typography>
+          ) : (
+            <Box>
+              {unpaidOrders.map((order, i) => {
+                const due = parseFloat(order.TotalValue) - parseFloat(order.AmountPaid || 0);
+                const days = daysDiff(order.OrderDate);
+                const waText = encodeURIComponent(
+                  `Pershendetje ${order.ClientName}, ju kemi nje pagese te hapur prej ${due.toFixed(2)} ${order.Currency} per porosine #${order.ID}. Ju lutemi kontaktoni per rregullimin e pageses.`
+                );
+                return (
+                  <Box
+                    key={order.ID}
+                    sx={{
+                      px: 3, py: 1.5,
+                      borderBottom: i < unpaidOrders.length - 1 ? "1px solid" : "none",
+                      borderColor: "divider",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      flexWrap: "wrap",
+                      gap: 1,
+                    }}
+                  >
+                    <Box>
+                      <Typography fontWeight={600} fontSize={14}>{order.ClientName}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Porosi #{order.ID} · {new Date(order.OrderDate).toLocaleDateString("en-GB")} · {days} ditë më parë
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                      <Chip
+                        label={order.Status === "Partial" ? "Partial" : "Unpaid"}
+                        size="small"
+                        color={order.Status === "Partial" ? "info" : "warning"}
+                        variant="outlined"
+                      />
+                      <Typography fontWeight={700} fontSize={14} color="error.main">
+                        {due.toFixed(2)} {order.Currency}
+                      </Typography>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="success"
+                        startIcon={<WhatsApp sx={{ fontSize: 16 }} />}
+                        onClick={() => window.open(`https://wa.me/?text=${waText}`, "_blank")}
+                        sx={{ fontSize: 12, py: 0.3 }}
+                      >
+                        WhatsApp
+                      </Button>
+                    </Box>
+                  </Box>
+                );
+              })}
+            </Box>
+          )}
+        </CardContent>
+      </CollapsibleCard>
     </Box>
   );
 }

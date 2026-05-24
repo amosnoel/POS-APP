@@ -2,16 +2,21 @@ import { useState } from "react";
 import {
   Box, Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText,
   Typography, Avatar, Button, Dialog, DialogTitle, DialogActions,
-  AppBar, Toolbar, IconButton, Divider, Tooltip,
+  AppBar, Toolbar, IconButton, Tooltip,
+  TextField, DialogContent, CircularProgress, Chip,
 } from "@mui/material";
 import {
   Dashboard, ShoppingCart, LocalShipping, Inventory2, SwapHoriz,
   LockClock, CurrencyExchange, People, Store, PhoneAndroid,
   Logout, Menu as MenuIcon, Receipt, Build, NotificationsActive, NotificationsOff,
+  DarkMode, LightMode, Search, Inventory2Outlined, LocalMall, MiscellaneousServices,
+  BarChart, History,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { closeTurn } from "../services/api";
 import { useAdminNotifications } from "../hooks/useAdminNotifications";
+import { useColorMode } from "../App";
+import { supabase } from "../lib/supabase";
 
 const SIDEBAR_WIDTH = 248;
 
@@ -23,7 +28,7 @@ const NAV_ITEMS = [
   { label: "Kërkesat", path: "/requests", icon: <SwapHoriz fontSize="small" /> },
   { label: "Turni", path: "/turn", icon: <LockClock fontSize="small" /> },
   { label: "Lëvizje Stoku", path: "/stockmove", icon: <CurrencyExchange fontSize="small" /> },
-  { label: "Servis",        path: "/service",   icon: <Build fontSize="small" /> },
+  { label: "Servis", path: "/service", icon: <Build fontSize="small" /> },
 ];
 
 const ADMIN_NAV_ITEMS = [
@@ -31,13 +36,170 @@ const ADMIN_NAV_ITEMS = [
   { label: "Përdoruesit", path: "/users", icon: <People fontSize="small" /> },
   { label: "Shpenzime", path: "/expenses", icon: <Receipt fontSize="small" /> },
   { label: "Modelet", path: "/models", icon: <PhoneAndroid fontSize="small" /> },
+  { label: "Analitika", path: "/analytics", icon: <BarChart fontSize="small" /> },
+  { label: "Klientët", path: "/customers", icon: <People fontSize="small" /> },
+  { label: "Regjistri", path: "/audit", icon: <History fontSize="small" /> },
 ];
 
-function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications, permission, showIOSPrompt }) {
+function IMEISearchDialog({ open, onClose }) {
+  const [imei, setImei] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState(null);
+
+  const handleSearch = async () => {
+    const q = imei.trim();
+    if (!q) return;
+    setLoading(true);
+    setResults(null);
+    try {
+      const [stock, sold, service, supply] = await Promise.all([
+        supabase.from("products").select("*").eq('"IMEI"', q),
+        supabase.from("order_item").select('*, orders("ID","ClientName","OrderDate","Status")').eq('"IMEI"', q),
+        supabase.from("service").select("*").eq('"IMEI"', q),
+        supabase.from("supply_products").select('*, supply("ID","SupplierName","Date")').eq('"IMEI"', q),
+      ]);
+      setResults({
+        stock: stock.data ?? [],
+        sold: sold.data ?? [],
+        service: service.data ?? [],
+        supply: supply.data ?? [],
+      });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleClose = () => {
+    setImei("");
+    setResults(null);
+    onClose();
+  };
+
+  const total = results
+    ? results.stock.length + results.sold.length + results.service.length + results.supply.length
+    : 0;
+
+  return (
+    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
+      <DialogTitle sx={{ fontWeight: 700, pb: 1 }}>Kërko IMEI</DialogTitle>
+      <DialogContent sx={{ pt: 1 }}>
+        <Box sx={{ display: "flex", gap: 1, mb: 2 }}>
+          <TextField
+            fullWidth
+            placeholder="Shkruaj IMEI..."
+            value={imei}
+            onChange={(e) => setImei(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+            autoFocus
+          />
+          <Button variant="contained" onClick={handleSearch} disabled={loading || !imei.trim()}>
+            {loading ? <CircularProgress size={18} color="inherit" /> : "Kërko"}
+          </Button>
+        </Box>
+
+        {results !== null && (
+          <Box>
+            {total === 0 && (
+              <Typography color="text.secondary" textAlign="center" py={2}>
+                Asnjë rezultat për këtë IMEI.
+              </Typography>
+            )}
+
+            {results.stock.length > 0 && (
+              <Box mb={2}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+                  <Inventory2Outlined fontSize="small" color="primary" />
+                  <Typography fontWeight={700} fontSize={14}>Stoku Aktual</Typography>
+                  <Chip label={results.stock.length} size="small" color="primary" />
+                </Box>
+                {results.stock.map((p, i) => (
+                  <Box key={i} sx={{ p: 1.5, bgcolor: "background.default", borderRadius: 2, mb: 0.5 }}>
+                    <Typography fontWeight={600} fontSize={13}>{p.Name} {p.Storage} {p.Color}</Typography>
+                    <Typography variant="caption" color="text.secondary">IMEI: {p.IMEI} · Dyqani: {p.StoreID}</Typography>
+                  </Box>
+                ))}
+              </Box>
+            )}
+
+            {results.sold.length > 0 && (
+              <Box mb={2}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+                  <LocalMall fontSize="small" color="success" />
+                  <Typography fontWeight={700} fontSize={14}>Shitur</Typography>
+                  <Chip label={results.sold.length} size="small" color="success" />
+                </Box>
+                {results.sold.map((item, i) => (
+                  <Box key={i} sx={{ p: 1.5, bgcolor: "background.default", borderRadius: 2, mb: 0.5 }}>
+                    <Typography fontWeight={600} fontSize={13}>{item.Name} {item.Storage} {item.Color}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Porosi #{item.orders?.ID} · {item.orders?.ClientName} ·{" "}
+                      {item.orders?.OrderDate ? new Date(item.orders.OrderDate).toLocaleDateString("en-GB") : ""}
+                    </Typography>
+                    <Box mt={0.3}>
+                      <Chip
+                        label={item.orders?.Status}
+                        size="small"
+                        color={item.orders?.Status === "Paid" ? "success" : item.orders?.Status === "Partial" ? "info" : "warning"}
+                        variant="outlined"
+                      />
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            )}
+
+            {results.service.length > 0 && (
+              <Box mb={2}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+                  <MiscellaneousServices fontSize="small" color="warning" />
+                  <Typography fontWeight={700} fontSize={14}>Në Servis</Typography>
+                  <Chip label={results.service.length} size="small" color="warning" />
+                </Box>
+                {results.service.map((s, i) => (
+                  <Box key={i} sx={{ p: 1.5, bgcolor: "background.default", borderRadius: 2, mb: 0.5 }}>
+                    <Typography fontWeight={600} fontSize={13}>{s.Name ?? s.DeviceName ?? "Pajisje"}</Typography>
+                    <Typography variant="caption" color="text.secondary">IMEI: {s.IMEI}</Typography>
+                  </Box>
+                ))}
+              </Box>
+            )}
+
+            {results.supply.length > 0 && (
+              <Box mb={2}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+                  <LocalShipping fontSize="small" color="secondary" />
+                  <Typography fontWeight={700} fontSize={14}>Furnizim</Typography>
+                  <Chip label={results.supply.length} size="small" color="secondary" />
+                </Box>
+                {results.supply.map((sp, i) => (
+                  <Box key={i} sx={{ p: 1.5, bgcolor: "background.default", borderRadius: 2, mb: 0.5 }}>
+                    <Typography fontWeight={600} fontSize={13}>{sp.Name} {sp.Storage} {sp.Color}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Furnizues: {sp.supply?.SupplierName} ·{" "}
+                      {sp.supply?.Date ? new Date(sp.supply.Date).toLocaleDateString("en-GB") : ""}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            )}
+          </Box>
+        )}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={handleClose} color="inherit">Mbyll</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications, permission, showIOSPrompt, onOpenSearch }) {
   const location = useLocation();
   const name = localStorage.getItem("name");
   const role = localStorage.getItem("role");
   const isAdmin = role?.toLowerCase() === "admin";
+  const { mode, toggleColorMode } = useColorMode();
 
   const isActive = (path) =>
     path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
@@ -83,6 +245,26 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
         </Typography>
       </Box>
 
+      {/* IMEI Search */}
+      <Box sx={{ px: 1.5, py: 1.5, borderBottom: "1px solid #1e293b" }}>
+        <Button
+          fullWidth
+          startIcon={<Search sx={{ fontSize: 16 }} />}
+          onClick={onOpenSearch}
+          sx={{
+            color: "#94a3b8",
+            justifyContent: "flex-start",
+            borderRadius: "10px",
+            fontSize: 13,
+            py: 0.9,
+            border: "1px solid #1e293b",
+            "&:hover": { bgcolor: "#1e293b", color: "#fff", borderColor: "#1e293b" },
+          }}
+        >
+          Kërko IMEI...
+        </Button>
+      </Box>
+
       {/* Main nav */}
       <List sx={{ flex: 1, py: 2, overflowY: "auto" }}>
         <NavGroup items={NAV_ITEMS} />
@@ -105,7 +287,7 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
           <Avatar sx={{ bgcolor: "#2563eb", width: 34, height: 34, fontSize: 14, fontWeight: 700 }}>
             {name?.[0]?.toUpperCase()}
           </Avatar>
-          <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography variant="body2" fontWeight={600} color="#f1f5f9" noWrap>
               {name}
             </Typography>
@@ -113,6 +295,15 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
               {role}
             </Typography>
           </Box>
+          <Tooltip title={mode === "dark" ? "Modaliteti i ditës" : "Modaliteti i natës"}>
+            <IconButton
+              size="small"
+              onClick={toggleColorMode}
+              sx={{ color: "#94a3b8", "&:hover": { color: "#fff", bgcolor: "#1e293b" } }}
+            >
+              {mode === "dark" ? <LightMode fontSize="small" /> : <DarkMode fontSize="small" />}
+            </IconButton>
+          </Tooltip>
         </Box>
         {showIOSPrompt && (
           <Box sx={{ mb: 1, p: 1.5, borderRadius: "8px", border: "1px solid #f59e0b", bgcolor: "rgba(245,158,11,0.08)" }}>
@@ -173,6 +364,7 @@ export default function Layout({ children }) {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutDialog, setLogoutDialog] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const userId = localStorage.getItem("ID");
   const { showBanner, enableNotifications, permission, showIOSPrompt } = useAdminNotifications();
 
@@ -198,8 +390,18 @@ export default function Layout({ children }) {
 
   if (location.pathname === "/login") return children;
 
+  const sidebarProps = {
+    onNavigate: handleNavigate,
+    onLogout: () => setLogoutDialog(true),
+    showBanner,
+    enableNotifications,
+    permission,
+    showIOSPrompt,
+    onOpenSearch: () => setSearchOpen(true),
+  };
+
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "#f1f5f9" }}>
+    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
       {/* Desktop permanent sidebar */}
       <Drawer
         variant="permanent"
@@ -214,7 +416,7 @@ export default function Layout({ children }) {
           },
         }}
       >
-        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} showBanner={showBanner} enableNotifications={enableNotifications} permission={permission} showIOSPrompt={showIOSPrompt} />
+        <SidebarContent {...sidebarProps} />
       </Drawer>
 
       {/* Mobile temporary sidebar */}
@@ -228,7 +430,7 @@ export default function Layout({ children }) {
           "& .MuiDrawer-paper": { width: SIDEBAR_WIDTH, border: "none" },
         }}
       >
-        <SidebarContent onNavigate={handleNavigate} onLogout={() => setLogoutDialog(true)} showBanner={showBanner} enableNotifications={enableNotifications} permission={permission} showIOSPrompt={showIOSPrompt} />
+        <SidebarContent {...sidebarProps} />
       </Drawer>
 
       {/* Main area */}
@@ -253,7 +455,7 @@ export default function Layout({ children }) {
           </Toolbar>
         </AppBar>
 
-        <Box sx={{ flex: 1, p: { xs: 2, md: 3 }, overflowY: "auto" }}>
+        <Box sx={{ flex: 1, p: { xs: 2, md: 3 }, overflowY: "auto", bgcolor: "background.default" }}>
           {children}
         </Box>
       </Box>
@@ -270,6 +472,9 @@ export default function Layout({ children }) {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* IMEI Search Dialog */}
+      <IMEISearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
     </Box>
   );
 }
