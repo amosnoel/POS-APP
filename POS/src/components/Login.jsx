@@ -6,6 +6,7 @@ import {
 import { Visibility, VisibilityOff, LoginOutlined } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { loginUser, getOrOpenStoreTurn } from "../services/api";
+import { supabase } from "../lib/supabase";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -29,8 +30,14 @@ export default function LoginPage() {
       localStorage.setItem("name", user.Name);
       localStorage.setItem("ID", user.ID);
       localStorage.setItem("StoreID", user.StoreID ?? "");
-      // Admins choose when to open a turn manually — skip auto-join
-      if (user.Role?.toLowerCase() !== "admin" && user.StoreID) {
+      if (user.Role?.toLowerCase() === "admin") {
+        // Delete any turn the login RPC auto-created for admin — admin opens turns manually
+        if (user.TurnID) {
+          try { await supabase.from("sales_turns").delete().eq('"TurnID"', user.TurnID); } catch {}
+        }
+        localStorage.removeItem("Turn");
+      } else if (user.StoreID) {
+        // Join existing store turn (or open one), deduplicating any auto-created per-user turns
         try {
           const storeTurn = await getOrOpenStoreTurn(user.StoreID, user.ID);
           if (storeTurn?.TurnID) localStorage.setItem("Turn", storeTurn.TurnID);
