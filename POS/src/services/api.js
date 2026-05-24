@@ -873,3 +873,38 @@ export async function downloadStoreReport(reportType, storeId) {
     throw new Error("Invalid report type");
   }
 }
+
+// ─── BONUSES ──────────────────────────────────────────────────────────────────
+
+export async function createBonuses(bonusList) {
+  return throwOnError(await supabase.from("bonuses").insert(bonusList).select());
+}
+
+export async function getBonuses(agentId) {
+  let query = supabase
+    .from("bonuses")
+    .select("*")
+    .order('"ID"', { ascending: false });
+  if (agentId) query = query.eq('"AgentID"', agentId);
+  return throwOnError(await query);
+}
+
+export async function payBonus(bonusId, storeId) {
+  const { data: bonus, error: be } = await supabase
+    .from("bonuses").select("*").eq('"ID"', bonusId).single();
+  if (be) throw new Error(be.message);
+
+  const { error: ue } = await supabase
+    .from("bonuses")
+    .update({ Status: "Paid", PaidAt: new Date().toISOString() })
+    .eq('"ID"', bonusId);
+  if (ue) throw new Error(ue.message);
+
+  await addExpense({
+    category: "Bonus",
+    description: `Bonus - Porosi #${bonus.OrderID} - ${bonus.ProductName}`,
+    amount: bonus.BonusAmount,
+    currency: bonus.BonusCurrency,
+    storeId: storeId || bonus.StoreID,
+  });
+}

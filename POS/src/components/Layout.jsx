@@ -10,7 +10,7 @@ import {
   LockClock, CurrencyExchange, People, Store, PhoneAndroid,
   Logout, Menu as MenuIcon, Receipt, Build, NotificationsActive, NotificationsOff,
   DarkMode, LightMode, Search, Inventory2Outlined, LocalMall, MiscellaneousServices,
-  BarChart, History,
+  BarChart, History, EmojiEvents,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { closeTurn } from "../services/api";
@@ -29,6 +29,7 @@ const NAV_ITEMS = [
   { label: "Turni", path: "/turn", icon: <LockClock fontSize="small" /> },
   { label: "Lëvizje Stoku", path: "/stockmove", icon: <CurrencyExchange fontSize="small" /> },
   { label: "Servis", path: "/service", icon: <Build fontSize="small" /> },
+  { label: "Bonuset", path: "/bonuses", icon: <EmojiEvents fontSize="small" /> },
 ];
 
 const ADMIN_NAV_ITEMS = [

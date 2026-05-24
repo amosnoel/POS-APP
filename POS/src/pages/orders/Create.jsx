@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getProducts, createOrder } from "../../services/api";
+import { getProducts, createOrder, createBonuses } from "../../services/api";
 import { supabase } from "../../lib/supabase";
 import PageHeader from "../../components/PageHeader";
 
@@ -109,7 +109,7 @@ export default function CreateOrder() {
     const paid = parseFloat(amountPaid);
     const total = calculateTotal();
     try {
-      await createOrder({
+      const result = await createOrder({
         ClientName: clientName,
         TotalValue: total,
         Currency: currency,
@@ -147,6 +147,36 @@ export default function CreateOrder() {
           IMEI: p.imei || null,
         })),
       });
+
+      // Auto-generate bonuses for qualifying accessories sold alongside a phone
+      const hasPhone = selectedProducts.some((p) => p.IMEI);
+      if (hasPhone) {
+        const bonusList = selectedProducts
+          .filter((p) => !p.IMEI)
+          .map((p) => {
+            const basePrice = parseFloat(customPrices[p.ID]) || 0;
+            const disc = parseFloat(discounts[p.ID]) || 0;
+            return { product: p, finalPrice: basePrice * (1 - disc / 100) };
+          })
+          .filter(({ finalPrice }) =>
+            currency === "EUR" ? finalPrice >= 10 : finalPrice >= 1000
+          )
+          .map(({ product, finalPrice }) => ({
+            OrderID: result?.ID,
+            AgentID: parseInt(localStorage.getItem("ID")),
+            StoreID: parseInt(localStorage.getItem("StoreID")),
+            ProductName: product.Name,
+            SalePrice: finalPrice,
+            Currency: currency,
+            BonusAmount: 1,
+            BonusCurrency: "EUR",
+            Status: "Unpaid",
+          }));
+        if (bonusList.length > 0) {
+          createBonuses(bonusList).catch(console.error);
+        }
+      }
+
       showSnackbar("Porosia është krijuar me sukses!", "success");
       setTimeout(() => navigate("/orders"), 1000);
     } catch (error) {
