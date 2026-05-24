@@ -553,7 +553,8 @@ export default function SupplyPage() {
           {formTabValue === 0 && (
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
               <TextField label="Emri i furnitorit" fullWidth value={newSupply.supplierName} onChange={(e) => setNewSupply({ ...newSupply, supplierName: e.target.value })} />
-              <TextField label="Monedha" fullWidth select value={newSupply.supplyCurrency} onChange={(e) => setNewSupply({ ...newSupply, supplyCurrency: e.target.value })}>
+              <TextField label="Monedha" fullWidth select value={newSupply.supplyCurrency}
+                onChange={(e) => { setNewSupply({ ...newSupply, supplyCurrency: e.target.value }); setCurrency(e.target.value); }}>
                 {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
               </TextField>
               <TextField select label="Dyqani" fullWidth value={newSupply.storeSupplied}
@@ -584,11 +585,10 @@ export default function SupplyPage() {
                 renderInput={(params) => <TextField {...params} label="Emri i produktit *" fullWidth />}
               />
               <Grid container spacing={1.5}>
-                <Grid item xs={6}><TextField label="Çmimi blerjes" fullWidth type="number" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: parseFloat(e.target.value) })} /></Grid>
-                <Grid item xs={6}><TextField label="Çmimi shitjes" fullWidth type="number" value={newProduct.sale_price} onChange={(e) => setNewProduct({ ...newProduct, sale_price: parseFloat(e.target.value) })} /></Grid>
-                <Grid item xs={4}><TextField label="Monedha" fullWidth select value={newProduct.currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField></Grid>
-                <Grid item xs={4}><TextField label="Ngjyra" fullWidth value={newProduct.color} onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })} /></Grid>
-                <Grid item xs={4}><TextField label="Memoria" fullWidth value={newProduct.storage} onChange={(e) => setNewProduct({ ...newProduct, storage: e.target.value })} /></Grid>
+                <Grid item xs={6}><TextField label={`Çmimi blerjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: parseFloat(e.target.value) })} /></Grid>
+                <Grid item xs={6}><TextField label={`Çmimi shitjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.sale_price} onChange={(e) => setNewProduct({ ...newProduct, sale_price: parseFloat(e.target.value) })} /></Grid>
+                <Grid item xs={6}><TextField label="Ngjyra" fullWidth value={newProduct.color} onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })} /></Grid>
+                <Grid item xs={6}><TextField label="Memoria" fullWidth value={newProduct.storage} onChange={(e) => setNewProduct({ ...newProduct, storage: e.target.value })} /></Grid>
               </Grid>
 
               {/* IMEI list builder */}
