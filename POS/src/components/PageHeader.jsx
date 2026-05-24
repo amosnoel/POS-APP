@@ -13,7 +13,7 @@ export default function PageHeader({ title, subtitle, children }) {
       }}
     >
       <Box>
-        <Typography variant="h5" fontWeight={700} color="#0f172a" lineHeight={1.2}>
+        <Typography variant="h5" fontWeight={700} color="text.primary" lineHeight={1.2}>
           {title}
         </Typography>
         {subtitle && (
