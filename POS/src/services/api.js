@@ -233,6 +233,15 @@ export async function getSupplyProducts(supplierId) {
   );
 }
 
+export async function searchOrderByImei(imei) {
+  const { data, error } = await supabase
+    .from("order_item")
+    .select('"OrderID"')
+    .eq('"IMEI"', imei.trim());
+  if (error) throw error;
+  return (data ?? []).map((r) => r.OrderID);
+}
+
 export async function searchSupplyByImei(imei) {
   const { data, error } = await supabase
     .from("supply_products")

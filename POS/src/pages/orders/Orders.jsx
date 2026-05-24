@@ -1,7 +1,8 @@
-import { Add } from "@mui/icons-material";
+import { Add, Search } from "@mui/icons-material";
 import {
   Button, MenuItem, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Box, Card, CardContent, Chip,
+  InputAdornment, IconButton, CircularProgress,
 } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -9,7 +10,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
-import { getOrders, getUsers, getStores } from "../../services/api";
+import { getOrders, getUsers, getStores, searchOrderByImei } from "../../services/api";
 import PageHeader from "../../components/PageHeader";
 
 const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
@@ -23,6 +24,9 @@ export default function Orders() {
   const [stores, setStores] = useState([]);
   const initialFilters = { clientName: "", store: "", status: "", salesman: "", date: null };
   const [filters, setFilters] = useState(initialFilters);
+  const [imeiQuery, setImeiQuery] = useState("");
+  const [imeiOrderIds, setImeiOrderIds] = useState(null);
+  const [imeiLoading, setImeiLoading] = useState(false);
 
   useEffect(() => {
     Promise.all([getOrders(), getUsers(), getStores()])
@@ -35,15 +39,35 @@ export default function Orders() {
     setFilters((prev) => ({ ...prev, [name]: value }));
   };
 
+  const handleImeiSearch = async () => {
+    if (!imeiQuery.trim()) { setImeiOrderIds(null); return; }
+    setImeiLoading(true);
+    try {
+      const ids = await searchOrderByImei(imeiQuery);
+      setImeiOrderIds(ids);
+    } catch {
+      setImeiOrderIds([]);
+    } finally {
+      setImeiLoading(false);
+    }
+  };
+
+  const handleClear = () => {
+    setFilters(initialFilters);
+    setImeiQuery("");
+    setImeiOrderIds(null);
+  };
+
   const baseOrders = isAdmin ? orders : orders.filter((o) => String(o.StoreID) === String(myStoreId));
 
   const filteredOrders = baseOrders.filter((order) => {
+    const imeiMatch = !imeiOrderIds || imeiOrderIds.includes(order.ID);
     const clientMatch = order.ClientName?.toLowerCase().includes(filters.clientName.toLowerCase());
     const storeMatch = !filters.store || stores.find((s) => s.StoreID === order.StoreID)?.StoreName === filters.store;
     const statusMatch = !filters.status || order.Status?.toLowerCase() === filters.status.toLowerCase();
     const salesmanMatch = !filters.salesman || users.find((u) => u.ID === order.AgentID)?.Name === filters.salesman;
     const dateMatch = !filters.date || (order.OrderDate && dayjs(order.OrderDate).isSame(dayjs(filters.date), "day"));
-    return clientMatch && storeMatch && statusMatch && salesmanMatch && dateMatch;
+    return imeiMatch && clientMatch && storeMatch && statusMatch && salesmanMatch && dateMatch;
   });
 
   return (
@@ -58,6 +82,23 @@ export default function Orders() {
       <Card sx={{ mb: 2 }}>
         <CardContent>
           <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+            <TextField
+              label="Kërko me IMEI"
+              value={imeiQuery}
+              onChange={(e) => { setImeiQuery(e.target.value); if (!e.target.value.trim()) setImeiOrderIds(null); }}
+              onKeyDown={(e) => e.key === "Enter" && handleImeiSearch()}
+              sx={{ flex: "2 1 180px", "& input": { fontFamily: "monospace" } }}
+              inputProps={{ maxLength: 15 }}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton size="small" onClick={handleImeiSearch} disabled={imeiLoading}>
+                      {imeiLoading ? <CircularProgress size={16} /> : <Search fontSize="small" />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+            />
             <TextField
               label="Klienti" name="clientName" value={filters.clientName} onChange={handleFilterChange}
               sx={{ flex: "2 1 180px" }}
@@ -95,7 +136,7 @@ export default function Orders() {
                 slotProps={{ textField: { sx: { flex: "1 1 160px" } } }}
               />
             </LocalizationProvider>
-            <Button variant="outlined" color="inherit" onClick={() => setFilters(initialFilters)} sx={{ flex: "0 0 auto", height: 40 }}>
+            <Button variant="outlined" color="inherit" onClick={handleClear} sx={{ flex: "0 0 auto", height: 40 }}>
               Pastro
             </Button>
           </Box>
