@@ -29,9 +29,8 @@ export default function LoginPage() {
       localStorage.setItem("name", user.Name);
       localStorage.setItem("ID", user.ID);
       localStorage.setItem("StoreID", user.StoreID ?? "");
-      // Join existing store turn (or open one if none exists), deduplicating any
-      // per-user turns the login RPC may have created.
-      if (user.StoreID) {
+      // Admins choose when to open a turn manually — skip auto-join
+      if (user.Role?.toLowerCase() !== "admin" && user.StoreID) {
         try {
           const storeTurn = await getOrOpenStoreTurn(user.StoreID, user.ID);
           if (storeTurn?.TurnID) localStorage.setItem("Turn", storeTurn.TurnID);
@@ -41,8 +40,7 @@ export default function LoginPage() {
           else localStorage.removeItem("Turn");
         }
       } else {
-        if (user.TurnID) localStorage.setItem("Turn", user.TurnID);
-        else localStorage.removeItem("Turn");
+        localStorage.removeItem("Turn");
       }
       setTimeout(() => navigate("/"), 300);
     } catch (err) {

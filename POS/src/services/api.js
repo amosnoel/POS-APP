@@ -744,6 +744,12 @@ export async function returnFromService(serviceId) {
 
 // ─── PHONE MODELS ─────────────────────────────────────────────────────────────
 
+export async function getStoresList() {
+  return throwOnError(
+    await supabase.from("stores").select('"StoreID","StoreName"').order('"StoreID"')
+  );
+}
+
 export async function getPhoneModels() {
   return throwOnError(
     await supabase.from("phone_models").select("*").order('"id"')

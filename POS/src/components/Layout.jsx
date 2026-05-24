@@ -368,8 +368,10 @@ export default function Layout({ children }) {
   const userId = localStorage.getItem("ID");
   const { showBanner, enableNotifications, permission, showIOSPrompt } = useAdminNotifications();
 
-  // Force-logout all clients sharing a turn when that turn is closed
+  // Force-logout all clients sharing a turn when that turn is closed (agents only)
   useEffect(() => {
+    const role = localStorage.getItem("role");
+    if (role?.toLowerCase() === "admin") return;
     const turnId = localStorage.getItem("Turn");
     if (!turnId) return;
 

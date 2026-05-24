@@ -3,11 +3,11 @@ import {
   Box, Typography, Button, Card, CardContent, CircularProgress,
   Snackbar, Alert, Divider, Chip, Collapse, IconButton, Table,
   TableHead, TableRow, TableCell, TableBody, Dialog, DialogTitle,
-  DialogActions,
+  DialogActions, DialogContent, FormControl, InputLabel, Select, MenuItem,
 } from "@mui/material";
 import {
   LockOpen, Lock, ShoppingCart, LocalShipping,
-  ExpandMore, ExpandLess, PictureAsPdf, Refresh,
+  ExpandMore, ExpandLess, PictureAsPdf, Refresh, Add,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
@@ -15,7 +15,7 @@ import autoTable from "jspdf-autotable";
 import {
   getOpenStoreTurn, getOrOpenStoreTurn, closeStoreTurn,
   getStoreTurns, getAllOpenTurns, getAllTurnsAdmin,
-  getTurnSales, getTurnSupplies, getUsers,
+  getTurnSales, getTurnSupplies, getUsers, getStoresList,
 } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
@@ -317,10 +317,14 @@ const TurnPage = () => {
   const [closingTurn,  setClosingTurn]  = useState(false);
 
   // Admin state
-  const [openTurns,   setOpenTurns]   = useState([]);
+  const [openTurns,    setOpenTurns]    = useState([]);
   const [adminHistory, setAdminHistory] = useState([]);
-  const [users,       setUsers]       = useState([]);
-  const [lastRefresh, setLastRefresh] = useState(new Date());
+  const [users,        setUsers]        = useState([]);
+  const [stores,       setStores]       = useState([]);
+  const [lastRefresh,  setLastRefresh]  = useState(new Date());
+  const [openTurnDialog,  setOpenTurnDialog]  = useState(false);
+  const [selectedStore,   setSelectedStore]   = useState("");
+  const [openingAdmin,    setOpeningAdmin]    = useState(false);
 
   const [loading,  setLoading]  = useState(true);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
@@ -352,10 +356,11 @@ const TurnPage = () => {
     const init = async () => {
       try {
         if (isAdmin) {
-          const [turns, history, u] = await Promise.all([getAllOpenTurns(), getAllTurnsAdmin(), getUsers()]);
+          const [turns, history, u, storeList] = await Promise.all([getAllOpenTurns(), getAllTurnsAdmin(), getUsers(), getStoresList()]);
           setOpenTurns(turns ?? []);
           setAdminHistory(history ?? []);
           setUsers(u ?? []);
+          setStores(storeList ?? []);
         } else {
           const [history] = await Promise.all([
             getStoreTurns(storeId),
@@ -432,6 +437,24 @@ const TurnPage = () => {
     }
   };
 
+  const handleOpenTurnAdmin = async () => {
+    if (!selectedStore) return;
+    setOpeningAdmin(true);
+    try {
+      await getOrOpenStoreTurn(selectedStore, userId);
+      await loadAdminLive();
+      const history = await getAllTurnsAdmin();
+      setAdminHistory(history ?? []);
+      setOpenTurnDialog(false);
+      setSelectedStore("");
+      setSnackbar({ open: true, message: "Turni u hap me sukses!", severity: "success" });
+    } catch (e) {
+      setSnackbar({ open: true, message: "Gabim: " + e.message, severity: "error" });
+    } finally {
+      setOpeningAdmin(false);
+    }
+  };
+
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}><CircularProgress /></Box>;
 
   // ─── ADMIN VIEW ───────────────────────────────────────────────────────────────
@@ -447,6 +470,9 @@ const TurnPage = () => {
             <IconButton size="small" onClick={loadAdminLive} title="Rifresko tani">
               <Refresh fontSize="small" />
             </IconButton>
+            <Button variant="contained" color="success" size="small" startIcon={<Add />} onClick={() => setOpenTurnDialog(true)}>
+              Hap Turn
+            </Button>
           </Box>
         </PageHeader>
 
@@ -477,6 +503,36 @@ const TurnPage = () => {
         {adminHistory.filter((t) => t.ClosedAt).map((turn, i) => (
           <TurnHistoryRow key={turn.TurnID ?? i} turn={turn} index={i} />
         ))}
+
+        {/* Open turn dialog */}
+        <Dialog open={openTurnDialog} onClose={() => { setOpenTurnDialog(false); setSelectedStore(""); }} maxWidth="xs" fullWidth>
+          <DialogTitle sx={{ fontWeight: 700 }}>Hap Turn për Dyqan</DialogTitle>
+          <DialogContent>
+            <FormControl fullWidth sx={{ mt: 1 }}>
+              <InputLabel>Dyqani</InputLabel>
+              <Select value={selectedStore} label="Dyqani" onChange={(e) => setSelectedStore(e.target.value)}>
+                {stores.map((s) => (
+                  <MenuItem key={s.StoreID} value={s.StoreID}>{s.StoreName}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => { setOpenTurnDialog(false); setSelectedStore(""); }} color="inherit">Anulo</Button>
+            <Button
+              variant="contained" color="success"
+              disabled={!selectedStore || openingAdmin}
+              startIcon={openingAdmin ? <CircularProgress size={14} color="inherit" /> : <LockOpen />}
+              onClick={handleOpenTurnAdmin}
+            >
+              Hap
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar({ ...snackbar, open: false })} anchorOrigin={{ vertical: "top", horizontal: "center" }}>
+          <Alert severity={snackbar.severity} onClose={() => setSnackbar({ ...snackbar, open: false })}>{snackbar.message}</Alert>
+        </Snackbar>
       </Box>
     );
   }
