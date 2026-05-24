@@ -577,8 +577,8 @@ export default function SupplyPage() {
               </Grid>
 
               {/* IMEI list builder */}
-              <Box sx={{ border: "1px solid #e2e8f0", borderRadius: 2, p: 2 }}>
-                <Typography variant="subtitle2" fontWeight={600} color="#475569" mb={1.5}>
+              <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2 }}>
+                <Typography variant="subtitle2" fontWeight={600} color="text.secondary" mb={1.5}>
                   IMEI — {imeiList.length} {imeiList.length === 1 ? "produkt" : "produkte"}
                 </Typography>
                 <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
@@ -680,7 +680,7 @@ export default function SupplyPage() {
               Shto Aksesorin
             </Button>
             {newAccesoriesSupply.accesories.length > 0 && (
-              <Box sx={{ bgcolor: "#f8fafc", borderRadius: 2, p: 2 }}>
+              <Box sx={{ bgcolor: "action.hover", borderRadius: 2, p: 2 }}>
                 {newAccesoriesSupply.accesories.map((acc, i) => (
                   <Typography key={i} variant="body2">{acc.name} — {acc.price} {acc.Currency}</Typography>
                 ))}
@@ -703,13 +703,13 @@ export default function SupplyPage() {
               {/* Supply info cards */}
               <Grid container spacing={1.5} sx={{ mt: 0 }}>
                 <Grid item xs={6}>
-                  <Box sx={{ p: 1.5, bgcolor: "#f8fafc", borderRadius: 2, border: "1px solid #e2e8f0" }}>
+                  <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
                     <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
                     <Typography fontWeight={600} fontSize={14}>{selectedSupplier.SupplierName}</Typography>
                   </Box>
                 </Grid>
                 <Grid item xs={6}>
-                  <Box sx={{ p: 1.5, bgcolor: "#f8fafc", borderRadius: 2, border: "1px solid #e2e8f0" }}>
+                  <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
                     <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
                     <Typography fontWeight={600} fontSize={14}>
                       {selectedSupplier.Date ? new Date(selectedSupplier.Date).toLocaleDateString("en-GB") : "—"}
@@ -864,7 +864,7 @@ export default function SupplyPage() {
               Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, IMEI (një rresht për produkt/IMEI)
             </Typography>
             {importRows.length > 0 && (
-              <TableContainer sx={{ maxHeight: 400, border: "1px solid #e2e8f0", borderRadius: 2 }}>
+              <TableContainer sx={{ maxHeight: 400, border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
                 <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>

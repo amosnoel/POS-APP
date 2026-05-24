@@ -120,7 +120,7 @@ export default function ServicePage() {
                   onClick={() => setSelected(p)}
                   sx={{
                     p: 1.5, mb: 1, border: "2px solid",
-                    borderColor: selected?.ID === p.ID ? "primary.main" : "#e2e8f0",
+                    borderColor: selected?.ID === p.ID ? "primary.main" : "divider",
                     borderRadius: 2, cursor: "pointer",
                     bgcolor: selected?.ID === p.ID ? "#eff6ff" : "transparent",
                     "&:hover": { borderColor: "primary.main" },

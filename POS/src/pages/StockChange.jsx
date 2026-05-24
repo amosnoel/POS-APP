@@ -76,7 +76,7 @@ const ProductsTable = () => {
               disableRowSelectionOnClick
               sx={{
                 border: "none",
-                "& .MuiDataGrid-columnHeaders": { bgcolor: "#f8fafc" },
+                "& .MuiDataGrid-columnHeaders": { bgcolor: "action.hover" },
               }}
             />
           </Box>

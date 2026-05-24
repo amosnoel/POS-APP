@@ -117,7 +117,7 @@ const TurnHistoryRow = ({ turn, index }) => {
         onClick={handleToggle}
         sx={{
           display: "flex", alignItems: "center", gap: 2, px: 2.5, py: 2,
-          cursor: "pointer", "&:hover": { bgcolor: "#f8fafc" }, transition: "background 0.15s",
+          cursor: "pointer", "&:hover": { bgcolor: "action.hover" }, transition: "background 0.15s",
         }}
       >
         <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -165,8 +165,8 @@ const TurnHistoryRow = ({ turn, index }) => {
           <Box>
             <Box sx={{ display: "flex", gap: 0, flexWrap: "wrap" }}>
               {/* Sales */}
-              <Box sx={{ flex: "1 1 300px", borderRight: "1px solid #f1f5f9" }}>
-                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "#f8fafc" }}>
+              <Box sx={{ flex: "1 1 300px", borderRight: "1px solid", borderColor: "divider" }}>
+                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
                   <ShoppingCart fontSize="small" color="success" />
                   <Typography fontWeight={600} fontSize={13}>Shitjet ({details.orders.length})</Typography>
                 </Box>
@@ -209,7 +209,7 @@ const TurnHistoryRow = ({ turn, index }) => {
 
               {/* Supplies */}
               <Box sx={{ flex: "1 1 280px" }}>
-                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "#f8fafc" }}>
+                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
                   <LocalShipping fontSize="small" color="error" />
                   <Typography fontWeight={600} fontSize={13}>Blerjet ({details.supplies.length})</Typography>
                 </Box>
@@ -242,7 +242,7 @@ const TurnHistoryRow = ({ turn, index }) => {
               </Box>
             </Box>
             {turn.ClosedAt && (
-              <Box sx={{ px: 2.5, py: 2, borderTop: "1px solid #f1f5f9", display: "flex", justifyContent: "flex-end" }}>
+              <Box sx={{ px: 2.5, py: 2, borderTop: "1px solid", borderColor: "divider", display: "flex", justifyContent: "flex-end" }}>
                 <Button
                   variant="outlined"
                   color="error"
@@ -361,7 +361,7 @@ const TurnPage = () => {
         <Box sx={{ display: "flex", gap: 2.5, mb: 3, flexWrap: "wrap" }}>
           <Card sx={{ flex: "1 1 300px" }}>
             <CardContent sx={{ p: 0 }}>
-              <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid #f1f5f9" }}>
+              <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid", borderColor: "divider" }}>
                 <ShoppingCart fontSize="small" color="success" />
                 <Typography fontWeight={600}>Shitjet ({orders.length})</Typography>
               </Box>
@@ -385,7 +385,7 @@ const TurnPage = () => {
 
           <Card sx={{ flex: "1 1 300px" }}>
             <CardContent sx={{ p: 0 }}>
-              <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid #f1f5f9" }}>
+              <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid", borderColor: "divider" }}>
                 <LocalShipping fontSize="small" color="error" />
                 <Typography fontWeight={600}>Blerjet ({supplies.length})</Typography>
               </Box>
@@ -411,7 +411,7 @@ const TurnPage = () => {
 
       <Divider sx={{ my: 3 }} />
 
-      <Typography fontWeight={700} fontSize={18} mb={2} color="#0f172a">
+      <Typography fontWeight={700} fontSize={18} mb={2} color="text.primary">
         Historiku i Turneve
       </Typography>
 

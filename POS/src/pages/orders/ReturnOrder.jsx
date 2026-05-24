@@ -91,15 +91,15 @@ export default function ReturnOrder() {
       <Card sx={{ mb: 2 }}>
         <CardContent>
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 1.5, mb: 2 }}>
-            <Box sx={{ p: 1.5, bgcolor: "#f8fafc", borderRadius: 2 }}>
+            <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2 }}>
               <Typography variant="caption" color="text.secondary">Totali</Typography>
               <Typography fontWeight={700}>{order.TotalValue} {order.Currency}</Typography>
             </Box>
-            <Box sx={{ p: 1.5, bgcolor: "#f8fafc", borderRadius: 2 }}>
+            <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2 }}>
               <Typography variant="caption" color="text.secondary">Paguar</Typography>
               <Typography fontWeight={700} color="success.main">{order.AmountPaid} {order.Currency}</Typography>
             </Box>
-            <Box sx={{ p: 1.5, bgcolor: "#f8fafc", borderRadius: 2 }}>
+            <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2 }}>
               <Typography variant="caption" color="text.secondary">Statusi</Typography>
               <Typography fontWeight={700}>{order.Status}</Typography>
             </Box>

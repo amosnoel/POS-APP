@@ -286,7 +286,7 @@ export default function CreateOrder() {
                 <ListItemButton
                   key={product.ID}
                   onClick={() => handleSelectProduct(product)}
-                  sx={{ mb: 1, border: "1px solid #e2e8f0", borderRadius: 2 }}
+                  sx={{ mb: 1, border: "1px solid", borderColor: "divider", borderRadius: 2 }}
                 >
                   <PhoneIphone sx={{ mr: 1.5, color: "text.secondary" }} fontSize="small" />
                   <ListItemText
@@ -483,7 +483,7 @@ export default function CreateOrder() {
               <MenuItem value="EUR">EUR (€)</MenuItem>
               <MenuItem value="ALL">ALL (L)</MenuItem>
             </TextField>
-            <Box sx={{ bgcolor: "#f8fafc", borderRadius: 2, p: 2 }}>
+            <Box sx={{ bgcolor: "action.hover", borderRadius: 2, p: 2 }}>
               <Typography variant="caption" color="text.secondary">Totali</Typography>
               <Typography variant="h5" fontWeight={700} color="primary">
                 {calculateTotal().toFixed(2)} {currency}

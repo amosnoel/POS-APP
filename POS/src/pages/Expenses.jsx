@@ -32,7 +32,7 @@ function StatCard({ icon, label, value, color }) {
             <Box sx={{ color }}>{icon}</Box>
           </Box>
         </Box>
-        <Typography variant="h4" fontWeight={700} color="#0f172a">{value}</Typography>
+        <Typography variant="h4" fontWeight={700} color="text.primary">{value}</Typography>
       </CardContent>
     </Card>
   );

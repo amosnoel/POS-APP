@@ -83,7 +83,7 @@ export default function ProductsPage() {
           return (
             <Box key={store.StoreID} sx={{ mb: 3 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
-                <Typography fontWeight={700} fontSize={16} color="#0f172a">
+                <Typography fontWeight={700} fontSize={16} color="text.primary">
                   {store.StoreName}
                 </Typography>
                 <Chip label={`${filtered.length} produkte`} size="small" variant="outlined" />

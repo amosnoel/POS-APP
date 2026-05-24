@@ -16,7 +16,7 @@ function StatCard({ icon, label, value, color, sub }) {
             <Box sx={{ color }}>{icon}</Box>
           </Box>
         </Box>
-        <Typography variant="h4" fontWeight={700} color="#0f172a">{value}</Typography>
+        <Typography variant="h4" fontWeight={700} color="text.primary">{value}</Typography>
         {sub && <Typography variant="caption" color="text.secondary">{sub}</Typography>}
       </CardContent>
     </Card>
@@ -57,7 +57,7 @@ export default function AgentHome() {
   return (
     <Box>
       <Box sx={{ mb: 3 }}>
-        <Typography variant="h5" fontWeight={700} color="#0f172a">Mirë se vini, {name}!</Typography>
+        <Typography variant="h5" fontWeight={700} color="text.primary">Mirë se vini, {name}!</Typography>
         <Typography variant="body2" color="text.secondary">Ja një përmbledhje e ditës suaj.</Typography>
       </Box>
 
@@ -126,13 +126,13 @@ export default function AgentHome() {
       {/* Recent orders */}
       <Card>
         <CardContent sx={{ p: 0 }}>
-          <Box sx={{ px: 3, py: 2, borderBottom: "1px solid #f1f5f9" }}>
-            <Typography fontWeight={600} color="#0f172a">Porositë e fundit</Typography>
+          <Box sx={{ px: 3, py: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Typography fontWeight={600} color="text.primary">Porositë e fundit</Typography>
           </Box>
           {recentOrders.length === 0 ? (
             <Typography color="text.secondary" sx={{ p: 3 }}>Nuk ka porosi ende.</Typography>
           ) : recentOrders.map((order) => (
-            <Box key={order.ID} sx={{ px: 3, py: 1.5, borderBottom: "1px solid #f8fafc", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <Box key={order.ID} sx={{ px: 3, py: 1.5, borderBottom: "1px solid", borderColor: "divider", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <Box>
                 <Typography fontWeight={500} fontSize={14}>{order.ClientName}</Typography>
                 <Typography variant="caption" color="text.secondary">

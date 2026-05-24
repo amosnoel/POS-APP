@@ -126,7 +126,7 @@ export default function StoresPage() {
       <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap" }}>
         <Card sx={{ flex: "1 1 400px" }}>
           <CardContent>
-            <Typography fontWeight={700} fontSize={15} color="#0f172a" mb={0.5}>Shitjet Ditore — EUR</Typography>
+            <Typography fontWeight={700} fontSize={15} color="text.primary" mb={0.5}>Shitjet Ditore — EUR</Typography>
             <Typography variant="caption" color="text.secondary">Të ardhura në Euro sipas ditës</Typography>
             {dailySales.length === 0 ? (
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: 260, color: "text.secondary" }}>
@@ -164,7 +164,7 @@ export default function StoresPage() {
 
         <Card sx={{ flex: "1 1 400px" }}>
           <CardContent>
-            <Typography fontWeight={700} fontSize={15} color="#0f172a" mb={0.5}>Shitjet Ditore — ALL</Typography>
+            <Typography fontWeight={700} fontSize={15} color="text.primary" mb={0.5}>Shitjet Ditore — ALL</Typography>
             <Typography variant="caption" color="text.secondary">Të ardhura në Lekë sipas ditës</Typography>
             {dailySales.length === 0 ? (
               <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: 260, color: "text.secondary" }}>

@@ -59,11 +59,11 @@ export default function PayOrderForm() {
           </Typography>
 
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5, mb: 2 }}>
-            <Box sx={{ p: 2, bgcolor: "#f8fafc", borderRadius: 2 }}>
+            <Box sx={{ p: 2, bgcolor: "action.hover", borderRadius: 2 }}>
               <Typography variant="caption" color="text.secondary">Totali</Typography>
               <Typography fontWeight={700}>{order.TotalValue} {order.Currency}</Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: "#f8fafc", borderRadius: 2 }}>
+            <Box sx={{ p: 2, bgcolor: "action.hover", borderRadius: 2 }}>
               <Typography variant="caption" color="text.secondary">Paguar</Typography>
               <Typography fontWeight={700} color="success.main">{order.AmountPaid} {order.Currency}</Typography>
             </Box>
