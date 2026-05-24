@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Box, Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText,
   Typography, Avatar, Button, Dialog, DialogTitle, DialogActions,
@@ -367,6 +367,46 @@ export default function Layout({ children }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const userId = localStorage.getItem("ID");
   const { showBanner, enableNotifications, permission, showIOSPrompt } = useAdminNotifications();
+
+  // Force-logout all clients sharing a turn when that turn is closed
+  useEffect(() => {
+    const turnId = localStorage.getItem("Turn");
+    if (!turnId) return;
+
+    const doLogout = () => {
+      localStorage.removeItem("name");
+      localStorage.removeItem("ID");
+      localStorage.removeItem("StoreID");
+      localStorage.removeItem("role");
+      localStorage.removeItem("Turn");
+      navigate("/login");
+    };
+
+    const checkTurnClosed = async () => {
+      const tid = localStorage.getItem("Turn");
+      if (!tid) return;
+      try {
+        const { data } = await supabase
+          .from("sales_turns")
+          .select('"ClosedAt"')
+          .eq('"TurnID"', parseInt(tid))
+          .maybeSingle();
+        if (data?.ClosedAt) doLogout();
+      } catch {}
+    };
+
+    const channel = supabase
+      .channel(`turn-watch-${turnId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sales_turns", filter: `TurnID=eq.${turnId}` }, checkTurnClosed)
+      .subscribe();
+
+    const poll = setInterval(checkTurnClosed, 60000);
+
+    return () => {
+      supabase.removeChannel(channel);
+      clearInterval(poll);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleNavigate = (path) => {
     navigate(path);
