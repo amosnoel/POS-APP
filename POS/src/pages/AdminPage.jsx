@@ -6,7 +6,7 @@ import {
 } from "@mui/material";
 import {
   EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart,
-  ExpandMore, ExpandLess, Warning, WhatsApp,
+  ExpandMore, ExpandLess, Warning, WhatsApp, CheckCircle,
 } from "@mui/icons-material";
 import { getTotalBalance, getTotalALLBalance, getProducts, getOrders, getStores } from "../services/api";
 
@@ -71,6 +71,67 @@ const STATUS_COLOR = {
   Partial: "info",
 };
 
+function FinancialBriefing({ stats, financials, lowStockItems }) {
+  const { debtEur, debtAll, todayCount } = financials;
+  const netEur = parseFloat(stats.eur) || 0;
+
+  let status = "success", statusLabel = "Situatë e mirë";
+  if (debtEur > 300 || debtAll > 50000) { status = "warning"; statusLabel = "Kujdes"; }
+  if (debtEur > netEur * 0.5 || netEur < 0) { status = "error"; statusLabel = "Kritike"; }
+
+  const borderColor = { success: "#16a34a", warning: "#d97706", error: "#dc2626" }[status];
+
+  const items = [
+    {
+      icon: <ShoppingCart sx={{ fontSize: 17 }} />,
+      tone: todayCount > 0 ? "good" : "neutral",
+      text: todayCount > 0 ? `${todayCount} porosi të reja sot` : "Asnjë porosi sot",
+      sub: null,
+    },
+    debtEur > 0 || debtAll > 0
+      ? {
+          icon: <Warning sx={{ fontSize: 17 }} />,
+          tone: "warn",
+          text: "Detyrime të hapura",
+          sub: [debtEur > 0 && `€${debtEur.toFixed(2)}`, debtAll > 0 && `${Math.round(debtAll).toLocaleString()} L`].filter(Boolean).join(" · "),
+        }
+      : { icon: <CheckCircle sx={{ fontSize: 17 }} />, tone: "good", text: "Nuk ka detyrime të hapura", sub: null },
+    lowStockItems.length > 0
+      ? { icon: <Inventory2Outlined sx={{ fontSize: 17 }} />, tone: "warn", text: `${lowStockItems.length} model${lowStockItems.length > 1 ? "e" : ""} me stok të ulët — kërkon furnizim`, sub: null }
+      : { icon: <Inventory2Outlined sx={{ fontSize: 17 }} />, tone: "good", text: "Stoku është i plotë", sub: null },
+    {
+      icon: <EuroSymbol sx={{ fontSize: 17 }} />,
+      tone: netEur >= 0 ? "good" : "warn",
+      text: `Bilanci neto: €${parseFloat(stats.eur).toLocaleString("en", { minimumFractionDigits: 2 })} · ${parseFloat(stats.all).toLocaleString("en")} L`,
+      sub: null,
+    },
+  ];
+
+  const toneColor = { good: "#16a34a", warn: "#d97706", neutral: "#64748b" };
+
+  return (
+    <Card sx={{ mb: 3, borderLeft: `4px solid ${borderColor}` }}>
+      <CardContent>
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
+          <Typography fontWeight={700} fontSize={15}>Situata Financiare</Typography>
+          <Chip label={statusLabel} size="small" color={status} />
+        </Box>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+          {items.map((item, i) => (
+            <Box key={i} sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
+              <Box sx={{ color: toneColor[item.tone], display: "flex", mt: 0.2 }}>{item.icon}</Box>
+              <Box>
+                <Typography fontSize={14} fontWeight={item.tone === "warn" ? 600 : 500}>{item.text}</Typography>
+                {item.sub && <Typography fontSize={13} color="text.secondary">{item.sub}</Typography>}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function AdminHome() {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ eur: 0, all: 0, products: 0, orders: 0 });
@@ -78,6 +139,7 @@ export default function AdminHome() {
   const [lowStockItems, setLowStockItems] = useState([]);
   const [unpaidOrders, setUnpaidOrders] = useState([]);
   const [storeMap, setStoreMap] = useState({});
+  const [financials, setFinancials] = useState({ debtEur: 0, debtAll: 0, todayCount: 0 });
 
   useEffect(() => {
     Promise.all([
@@ -118,6 +180,16 @@ export default function AdminHome() {
           .filter((o) => o.Status === "Unpaid" || o.Status === "Partial")
           .sort((a, b) => new Date(a.OrderDate) - new Date(b.OrderDate));
         setUnpaidOrders(pending);
+
+        let debtEur = 0, debtAll = 0;
+        for (const o of pending) {
+          const due = parseFloat(o.TotalValue || 0) - parseFloat(o.AmountPaid || 0);
+          if (o.Currency === "EUR") debtEur += due;
+          else debtAll += due;
+        }
+        const todayStr = new Date().toISOString().split("T")[0];
+        const todayCount = orders.filter((o) => o.OrderDate?.startsWith(todayStr)).length;
+        setFinancials({ debtEur, debtAll, todayCount });
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -151,6 +223,8 @@ export default function AdminHome() {
           <StatCard icon={<ShoppingCart />} label="Porositë" value={stats.orders} color="#16a34a" loading={loading} />
         </Box>
       </Box>
+
+      {!loading && <FinancialBriefing stats={stats} financials={financials} lowStockItems={lowStockItems} />}
 
       {/* Recent orders */}
       <Card sx={{ mb: 3 }}>
