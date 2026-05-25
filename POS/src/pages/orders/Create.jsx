@@ -302,17 +302,17 @@ export default function CreateOrder() {
         </Button>
       </PageHeader>
 
-      <Grid container spacing={2}>
+      <Grid container spacing={2} alignItems="flex-start">
         {/* Left: product search */}
         <Grid item xs={12} md={4}>
-          <Paper sx={{ p: 2, height: "80vh", display: "flex", flexDirection: "column" }}>
+          <Paper sx={{ p: 2, display: "flex", flexDirection: "column" }}>
             <Typography variant="subtitle1" fontWeight={600} mb={1.5}>Artikujt</Typography>
             <TextField
               fullWidth placeholder="Kërko artikull..."
               value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
               sx={{ mb: 1.5 }}
             />
-            <List sx={{ flex: 1, overflow: "auto" }}>
+            <List sx={{ overflow: "auto", maxHeight: "65vh" }}>
               {filteredProducts.map((product) => (
                 <ListItemButton
                   key={product.ID}
