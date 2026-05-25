@@ -141,7 +141,10 @@ export default function SupplyPage() {
   };
 
   const handleAddAccesories = () => {
-    const newAccessories = Array.from({ length: accessoryCount }, () => ({ ...newAccessory }));
+    const newAccessories = Array.from({ length: accessoryCount }, () => ({
+      ...newAccessory,
+      imei: newAccessory.imei.trim() || generateIMEI(),
+    }));
     setNewAccesoriesSupply((prev) => ({ ...prev, accesories: [...prev.accesories, ...newAccessories] }));
     setNewAccessory({ name: "", price: 0, Currency: currency, color: "white", storage: "25W", salePrice: "4000", imei: "" });
     setAccessoryCount(1);
@@ -166,6 +169,7 @@ export default function SupplyPage() {
         products: newAccesoriesSupply.accesories.map((a) => ({
           name: a.name, price: a.price, currency: a.Currency,
           color: a.color, storage: a.storage, sale_price: a.salePrice,
+          imei: a.imei || generateIMEI(),
         })),
         turnId,
       });
