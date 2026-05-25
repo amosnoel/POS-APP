@@ -25,6 +25,7 @@ import CustomersPage from "./pages/Customers";
 import AuditLogPage from "./pages/AuditLog";
 import OrderDetail from "./pages/orders/OrderDetail";
 import BonusesPage from "./pages/Bonuses";
+import ReportsPage from "./pages/Reports";
 
 export const ColorModeContext = createContext({ toggleColorMode: () => {} });
 
@@ -257,6 +258,7 @@ function App() {
             <Route path="/expenses" element={<AdminRoute><ExpensesPage /></AdminRoute>} />
             <Route path="/service" element={<ProtectedRoute><ServicePage /></ProtectedRoute>} />
             <Route path="/analytics" element={<AdminRoute><AnalyticsPage /></AdminRoute>} />
+            <Route path="/reports" element={<AdminRoute><ReportsPage /></AdminRoute>} />
             <Route path="/customers" element={<AdminRoute><CustomersPage /></AdminRoute>} />
             <Route path="/audit" element={<AdminRoute><AuditLogPage /></AdminRoute>} />
             <Route path="/order/:orderId" element={<ProtectedRoute><OrderDetail /></ProtectedRoute>} />

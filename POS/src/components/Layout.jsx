@@ -10,7 +10,7 @@ import {
   LockClock, CurrencyExchange, People, Store, PhoneAndroid,
   Logout, Menu as MenuIcon, Receipt, Build, NotificationsActive, NotificationsOff,
   DarkMode, LightMode, Search, Inventory2Outlined, LocalMall, MiscellaneousServices,
-  BarChart, History, EmojiEvents,
+  BarChart, History, EmojiEvents, Description,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAdminNotifications } from "../hooks/useAdminNotifications";
@@ -37,6 +37,7 @@ const ADMIN_NAV_ITEMS = [
   { label: "Shpenzime", path: "/expenses", icon: <Receipt fontSize="small" /> },
   { label: "Modelet", path: "/models", icon: <PhoneAndroid fontSize="small" /> },
   { label: "Analitika", path: "/analytics", icon: <BarChart fontSize="small" /> },
+  { label: "Raporte", path: "/reports", icon: <Description fontSize="small" /> },
   { label: "Klientët", path: "/customers", icon: <People fontSize="small" /> },
   { label: "Regjistri", path: "/audit", icon: <History fontSize="small" /> },
 ];
