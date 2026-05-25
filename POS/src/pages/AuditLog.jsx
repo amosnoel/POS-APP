@@ -1,7 +1,8 @@
 import {
-  Box, Card, CardContent, Chip, Table, TableBody, TableCell,
+  Box, Button, Card, CardContent, Chip, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Typography,
 } from "@mui/material";
+import { Refresh } from "@mui/icons-material";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
@@ -16,19 +17,32 @@ const ACTION_COLORS = {
 
 export default function AuditLogPage() {
   const [logs, setLogs] = useState([]);
+  const [error, setError] = useState(null);
 
-  useEffect(() => {
-    supabase
+  const load = async () => {
+    setError(null);
+    const { data, error: err } = await supabase
       .from("audit_log")
       .select('*, users("Name")')
       .order('"CreatedAt"', { ascending: false })
-      .limit(200)
-      .then(({ data }) => { if (data) setLogs(data); });
-  }, []);
+      .limit(200);
+    if (err) { setError(err.message); return; }
+    setLogs(data ?? []);
+  };
+
+  useEffect(() => { load(); }, []);
 
   return (
     <Box>
-      <PageHeader title="Regjistri i Veprimeve" subtitle="Historiku i 200 veprimeve të fundit" />
+      <PageHeader title="Regjistri i Veprimeve" subtitle="Historiku i 200 veprimeve të fundit">
+        <Button startIcon={<Refresh />} variant="outlined" size="small" onClick={load}>Rifresko</Button>
+      </PageHeader>
+
+      {error && (
+        <Typography color="error" sx={{ mb: 2, fontFamily: "monospace", fontSize: 13 }}>
+          Gabim: {error}
+        </Typography>
+      )}
 
       <Card>
         <CardContent sx={{ p: 0 }}>
@@ -72,7 +86,7 @@ export default function AuditLogPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {logs.length === 0 && (
+                {logs.length === 0 && !error && (
                   <TableRow>
                     <TableCell colSpan={6} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka regjistra.

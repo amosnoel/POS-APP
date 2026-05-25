@@ -12,7 +12,7 @@ export async function logAudit(action, entity, entityId, details = {}) {
     EntityID: String(entityId || ""),
     Details: details,
     CreatedAt: new Date().toISOString(),
-  }).catch(() => {});
+  }).catch((e) => console.error("[audit_log]", e));
 }
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
