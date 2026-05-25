@@ -335,10 +335,9 @@ export default function CreateOrder() {
           </Paper>
         </Grid>
 
-        {/* Right: selected products + config below */}
-        <Grid item xs={12} md={8}>
-          {/* Selected products table */}
-          <Paper sx={{ p: 2, mb: 2 }}>
+        {/* Middle: selected products */}
+        <Grid item xs={12} md={5}>
+          <Paper sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={600} mb={1.5}>Produktet e Zgjedhura</Typography>
             {selectedProducts.length === 0 ? (
               <Chip label="Asnjë produkt i zgjedhur" icon={<Dangerous />} color="default" />
@@ -441,110 +440,88 @@ export default function CreateOrder() {
               </Box>
             )}
           </Paper>
+        </Grid>
 
-          {/* Config panel below products */}
-          <Paper sx={{ p: 2.5 }}>
+        {/* Right: config panel */}
+        <Grid item xs={12} md={3}>
+          <Paper sx={{ p: 2, position: "sticky", top: 16 }}>
             <Typography variant="subtitle1" fontWeight={600} mb={2}>Konfigurimet</Typography>
-            <Grid container spacing={2}>
-              {/* Row 1: client */}
-              <Grid item xs={12} sm={6}>
-                <TextField
-                  select fullWidth label="Klienti ekzistues"
-                  value={selectedCustomerId}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    setSelectedCustomerId(id);
-                    if (id) {
-                      const found = customers.find((c) => String(c.ID) === String(id));
-                      if (found) setClientName(found.Name);
-                    }
-                  }}
-                >
-                  <MenuItem value="">— Pa klient —</MenuItem>
-                  {customers.map((c) => (
-                    <MenuItem key={c.ID} value={c.ID}>{c.Name}{c.Phone ? ` · ${c.Phone}` : ""}</MenuItem>
-                  ))}
-                </TextField>
-              </Grid>
-              <Grid item xs={12} sm={6}>
-                <TextField
-                  fullWidth label="Emri i klientit" value={clientName}
-                  onChange={(e) => { setClientName(e.target.value); setSelectedCustomerId(""); }}
-                  error={!clientName.trim() && selectedProducts.length > 0}
-                />
-              </Grid>
-
-              {/* Row 2: payment fields */}
-              <Grid item xs={12} sm={4}>
-                <TextField
-                  fullWidth label="Pagesa këtë herë" type="number" value={amountPaid}
-                  onChange={(e) => setAmountPaid(e.target.value)}
-                />
-              </Grid>
-              <Grid item xs={12} sm={4}>
-                <TextField select fullWidth label="Mënyra e pagesës" value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}>
-                  <MenuItem value="Cash">Cash</MenuItem>
-                  <MenuItem value="Card">Kartë (+3%)</MenuItem>
-                </TextField>
-              </Grid>
-              <Grid item xs={12} sm={4}>
-                <TextField select fullWidth label="Monedha e pagesës" value={currency}
-                  onChange={(e) => {
-                    const newCurrency = e.target.value;
-                    setCurrency(newCurrency);
-                    setCustomPrices(
-                      selectedProducts.reduce((acc, p) => ({
-                        ...acc,
-                        [p.ID]: p.Currency === newCurrency ? p.SalePrice : "",
-                      }), {}),
-                    );
-                  }}>
-                  <MenuItem value="EUR">EUR (€)</MenuItem>
-                  <MenuItem value="ALL">ALL (L)</MenuItem>
-                </TextField>
-              </Grid>
-
-              {/* Row 3: sale type + warranty + total */}
-              <Grid item xs={12} sm={4}>
-                <FormControl component="fieldset">
-                  <FormLabel sx={{ fontSize: 13 }}>Lloji i Shitjes</FormLabel>
-                  <RadioGroup row value={exchangeType} onChange={(e) => {
-                    const val = e.target.value;
-                    setExchangeType(val);
-                    if (val === "exchange") setShowAddProductModal(true);
-                    else setExchangedProducts([]);
-                  }}>
-                    <FormControlLabel value="normal" control={<Radio size="small" />} label="Normale" />
-                    <FormControlLabel value="exchange" control={<Radio size="small" />} label="Shkëmbim" />
-                  </RadioGroup>
-                </FormControl>
-                {exchangeType === "exchange" && (
-                  <Button size="small" variant="outlined" startIcon={<Add />} onClick={() => setShowAddProductModal(true)} fullWidth sx={{ mt: 0.5 }}>
-                    Shto produkt shkëmbimi
-                  </Button>
-                )}
-              </Grid>
-              <Grid item xs={12} sm={4}>
-                <TextField
-                  fullWidth select label="Garancia (muaj)" value={warrantyMonths}
-                  onChange={(e) => setWarrantyMonths(e.target.value)}
-                >
-                  {["3", "6", "12", "18", "24"].map((m) => (
-                    <MenuItem key={m} value={m}>{m} muaj</MenuItem>
-                  ))}
-                  <MenuItem value="">Pa garanci</MenuItem>
-                </TextField>
-              </Grid>
-              <Grid item xs={12} sm={4}>
-                <Box sx={{ bgcolor: "action.hover", borderRadius: 2, p: 2, height: "100%", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                  <Typography variant="caption" color="text.secondary">Totali</Typography>
-                  <Typography variant="h5" fontWeight={700} color="primary">
-                    {calculateTotal().toFixed(2)} {currency}
-                  </Typography>
-                </Box>
-              </Grid>
-            </Grid>
+            <TextField
+              select fullWidth label="Klienti ekzistues" value={selectedCustomerId}
+              onChange={(e) => {
+                const id = e.target.value;
+                setSelectedCustomerId(id);
+                if (id) {
+                  const found = customers.find((c) => String(c.ID) === String(id));
+                  if (found) setClientName(found.Name);
+                }
+              }}
+              sx={{ mb: 1.5 }}
+            >
+              <MenuItem value="">— Pa klient —</MenuItem>
+              {customers.map((c) => (
+                <MenuItem key={c.ID} value={c.ID}>{c.Name}{c.Phone ? ` · ${c.Phone}` : ""}</MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              fullWidth label="Emri i klientit" value={clientName}
+              onChange={(e) => { setClientName(e.target.value); setSelectedCustomerId(""); }}
+              sx={{ mb: 2 }}
+              error={!clientName.trim() && selectedProducts.length > 0}
+            />
+            <TextField
+              fullWidth label="Pagesa këtë herë" type="number" value={amountPaid}
+              onChange={(e) => setAmountPaid(e.target.value)} sx={{ mb: 2 }}
+            />
+            <TextField select fullWidth label="Mënyra e pagesës" value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value)} sx={{ mb: 2 }}>
+              <MenuItem value="Cash">Cash</MenuItem>
+              <MenuItem value="Card">Kartë (+3%)</MenuItem>
+            </TextField>
+            <TextField select fullWidth label="Monedha e pagesës" value={currency}
+              onChange={(e) => {
+                const newCurrency = e.target.value;
+                setCurrency(newCurrency);
+                setCustomPrices(
+                  selectedProducts.reduce((acc, p) => ({
+                    ...acc,
+                    [p.ID]: p.Currency === newCurrency ? p.SalePrice : "",
+                  }), {}),
+                );
+              }} sx={{ mb: 2 }}>
+              <MenuItem value="EUR">EUR (€)</MenuItem>
+              <MenuItem value="ALL">ALL (L)</MenuItem>
+            </TextField>
+            <TextField fullWidth select label="Garancia (muaj)" value={warrantyMonths}
+              onChange={(e) => setWarrantyMonths(e.target.value)} sx={{ mb: 2 }}>
+              {["3", "6", "12", "18", "24"].map((m) => (
+                <MenuItem key={m} value={m}>{m} muaj</MenuItem>
+              ))}
+              <MenuItem value="">Pa garanci</MenuItem>
+            </TextField>
+            <FormControl component="fieldset" sx={{ mb: 2 }}>
+              <FormLabel sx={{ fontSize: 13 }}>Lloji i Shitjes</FormLabel>
+              <RadioGroup value={exchangeType} onChange={(e) => {
+                const val = e.target.value;
+                setExchangeType(val);
+                if (val === "exchange") setShowAddProductModal(true);
+                else setExchangedProducts([]);
+              }}>
+                <FormControlLabel value="normal" control={<Radio size="small" />} label="Shitje Normale" />
+                <FormControlLabel value="exchange" control={<Radio size="small" />} label="Shkëmbim Produkti" />
+              </RadioGroup>
+            </FormControl>
+            {exchangeType === "exchange" && (
+              <Button size="small" variant="outlined" startIcon={<Add />} onClick={() => setShowAddProductModal(true)} sx={{ mb: 2 }} fullWidth>
+                Shto produkt shkëmbimi
+              </Button>
+            )}
+            <Box sx={{ bgcolor: "action.hover", borderRadius: 2, p: 2 }}>
+              <Typography variant="caption" color="text.secondary">Totali</Typography>
+              <Typography variant="h5" fontWeight={700} color="primary">
+                {calculateTotal().toFixed(2)} {currency}
+              </Typography>
+            </Box>
           </Paper>
         </Grid>
       </Grid>
