@@ -43,6 +43,7 @@ export default function CreateOrder() {
   const [customers, setCustomers] = useState([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [discounts, setDiscounts] = useState({});
+  const [warrantyMonths, setWarrantyMonths] = useState("12");
 
   const showSnackbar = (msg, severity = "info") => setSnackbar({ open: true, message: msg, severity });
 
@@ -230,7 +231,7 @@ export default function CreateOrder() {
     selectedProducts.forEach((product) => {
       let xPos = 10;
       const price = parseFloat(customPrices[product.ID]) || 0;
-      [product.Name || "-", product.IMEI || "-", product.Color || "-", "-", "1", `${price.toFixed(2)} ${currency}`, `${price.toFixed(2)} ${currency}`]
+      [product.Name || "-", product.IMEI || "-", product.Condition || "I ri", warrantyMonths ? `${warrantyMonths} muaj` : "-", "1", `${price.toFixed(2)} ${currency}`, `${price.toFixed(2)} ${currency}`]
         .forEach((text, i) => { doc.text(String(text), xPos + 1, startY); xPos += colWidths[i]; });
       doc.line(10, startY + 2, 200, startY + 2);
       startY += 8;
@@ -272,7 +273,7 @@ export default function CreateOrder() {
     doc.setFontSize(11);
     const warrantyTexts = [
       "Përpara përdorimit të produktit që keni blerë, lexoni me kujdes manualin/udhëzimet e prodhuesit dhe më pas veproni në përputhje me rregullat e përcaktuara për të përfituar rezultatet maksimale te pajisjes tuaj si dhe përdorim te sigurt.",
-      "Periudha e Garancisë fillon nga data e blerjes dhe përfundon në afatin e shprehur në Fletën e Garancisë.",
+      `Periudha e Garancisë është ${warrantyMonths || "—"} muaj nga data e blerjes.`,
       "Garancia hyn ne fuqi vetëm per produktet qe shiten nga dyqani, duke paraqitur fletën e garancisë.",
       "Garancia mbulohet sipas kushteve me poshtë:",
       "Garancia mbulon riparimin ( kthimin në gjendje pune) falas të produkteve të shitura nga 3V Fejzo Mobile Shop.",
@@ -321,7 +322,7 @@ export default function CreateOrder() {
                   <PhoneIphone sx={{ mr: 1.5, color: "text.secondary" }} fontSize="small" />
                   <ListItemText
                     primary={<Typography fontWeight={600} fontSize={14}>{product.Name}</Typography>}
-                    secondary={`${product.SalePrice} ${product.Currency} · ${product.Color || ""} · IMEI: ${product.IMEI || "—"}`}
+                    secondary={`${product.SalePrice} ${product.Currency} · ${product.Color || ""} · ${product.Condition || "I ri"} · IMEI: ${product.IMEI || "—"}`}
                   />
                 </ListItemButton>
               ))}
@@ -512,6 +513,15 @@ export default function CreateOrder() {
               }} sx={{ mb: 2 }}>
               <MenuItem value="EUR">EUR (€)</MenuItem>
               <MenuItem value="ALL">ALL (L)</MenuItem>
+            </TextField>
+            <TextField
+              fullWidth select label="Garancia (muaj)" value={warrantyMonths}
+              onChange={(e) => setWarrantyMonths(e.target.value)} sx={{ mb: 2 }}
+            >
+              {["3", "6", "12", "18", "24"].map((m) => (
+                <MenuItem key={m} value={m}>{m} muaj</MenuItem>
+              ))}
+              <MenuItem value="">Pa garanci</MenuItem>
             </TextField>
             <Box sx={{ bgcolor: "action.hover", borderRadius: 2, p: 2 }}>
               <Typography variant="caption" color="text.secondary">Totali</Typography>

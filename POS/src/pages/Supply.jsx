@@ -52,7 +52,7 @@ export default function SupplyPage() {
   const [addSupplyOpen, setAddSupplyOpen] = useState(false);
   const [formTabValue, setFormTabValue] = useState(0);
   const [newSupply, setNewSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: storeId ?? 0, products: [] });
-  const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "" });
+  const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "", condition: "I ri" });
   const [imeiList, setImeiList] = useState([]);
   const [currentImei, setCurrentImei] = useState("");
 
@@ -131,7 +131,7 @@ export default function SupplyPage() {
     if (!newProduct.name.trim() || imeiList.length === 0) return;
     const newProducts = imeiList.map((imei) => ({ ...newProduct, imei }));
     setNewSupply((prev) => ({ ...prev, products: [...prev.products, ...newProducts] }));
-    setNewProduct({ name: "", price: 0, currency, color: "", storage: "", sale_price: "" });
+    setNewProduct({ name: "", price: 0, currency, color: "", storage: "", sale_price: "", condition: "I ri" });
     setImeiList([]);
     setCurrentImei("");
   };
@@ -589,6 +589,12 @@ export default function SupplyPage() {
                 <Grid item xs={6}><TextField label={`Çmimi shitjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.sale_price} onChange={(e) => setNewProduct({ ...newProduct, sale_price: parseFloat(e.target.value) })} /></Grid>
                 <Grid item xs={6}><TextField label="Ngjyra" fullWidth value={newProduct.color} onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })} /></Grid>
                 <Grid item xs={6}><TextField label="Memoria" fullWidth value={newProduct.storage} onChange={(e) => setNewProduct({ ...newProduct, storage: e.target.value })} /></Grid>
+                <Grid item xs={6}>
+                  <TextField select label="Gjendja" fullWidth value={newProduct.condition} onChange={(e) => setNewProduct({ ...newProduct, condition: e.target.value })}>
+                    <MenuItem value="I ri">I ri</MenuItem>
+                    <MenuItem value="I përdorur">I përdorur</MenuItem>
+                  </TextField>
+                </Grid>
               </Grid>
 
               {/* IMEI list builder */}

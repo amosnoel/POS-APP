@@ -164,7 +164,7 @@ export async function deleteUser(userId) {
 // ─── SUPPLY ───────────────────────────────────────────────────────────────────
 
 export async function getSupply() {
-  return throwOnError(await supabase.from("supply").select("*").order('"ID"'));
+  return throwOnError(await supabase.from("supply").select("*").order('"Date"', { ascending: false }));
 }
 
 export async function addSupply(formData) {
@@ -201,6 +201,7 @@ export async function addSupply(formData) {
     StoreID: storeSupplied,
     SupplierID: supply.ID,
     SalePrice: p.sale_price ?? p.salePrice ?? 0,
+    Condition: p.condition ?? "I ri",
   }));
 
   const supplyProductRows = products.map((p) => ({
@@ -212,6 +213,7 @@ export async function addSupply(formData) {
     IMEI: p.imei ?? null,
     StoreID: storeSupplied,
     SupplierID: supply.ID,
+    Condition: p.condition ?? "I ri",
   }));
 
   const { error: pe } = await supabase.from("products").insert(productRows);
@@ -369,7 +371,7 @@ export async function getOrders() {
     await supabase
       .from("orders")
       .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID"')
-      .order('"ID"')
+      .order('"OrderDate"', { ascending: false })
   );
 }
 
@@ -604,6 +606,39 @@ export async function getDailySales() {
     byDay[day].total_all += parseFloat(t.ALL_Balance) || 0;
   }
   return Object.values(byDay).sort((a, b) => a.day.localeCompare(b.day));
+}
+
+export async function getDailySalesByStore() {
+  const { data, error } = await supabase
+    .from("sales_turns")
+    .select('"OpenedAt","Balance","ALL_Balance","StoreID"');
+  if (error) throw new Error(error.message);
+
+  const byDayStore = {};
+  const allDays = new Set();
+  const allStoreIds = new Set();
+
+  for (const t of data) {
+    const day = t.OpenedAt?.slice(0, 10);
+    if (!day || !t.StoreID) continue;
+    allDays.add(day);
+    allStoreIds.add(t.StoreID);
+    if (!byDayStore[day]) byDayStore[day] = {};
+    if (!byDayStore[day][t.StoreID]) byDayStore[day][t.StoreID] = { eur: 0, all: 0 };
+    byDayStore[day][t.StoreID].eur += parseFloat(t.Balance) || 0;
+    byDayStore[day][t.StoreID].all += parseFloat(t.ALL_Balance) || 0;
+  }
+
+  const days = [...allDays].sort();
+  const storeIds = [...allStoreIds];
+  const eurByStore = {};
+  const allByStore = {};
+  for (const sid of storeIds) {
+    eurByStore[sid] = days.map((d) => byDayStore[d]?.[sid]?.eur ?? 0);
+    allByStore[sid] = days.map((d) => byDayStore[d]?.[sid]?.all ?? 0);
+  }
+
+  return { days, storeIds, eurByStore, allByStore };
 }
 
 export async function getWeeklySales() {

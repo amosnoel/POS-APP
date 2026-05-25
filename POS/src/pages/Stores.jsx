@@ -6,9 +6,10 @@ import {
   TextField, MenuItem, DialogContentText, Box, Card, CardContent,
   Snackbar, Alert, Typography,
 } from "@mui/material";
-import { Add, Delete as DeleteIcon, Download } from "@mui/icons-material";
+import { Add, Delete as DeleteIcon } from "@mui/icons-material";
+import { BarChart } from "@mui/x-charts/BarChart";
 import { LineChart } from "@mui/x-charts/LineChart";
-import { getStores, addStore, deleteStore, getDailySales, downloadStoreReport } from "../services/api";
+import { getStores, addStore, deleteStore, downloadStoreReport, getDailySalesByStore } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 export default function StoresPage() {
@@ -19,11 +20,11 @@ export default function StoresPage() {
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [selectedStore, setSelectedStore] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [dailySales, setDailySales] = useState([]);
+  const [dailyByStore, setDailyByStore] = useState(null);
 
   useEffect(() => {
-    Promise.all([getStores(), getDailySales()])
-      .then(([s, d]) => { setStores(s); setDailySales(d); })
+    Promise.all([getStores(), getDailySalesByStore()])
+      .then(([s, d]) => { setStores(s); setDailyByStore(d); })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -122,83 +123,109 @@ export default function StoresPage() {
         </CardContent>
       </Card>
 
-      {/* Charts */}
-      <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap" }}>
-        <Card sx={{ flex: "1 1 400px" }}>
-          <CardContent>
-            <Typography fontWeight={700} fontSize={15} color="text.primary" mb={0.5}>Shitjet Ditore — EUR</Typography>
-            <Typography variant="caption" color="text.secondary">Të ardhura në Euro sipas ditës</Typography>
-            {dailySales.length === 0 ? (
-              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: 260, color: "text.secondary" }}>
-                <Typography variant="body2">Nuk ka të dhëna.</Typography>
-              </Box>
-            ) : (
-              <LineChart
-                xAxis={[{
-                  dataKey: "day",
-                  scaleType: "point",
-                  tickLabelStyle: { fontSize: 11, fill: "#94a3b8" },
-                }]}
-                yAxis={[{ tickLabelStyle: { fontSize: 11, fill: "#94a3b8" } }]}
+      {/* Per-store daily line charts */}
+      {!loading && dailyByStore && dailyByStore.days.length > 0 && (() => {
+        const COLORS = ["#2563eb", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#0891b2"];
+        const storeNameMap = Object.fromEntries(stores.map((s) => [s.StoreID, s.StoreName]));
+        const eurSeries = dailyByStore.storeIds.map((sid, i) => ({
+          data: dailyByStore.eurByStore[sid],
+          label: storeNameMap[sid] ?? `Dyqan ${sid}`,
+          color: COLORS[i % COLORS.length],
+          curve: "linear",
+          showMark: false,
+        }));
+        const allSeries = dailyByStore.storeIds.map((sid, i) => ({
+          data: dailyByStore.allByStore[sid],
+          label: storeNameMap[sid] ?? `Dyqan ${sid}`,
+          color: COLORS[i % COLORS.length],
+          curve: "linear",
+          showMark: false,
+        }));
+        return (
+          <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap", mb: 2.5 }}>
+            <Card sx={{ flex: "1 1 380px" }}>
+              <CardContent>
+                <Typography fontWeight={700} fontSize={15} color="text.primary" mb={0.5}>Shitjet Ditore EUR — sipas dyqanit</Typography>
+                <Typography variant="caption" color="text.secondary">Të ardhura neto në Euro çdo ditë, nga çdo dyqan</Typography>
+                <Box sx={{ overflowX: "auto" }}>
+                  <LineChart
+                    xAxis={[{ scaleType: "point", data: dailyByStore.days, tickLabelStyle: { fontSize: 10, fill: "#94a3b8" } }]}
+                    yAxis={[{ tickLabelStyle: { fontSize: 11, fill: "#94a3b8" } }]}
+                    series={eurSeries}
+                    height={280}
+                    margin={{ top: 20, right: 20, bottom: 50, left: 70 }}
+                    sx={{ "& .MuiChartsAxis-line": { stroke: "#e2e8f0" }, "& .MuiChartsAxis-tick": { stroke: "#e2e8f0" } }}
+                  />
+                </Box>
+              </CardContent>
+            </Card>
+
+            <Card sx={{ flex: "1 1 380px" }}>
+              <CardContent>
+                <Typography fontWeight={700} fontSize={15} color="text.primary" mb={0.5}>Shitjet Ditore ALL — sipas dyqanit</Typography>
+                <Typography variant="caption" color="text.secondary">Të ardhura neto në Lekë çdo ditë, nga çdo dyqan</Typography>
+                <Box sx={{ overflowX: "auto" }}>
+                  <LineChart
+                    xAxis={[{ scaleType: "point", data: dailyByStore.days, tickLabelStyle: { fontSize: 10, fill: "#94a3b8" } }]}
+                    yAxis={[{ tickLabelStyle: { fontSize: 11, fill: "#94a3b8" } }]}
+                    series={allSeries}
+                    height={280}
+                    margin={{ top: 20, right: 20, bottom: 50, left: 80 }}
+                    sx={{ "& .MuiChartsAxis-line": { stroke: "#e2e8f0" }, "& .MuiChartsAxis-tick": { stroke: "#e2e8f0" } }}
+                  />
+                </Box>
+              </CardContent>
+            </Card>
+          </Box>
+        );
+      })()}
+
+      {/* Per-store comparison charts */}
+      {!loading && stores.length > 0 && (
+        <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap" }}>
+          <Card sx={{ flex: "1 1 380px" }}>
+            <CardContent>
+              <Typography fontWeight={700} fontSize={15} color="text.primary" mb={0.5}>Balanca EUR sipas dyqanit</Typography>
+              <Typography variant="caption" color="text.secondary">Të ardhura neto në Euro (shitje − furnizime − shpenzime)</Typography>
+              <BarChart
+                xAxis={[{ scaleType: "band", data: stores.map((s) => s.StoreName), tickLabelStyle: { fontSize: 12 } }]}
                 series={[{
-                  dataKey: "total_eur",
+                  data: stores.map((s) => parseFloat(s.Balance) || 0),
                   label: "EUR",
                   color: "#2563eb",
-                  area: true,
-                  showMark: true,
                 }]}
-                dataset={dailySales}
                 height={280}
-                margin={{ top: 20, right: 20, bottom: 40, left: 60 }}
+                margin={{ top: 20, right: 20, bottom: 50, left: 70 }}
                 sx={{
-                  "& .MuiAreaElement-root": { fill: "url(#eur-gradient)", opacity: 0.15 },
-                  "& .MuiLineElement-root": { strokeWidth: 2.5 },
-                  "& .MuiMarkElement-root": { stroke: "#2563eb", fill: "#fff", strokeWidth: 2 },
                   "& .MuiChartsAxis-line": { stroke: "#e2e8f0" },
                   "& .MuiChartsAxis-tick": { stroke: "#e2e8f0" },
                 }}
               />
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
 
-        <Card sx={{ flex: "1 1 400px" }}>
-          <CardContent>
-            <Typography fontWeight={700} fontSize={15} color="text.primary" mb={0.5}>Shitjet Ditore — ALL</Typography>
-            <Typography variant="caption" color="text.secondary">Të ardhura në Lekë sipas ditës</Typography>
-            {dailySales.length === 0 ? (
-              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", height: 260, color: "text.secondary" }}>
-                <Typography variant="body2">Nuk ka të dhëna.</Typography>
-              </Box>
-            ) : (
-              <LineChart
-                xAxis={[{
-                  dataKey: "day",
-                  scaleType: "point",
-                  tickLabelStyle: { fontSize: 11, fill: "#94a3b8" },
-                }]}
-                yAxis={[{ tickLabelStyle: { fontSize: 11, fill: "#94a3b8" } }]}
+          <Card sx={{ flex: "1 1 380px" }}>
+            <CardContent>
+              <Typography fontWeight={700} fontSize={15} color="text.primary" mb={0.5}>Balanca ALL sipas dyqanit</Typography>
+              <Typography variant="caption" color="text.secondary">Të ardhura neto në Lekë (shitje − furnizime − shpenzime)</Typography>
+              <BarChart
+                xAxis={[{ scaleType: "band", data: stores.map((s) => s.StoreName), tickLabelStyle: { fontSize: 12 } }]}
                 series={[{
-                  dataKey: "total_all",
+                  data: stores.map((s) => parseFloat(s.ALL_Balance) || 0),
                   label: "ALL",
-                  color: "#16a34a",
-                  area: true,
-                  showMark: true,
+                  color: "#7c3aed",
                 }]}
-                dataset={dailySales}
                 height={280}
-                margin={{ top: 20, right: 20, bottom: 40, left: 70 }}
+                margin={{ top: 20, right: 20, bottom: 50, left: 80 }}
                 sx={{
-                  "& .MuiLineElement-root": { strokeWidth: 2.5 },
-                  "& .MuiMarkElement-root": { stroke: "#16a34a", fill: "#fff", strokeWidth: 2 },
                   "& .MuiChartsAxis-line": { stroke: "#e2e8f0" },
                   "& .MuiChartsAxis-tick": { stroke: "#e2e8f0" },
                 }}
               />
-            )}
-          </CardContent>
-        </Card>
-      </Box>
+            </CardContent>
+          </Card>
+        </Box>
+      )}
 
       {/* Add Store Dialog */}
       <Dialog open={addOpen} onClose={() => setAddOpen(false)} maxWidth="xs" fullWidth>
