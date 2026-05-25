@@ -118,6 +118,13 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
     if (e.Currency === "EUR") byMonth[m].cost_eur += parseFloat(e.Amount) || 0;
     else byMonth[m].cost_all += parseFloat(e.Amount) || 0;
   }
+  for (const b of bonuses) {
+    const m = b.PaidAt?.slice(0, 7);
+    if (!m) continue;
+    if (!byMonth[m]) byMonth[m] = { month: m, rev_eur: 0, rev_all: 0, cost_eur: 0, cost_all: 0 };
+    if (b.BonusCurrency === "EUR") byMonth[m].cost_eur += parseFloat(b.BonusAmount) || 0;
+    else byMonth[m].cost_all += parseFloat(b.BonusAmount) || 0;
+  }
   const monthRows = Object.values(byMonth).sort((a, b) => a.month.localeCompare(b.month));
   const plWs = addSheet(wb, "P&L Mujore", ["Muaji", "Të ardhura EUR", "Të ardhura ALL", "Fitim neto EUR", "Fitim neto ALL"]);
   setColumnWidths(plWs, [12, 18, 18, 18, 18]);

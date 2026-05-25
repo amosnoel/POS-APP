@@ -164,7 +164,7 @@ export async function deleteUser(userId) {
 // ─── SUPPLY ───────────────────────────────────────────────────────────────────
 
 export async function getSupply() {
-  return throwOnError(await supabase.from("supply").select("*").order('"Date"', { ascending: false }));
+  return throwOnError(await supabase.from("supply").select("*").order('"Date"', { ascending: false }).range(0, 49999));
 }
 
 export async function addSupply(formData) {
@@ -273,7 +273,7 @@ export async function getTotalSupply() {
 // ─── PRODUCTS ─────────────────────────────────────────────────────────────────
 
 export async function getProducts() {
-  return throwOnError(await supabase.from("products").select("*").order('"ID"'));
+  return throwOnError(await supabase.from("products").select("*").order('"ID"').range(0, 49999));
 }
 
 export async function searchProducts(query) {
@@ -371,6 +371,7 @@ export async function getOrders() {
       .from("orders")
       .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID"')
       .order('"OrderDate"', { ascending: false })
+      .range(0, 49999)
   );
 }
 
@@ -418,7 +419,7 @@ export async function getOrderItems(orderId) {
 
 export async function getReturns() {
   return throwOnError(
-    await supabase.from("returns").select("*").order('"ID"', { ascending: false })
+    await supabase.from("returns").select("*").order('"ID"', { ascending: false }).range(0, 49999)
   );
 }
 
@@ -649,12 +650,11 @@ export async function getWeeklySales() {
   const byWeek = {};
   for (const t of data) {
     if (!t.OpenedAt) continue;
-    const d = new Date(t.OpenedAt);
-    // ISO week number
-    const jan4 = new Date(d.getFullYear(), 0, 4);
-    const weekNum =
-      Math.ceil(((d - jan4) / 86400000 + jan4.getDay() + 1) / 7);
-    const key = `${d.getFullYear()}${String(weekNum).padStart(2, "0")}`;
+    const [yr, mo, dy] = t.OpenedAt.slice(0, 10).split("-").map(Number);
+    const d = new Date(yr, mo - 1, dy);
+    const jan4 = new Date(yr, 0, 4);
+    const weekNum = Math.ceil(((d - jan4) / 86400000 + jan4.getDay() + 1) / 7);
+    const key = `${yr}${String(weekNum).padStart(2, "0")}`;
     if (!byWeek[key]) byWeek[key] = { week: parseInt(key), total_eur: 0, total_all: 0 };
     byWeek[key].total_eur += parseFloat(t.Balance) || 0;
     byWeek[key].total_all += parseFloat(t.ALL_Balance) || 0;
@@ -670,6 +670,7 @@ export async function getExpenses() {
       .from("expenses")
       .select('*, stores("StoreName"), users("Name")')
       .order('"Date"', { ascending: false })
+      .range(0, 49999)
   );
 }
 
@@ -697,7 +698,7 @@ export async function getServiceItems(storeId) {
     .select("*")
     .eq('"Status"', "at_service")
     .order('"SentDate"', { ascending: false });
-  if (storeId) query.eq('"StoreID"', storeId);
+  if (storeId) query = query.eq('"StoreID"', storeId);
   return throwOnError(await query);
 }
 
@@ -909,8 +910,8 @@ export async function downloadStoreReport(reportType, storeId) {
     if (error) throw new Error(error.message);
 
     const rows = data.map((o) => [o.ID, o.ClientName, o.AmountPaid, o.Currency]);
-    const allTotal = data.filter((o) => o.Currency === "ALL").reduce((s, o) => s + parseFloat(o.AmountPaid), 0);
-    const eurTotal = data.filter((o) => o.Currency === "EUR").reduce((s, o) => s + parseFloat(o.AmountPaid), 0);
+    const allTotal = data.filter((o) => o.Currency === "ALL").reduce((s, o) => s + (parseFloat(o.AmountPaid) || 0), 0);
+    const eurTotal = data.filter((o) => o.Currency === "EUR").reduce((s, o) => s + (parseFloat(o.AmountPaid) || 0), 0);
     rows.push(["TOTAL ALL", allTotal, "", ""]);
     rows.push(["TOTAL EUR", eurTotal, "", ""]);
 
@@ -926,8 +927,8 @@ export async function downloadStoreReport(reportType, storeId) {
     if (error) throw new Error(error.message);
 
     const rows = data.map((s) => [s.ID, s.SupplierName, s.Date, s.SupplyCurrency, s.SupplyValue]);
-    const allTotal = data.filter((s) => s.SupplyCurrency === "ALL").reduce((a, s) => a + parseFloat(s.SupplyValue), 0);
-    const eurTotal = data.filter((s) => s.SupplyCurrency === "EUR").reduce((a, s) => a + parseFloat(s.SupplyValue), 0);
+    const allTotal = data.filter((s) => s.SupplyCurrency === "ALL").reduce((a, s) => a + (parseFloat(s.SupplyValue) || 0), 0);
+    const eurTotal = data.filter((s) => s.SupplyCurrency === "EUR").reduce((a, s) => a + (parseFloat(s.SupplyValue) || 0), 0);
     rows.push(["TOTAL ALL", allTotal, "", "", ""]);
     rows.push(["TOTAL EUR", eurTotal, "", "", ""]);
 
@@ -988,7 +989,8 @@ export async function getBonuses(agentId) {
   let query = supabase
     .from("bonuses")
     .select("*")
-    .order('"ID"', { ascending: false });
+    .order('"ID"', { ascending: false })
+    .range(0, 49999);
   if (agentId) query = query.eq('"AgentID"', agentId);
   return throwOnError(await query);
 }

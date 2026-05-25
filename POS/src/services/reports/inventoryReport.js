@@ -102,7 +102,7 @@ export async function downloadInventoryReport({ range, storeId, storeName }) {
     p.stores?.StoreName ?? storeMap[p.StoreID] ?? "",
     p.supply?.SupplierName ?? "",
   ]));
-  addTotalsRow(stockWs, ["", `${totalUnits} njësi`, "", "", totalValueEUR, "", totalValueALL, "", ""]);
+  addTotalsRow(stockWs, ["", `${totalUnits} njësi`, "", "", totalValueEUR, "", "", "", ""]);
 
   // ── By Store ──
   const byStore = {};

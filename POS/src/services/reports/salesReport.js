@@ -114,16 +114,18 @@ export async function downloadSalesReport({ range, storeId, agentId, storeName, 
   for (const o of orders) {
     for (const item of o.order_item ?? []) {
       const key = item.ProductName ?? "E panjohur";
-      if (!byProduct[key]) byProduct[key] = { name: key, count: 0, value: 0 };
+      if (!byProduct[key]) byProduct[key] = { name: key, count: 0, eur: 0, all: 0 };
       byProduct[key].count++;
-      byProduct[key].value += parseFloat(item.Price) || 0;
+      if (o.Currency === "EUR") byProduct[key].eur += parseFloat(item.Price) || 0;
+      else byProduct[key].all += parseFloat(item.Price) || 0;
     }
   }
   const prodRows = Object.values(byProduct).sort((a, b) => b.count - a.count).slice(0, 100);
-  const prWs = addSheet(wb, "Sipas Produktit", ["Produkti", "Sasi e shitur", "Vlerë totale"]);
-  setColumnWidths(prWs, [35, 15, 16]);
-  addDataRows(prWs, prodRows.map((p) => [p.name, p.count, p.value]));
-  addTotalsRow(prWs, ["TOTAL", prodRows.reduce((s, p) => s + p.count, 0), prodRows.reduce((s, p) => s + p.value, 0)]);
+  const prWs = addSheet(wb, "Sipas Produktit", ["Produkti", "Sasi e shitur", "Total EUR", "Total ALL"]);
+  setColumnWidths(prWs, [35, 15, 16, 16]);
+  setEurFormat(prWs, 3); setAllFormat(prWs, 4);
+  addDataRows(prWs, prodRows.map((p) => [p.name, p.count, p.eur, p.all]));
+  addTotalsRow(prWs, ["TOTAL", prodRows.reduce((s, p) => s + p.count, 0), prodRows.reduce((s, p) => s + p.eur, 0), prodRows.reduce((s, p) => s + p.all, 0)]);
   addChartNote(prWs);
 
   // ── Raw orders ──

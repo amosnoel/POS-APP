@@ -67,6 +67,7 @@ export default function SupplyPage() {
 
   const [supplierProductsModalOpen, setSupplierProductsModalOpen] = useState(false);
   const [supplierProducts, setSupplierProducts] = useState([]);
+  const [selectedSupply, setSelectedSupply] = useState(null);
 
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
@@ -141,9 +142,10 @@ export default function SupplyPage() {
   };
 
   const handleAddAccesories = () => {
-    const newAccessories = Array.from({ length: accessoryCount }, () => ({
+    const typedImei = newAccessory.imei.trim();
+    const newAccessories = Array.from({ length: accessoryCount }, (_, idx) => ({
       ...newAccessory,
-      imei: newAccessory.imei.trim() || generateIMEI(),
+      imei: idx === 0 && typedImei ? typedImei : generateIMEI(),
     }));
     setNewAccesoriesSupply((prev) => ({ ...prev, accesories: [...prev.accesories, ...newAccessories] }));
     setNewAccessory({ name: "", price: 0, Currency: currency, color: "white", storage: "25W", salePrice: "4000", imei: "" });
@@ -255,7 +257,7 @@ export default function SupplyPage() {
         getOrders(),
         getExpenses(),
       ]);
-      const { data: supplyProductsData } = await supabase.from("supply_products").select("*");
+      const { data: supplyProductsData } = await supabase.from("supply_products").select("*").range(0, 49999);
 
       const wb = XLSX.utils.book_new();
 
@@ -279,10 +281,11 @@ export default function SupplyPage() {
     }
   };
 
-  const fetchSupplyProducts = async (id) => {
+  const fetchSupplyProducts = async (supply) => {
     try {
-      const data = await getSupplyProducts(id);
+      const data = await getSupplyProducts(supply.ID);
       setSupplierProducts(data);
+      setSelectedSupply(supply);
       setSupplierProductsModalOpen(true);
     } catch (err) {
       console.error(err);
@@ -531,7 +534,7 @@ export default function SupplyPage() {
                           </Button>
                         )}
                         <Button size="small" variant="outlined" startIcon={<Inventory2 fontSize="small" />}
-                          onClick={() => fetchSupplyProducts(s.ID)}>
+                          onClick={() => fetchSupplyProducts(s)}>
                           Produktet
                         </Button>
                         <Button size="small" variant="outlined" color="error" startIcon={<Download fontSize="small" />}
@@ -809,42 +812,108 @@ export default function SupplyPage() {
 
       {/* Supplier Products Modal */}
       <Dialog open={supplierProductsModalOpen} onClose={() => setSupplierProductsModalOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ fontWeight: 600 }}>Produkte në Furnizim</DialogTitle>
-        <DialogContent sx={{ p: 0 }}>
-          {supplierProducts.length > 0 ? (
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Nr</TableCell>
-                    <TableCell>Emri</TableCell>
-                    <TableCell>IMEI</TableCell>
-                    <TableCell>Çmimi</TableCell>
-                    <TableCell>Monedha</TableCell>
-                    <TableCell>Ngjyra</TableCell>
-                    <TableCell>Memoria</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {supplierProducts.map((p) => (
-                    <TableRow key={p.ID}>
-                      <TableCell sx={{ color: "text.secondary" }}>{p.ID}</TableCell>
-                      <TableCell sx={{ fontWeight: 500 }}>{p.Name}</TableCell>
-                      <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.IMEI || "—"}</TableCell>
-                      <TableCell>{p.Price}</TableCell>
-                      <TableCell>{p.Currency}</TableCell>
-                      <TableCell>{p.Color}</TableCell>
-                      <TableCell>{p.Storage}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          ) : (
-            <Typography color="text.secondary" sx={{ p: 3 }}>
-              Produktet e këtij furnizimi janë shitur.
-            </Typography>
+        <DialogTitle sx={{ fontWeight: 700, pb: 0 }}>
+          Furnizim #{selectedSupply?.ID}
+        </DialogTitle>
+        <DialogContent sx={{ pt: 2 }}>
+          {selectedSupply && (
+            <>
+              {/* Summary cards */}
+              <Grid container spacing={1.5} sx={{ mb: 2 }}>
+                <Grid item xs={6} sm={3}>
+                  <Card variant="outlined">
+                    <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
+                      <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
+                      <Typography fontWeight={700} fontSize={14}>{selectedSupply.SupplierName}</Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
+                <Grid item xs={6} sm={3}>
+                  <Card variant="outlined">
+                    <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
+                      <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
+                      <Typography fontWeight={700} fontSize={14}>{new Date(selectedSupply.Date).toLocaleDateString("en-GB")}</Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
+                <Grid item xs={6} sm={3}>
+                  <Card variant="outlined">
+                    <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
+                      <Typography variant="caption" color="text.secondary" display="block">Dyqani</Typography>
+                      <Typography fontWeight={700} fontSize={14}>{stores.find((s) => s.StoreID === selectedSupply.StoreID)?.StoreName ?? "—"}</Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
+                <Grid item xs={6} sm={3}>
+                  <Card variant="outlined">
+                    <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
+                      <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
+                      <Chip label={selectedSupply.SupplyStat} size="small" color={STAT_COLOR[selectedSupply.SupplyStat] ?? "default"} variant="outlined" />
+                    </CardContent>
+                  </Card>
+                </Grid>
+              </Grid>
+
+              {/* Financial summary */}
+              <Card variant="outlined" sx={{ mb: 2 }}>
+                <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
+                  <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", alignItems: "center" }}>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary" display="block">Totali</Typography>
+                      <Typography fontWeight={700} fontSize={17}>{parseFloat(selectedSupply.SupplyValue || 0).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
+                    </Box>
+                    <Box>
+                      <Typography variant="caption" color="text.secondary" display="block">Paguar</Typography>
+                      <Typography fontWeight={700} fontSize={17} color="success.main">{parseFloat(selectedSupply.AmountPaid || 0).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
+                    </Box>
+                    {parseFloat(selectedSupply.AmountDue || 0) > 0 && (
+                      <Box>
+                        <Typography variant="caption" color="text.secondary" display="block">Mbetur</Typography>
+                        <Typography fontWeight={700} fontSize={17} color="warning.main">{parseFloat(selectedSupply.AmountDue).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
+                      </Box>
+                    )}
+                  </Box>
+                </CardContent>
+              </Card>
+            </>
           )}
+
+          {/* Products table */}
+          <Card variant="outlined" sx={{ overflow: "hidden" }}>
+            <Box sx={{ px: 2, py: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
+              <Typography fontWeight={600} fontSize={14}>Produktet ({supplierProducts.length})</Typography>
+            </Box>
+            {supplierProducts.length > 0 ? (
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Emri</TableCell>
+                      <TableCell>IMEI</TableCell>
+                      <TableCell>Ngjyra</TableCell>
+                      <TableCell>Memoria</TableCell>
+                      <TableCell align="right">Çmimi blerjes</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {supplierProducts.map((p) => (
+                      <TableRow key={p.ID}>
+                        <TableCell sx={{ fontWeight: 500 }}>{p.Name}</TableCell>
+                        <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.IMEI || "—"}</TableCell>
+                        <TableCell>{p.Color || "—"}</TableCell>
+                        <TableCell>{p.Storage || "—"}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600 }}>{parseFloat(p.Price || 0).toFixed(2)} {p.Currency}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            ) : (
+              <Typography color="text.secondary" sx={{ p: 3 }}>
+                Produktet e këtij furnizimi janë shitur.
+              </Typography>
+            )}
+          </Card>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setSupplierProductsModalOpen(false)} variant="outlined">Mbyll</Button>
