@@ -25,7 +25,7 @@ ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow all" ON customers FOR ALL USING (true);
 
 ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow all" ON audit_log FOR ALL USING (true);
+CREATE POLICY "Allow all" ON audit_log FOR ALL USING (true) WITH CHECK (true);
 
 -- Bonuses table
 CREATE TABLE IF NOT EXISTS bonuses (
