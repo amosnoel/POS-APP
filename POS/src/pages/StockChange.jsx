@@ -51,7 +51,7 @@ const ProductsTable = () => {
         <CardContent>
           <TextField
             fullWidth
-            placeholder="Kërko produkt sipas emrit, ngjyrës ose ID..."
+            placeholder="Kërko sipas emrit, IMEI (ose 4-6 shifrat e fundit), ngjyrës ose ID..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}

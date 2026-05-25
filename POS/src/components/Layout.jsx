@@ -54,10 +54,10 @@ function IMEISearchDialog({ open, onClose }) {
     setResults(null);
     try {
       const [stock, sold, service, supply] = await Promise.all([
-        supabase.from("products").select("*").eq('"IMEI"', q),
-        supabase.from("order_item").select('*, orders("ID","ClientName","OrderDate","Status")').eq('"IMEI"', q),
-        supabase.from("service").select("*").eq('"IMEI"', q),
-        supabase.from("supply_products").select('*, supply("ID","SupplierName","Date")').eq('"IMEI"', q),
+        supabase.from("products").select("*").ilike('"IMEI"', `%${q}%`),
+        supabase.from("order_item").select('*, orders("ID","ClientName","OrderDate","Status")').ilike('"IMEI"', `%${q}%`),
+        supabase.from("service").select("*").ilike('"IMEI"', `%${q}%`),
+        supabase.from("supply_products").select('*, supply("ID","SupplierName","Date")').ilike('"IMEI"', `%${q}%`),
       ]);
       setResults({
         stock: stock.data ?? [],
@@ -89,7 +89,7 @@ function IMEISearchDialog({ open, onClose }) {
         <Box sx={{ display: "flex", gap: 1, mb: 2 }}>
           <TextField
             fullWidth
-            placeholder="Shkruaj IMEI..."
+            placeholder="IMEI ose 4-6 shifrat e fundit..."
             value={imei}
             onChange={(e) => setImei(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}

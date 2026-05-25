@@ -242,7 +242,7 @@ export default function ProductsPage() {
                 .filter((p) => p.StoreID !== selectedProduct?.StoreID && p.ID !== selectedProduct?.ID)
                 .map((product) => (
                   <MenuItem key={product.ID} value={product.ID}>
-                    {product.Name} — {product.Price} {product.Currency} ({stores.find((s) => s.StoreID === product.StoreID)?.StoreName})
+                    {product.Name} — {product.Price} {product.Currency} ({stores.find((s) => s.StoreID === product.StoreID)?.StoreName}){product.IMEI ? ` · …${product.IMEI.slice(-6)}` : ""}
                   </MenuItem>
                 ))}
             </Select>

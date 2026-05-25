@@ -83,7 +83,7 @@ export default function Orders() {
         <CardContent>
           <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
             <TextField
-              label="Kërko me IMEI"
+              label="Kërko me IMEI (ose 4-6 shifrat e fundit)"
               value={imeiQuery}
               onChange={(e) => { setImeiQuery(e.target.value); if (!e.target.value.trim()) setImeiOrderIds(null); }}
               onKeyDown={(e) => e.key === "Enter" && handleImeiSearch()}

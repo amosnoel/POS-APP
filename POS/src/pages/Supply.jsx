@@ -94,7 +94,7 @@ export default function SupplyPage() {
       const result = await searchSupplyByImei(imeiSearch);
       setImeiResult(result);
     } catch {
-      setImeiResult(null);
+      setImeiResult([]);
     } finally {
       setImeiSearched(true);
       setImeiLoading(false);
@@ -400,7 +400,7 @@ export default function SupplyPage() {
             <TextField
               size="small"
               fullWidth
-              placeholder="Shkruaj IMEI..."
+              placeholder="IMEI ose 4-6 shifrat e fundit..."
               value={imeiSearch}
               onChange={(e) => { setImeiSearch(e.target.value); setImeiSearched(false); }}
               onKeyDown={(e) => e.key === "Enter" && handleImeiSearch()}
@@ -412,41 +412,48 @@ export default function SupplyPage() {
           </Box>
           {imeiSearched && (
             <Box sx={{ mt: 2 }}>
-              {imeiResult ? (
-                <Box sx={{ p: 2, bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2 }}>
+              {imeiResult && imeiResult.length > 0 ? (
+                <Box>
                   <Typography variant="body2" fontWeight={700} color="#15803d" mb={1}>
-                    Produkti u gjet në Furnizimin #{imeiResult.supply?.ID}
+                    {imeiResult.length} produkt{imeiResult.length > 1 ? "e" : ""} u gjet{imeiResult.length > 1 ? "ën" : ""}
                   </Typography>
-                  <Grid container spacing={1.5}>
-                    <Grid item xs={6} sm={3}>
-                      <Typography variant="caption" color="text.secondary" display="block">Produkti</Typography>
-                      <Typography variant="body2" fontWeight={600}>{imeiResult.Name}</Typography>
-                    </Grid>
-                    <Grid item xs={6} sm={3}>
-                      <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
-                      <Typography variant="body2" fontWeight={600}>{imeiResult.supply?.SupplierName}</Typography>
-                    </Grid>
-                    <Grid item xs={6} sm={3}>
-                      <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
-                      <Typography variant="body2">{imeiResult.supply?.Date ? new Date(imeiResult.supply.Date).toLocaleDateString("en-GB") : "—"}</Typography>
-                    </Grid>
-                    <Grid item xs={6} sm={3}>
-                      <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
-                      <Chip label={imeiResult.supply?.SupplyStat} size="small" color={STAT_COLOR[imeiResult.supply?.SupplyStat] ?? "default"} variant="outlined" />
-                    </Grid>
-                    <Grid item xs={6} sm={3}>
-                      <Typography variant="caption" color="text.secondary" display="block">Ngjyra</Typography>
-                      <Typography variant="body2">{imeiResult.Color || "—"}</Typography>
-                    </Grid>
-                    <Grid item xs={6} sm={3}>
-                      <Typography variant="caption" color="text.secondary" display="block">Memoria</Typography>
-                      <Typography variant="body2">{imeiResult.Storage || "—"}</Typography>
-                    </Grid>
-                    <Grid item xs={6} sm={3}>
-                      <Typography variant="caption" color="text.secondary" display="block">Çmimi blerjes</Typography>
-                      <Typography variant="body2">{imeiResult.Price} {imeiResult.Currency}</Typography>
-                    </Grid>
-                  </Grid>
+                  {imeiResult.map((item, idx) => (
+                    <Box key={idx} sx={{ p: 2, bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, mb: 1 }}>
+                      <Typography variant="caption" fontWeight={700} color="#15803d" display="block" mb={0.5}>
+                        IMEI: {item.IMEI} · Furnizimi #{item.supply?.ID}
+                      </Typography>
+                      <Grid container spacing={1.5}>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="caption" color="text.secondary" display="block">Produkti</Typography>
+                          <Typography variant="body2" fontWeight={600}>{item.Name}</Typography>
+                        </Grid>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
+                          <Typography variant="body2" fontWeight={600}>{item.supply?.SupplierName}</Typography>
+                        </Grid>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
+                          <Typography variant="body2">{item.supply?.Date ? new Date(item.supply.Date).toLocaleDateString("en-GB") : "—"}</Typography>
+                        </Grid>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
+                          <Chip label={item.supply?.SupplyStat} size="small" color={STAT_COLOR[item.supply?.SupplyStat] ?? "default"} variant="outlined" />
+                        </Grid>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="caption" color="text.secondary" display="block">Ngjyra</Typography>
+                          <Typography variant="body2">{item.Color || "—"}</Typography>
+                        </Grid>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="caption" color="text.secondary" display="block">Memoria</Typography>
+                          <Typography variant="body2">{item.Storage || "—"}</Typography>
+                        </Grid>
+                        <Grid item xs={6} sm={3}>
+                          <Typography variant="caption" color="text.secondary" display="block">Çmimi blerjes</Typography>
+                          <Typography variant="body2">{item.Price} {item.Currency}</Typography>
+                        </Grid>
+                      </Grid>
+                    </Box>
+                  ))}
                 </Box>
               ) : (
                 <Box sx={{ p: 2, bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2 }}>
