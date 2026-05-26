@@ -895,83 +895,79 @@ export async function addPhoneModel({ brand, model_name }) {
 
 // ─── CLIENT-SIDE EXCEL EXPORTS ────────────────────────────────────────────────
 
-export async function downloadPaidSuppliesExcel() {
-  const { data: rows, error } = await supabase
-    .from("supply")
-    .select('*, supply_products("Name","Price","Currency","Color","Storage")')
-    .eq('"SupplyStat"', "Paid");
-  if (error) throw new Error(error.message);
+function buildSuppliesGroupedExcel(supplies, filename) {
+  const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
 
-  const flat = [];
-  for (const s of rows) {
-    for (const p of s.supply_products ?? []) {
-      flat.push([
-        s.ID, s.SupplierName, s.Date, s.SupplyCurrency,
-        s.SupplyValue, p.Name, p.Price, p.Currency, p.Color, p.Storage,
-      ]);
+  const phoneHeaders = ["Furnizimi #", "Furnitori", "Data", "Modeli", "Kapaciteti", "Sasia", "Çmimi/njësi", "Total", "Monedha"];
+  const accHeaders   = ["Furnizimi #", "Furnitori", "Data", "Emri", "Ngjyra", "Sasia", "Çmimi/njësi", "Total", "Monedha"];
+
+  const phoneRows = [];
+  const accRows   = [];
+  let totalALL = 0, totalEUR = 0;
+
+  for (const s of supplies) {
+    const products = s.supply_products ?? [];
+    const date = s.Date ? new Date(s.Date).toLocaleDateString("en-GB", { timeZone: "Europe/Rome" }) : "";
+    const cur = s.SupplyCurrency || "EUR";
+    if (cur === "ALL") totalALL += parseFloat(s.SupplyValue) || 0;
+    else totalEUR += parseFloat(s.SupplyValue) || 0;
+
+    const phones = products.filter(isPhone);
+    const accessories = products.filter((p) => !isPhone(p));
+
+    // Group phones by Name + Storage
+    const phoneGroups = {};
+    for (const p of phones) {
+      const key = `${p.Name}||${p.Storage || ""}`;
+      if (!phoneGroups[key]) phoneGroups[key] = { name: p.Name, storage: p.Storage || "", price: parseFloat(p.Price || 0), items: 0 };
+      phoneGroups[key].items++;
+    }
+    for (const g of Object.values(phoneGroups).sort((a, b) => a.name.localeCompare(b.name))) {
+      phoneRows.push([s.ID, s.SupplierName, date, g.name, g.storage, g.items, g.price, +(g.price * g.items).toFixed(2), cur]);
+    }
+
+    // Group accessories by Name + Color
+    const accGroups = {};
+    for (const p of accessories) {
+      const key = `${p.Name}||${p.Color || ""}`;
+      if (!accGroups[key]) accGroups[key] = { name: p.Name, color: p.Color || "", price: parseFloat(p.Price || 0), items: 0 };
+      accGroups[key].items++;
+    }
+    for (const g of Object.values(accGroups).sort((a, b) => a.name.localeCompare(b.name))) {
+      accRows.push([s.ID, s.SupplierName, date, g.name, g.color, g.items, g.price, +(g.price * g.items).toFixed(2), cur]);
     }
   }
 
-  const headers = [
-    "SupplyID", "SupplierName", "Date", "SupplyCurrency",
-    "SupplyValue", "ProductName", "Price", "ProductCurrency", "Color", "Storage",
-  ];
+  // Totals
+  phoneRows.push([], ["TOTAL ALL", Math.round(totalALL), "", "", "", "", "", "", "ALL"]);
+  if (totalEUR > 0) phoneRows.push(["TOTAL EUR", +totalEUR.toFixed(2), "", "", "", "", "", "", "EUR"]);
+  accRows.push([], ["TOTAL ALL", Math.round(totalALL), "", "", "", "", "", "", "ALL"]);
+  if (totalEUR > 0) accRows.push(["TOTAL EUR", +totalEUR.toFixed(2), "", "", "", "", "", "", "EUR"]);
 
-  // Calculate totals per currency
-  const uniqueMap = new Map();
-  for (const s of rows) {
-    if (!uniqueMap.has(s.ID)) uniqueMap.set(s.ID, s);
-  }
-  let totalALL = 0, totalEUR = 0;
-  for (const s of uniqueMap.values()) {
-    if (s.SupplyCurrency === "ALL") totalALL += parseFloat(s.SupplyValue) || 0;
-    if (s.SupplyCurrency === "EUR") totalEUR += parseFloat(s.SupplyValue) || 0;
-  }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([phoneHeaders, ...phoneRows]), "Telefona");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([accHeaders,   ...accRows]),   "Aksesorë");
+  downloadWorkbook(wb, filename);
+}
 
-  flat.push(["TOTAL ALL", totalALL, "", "", "", "", "", "", "", ""]);
-  flat.push(["TOTAL EUR", totalEUR, "", "", "", "", "", "", "", ""]);
-
-  const wb = buildWorkbook(headers, flat, "Paid Supplies");
-  downloadWorkbook(wb, "paid_supplies.xlsx");
+export async function downloadPaidSuppliesExcel() {
+  const { data: rows, error } = await supabase
+    .from("supply")
+    .select('*, supply_products("Name","Price","Currency","Color","Storage","IMEI","Type")')
+    .eq('"SupplyStat"', "Paid")
+    .order('"ID"');
+  if (error) throw new Error(error.message);
+  buildSuppliesGroupedExcel(rows, "paid_supplies.xlsx");
 }
 
 export async function downloadUnpaidSuppliesExcel() {
   const { data: rows, error } = await supabase
     .from("supply")
-    .select('*, supply_products("Name","Price","Currency","Color","Storage")')
-    .eq('"SupplyStat"', "unpaid");
+    .select('*, supply_products("Name","Price","Currency","Color","Storage","IMEI","Type")')
+    .eq('"SupplyStat"', "unpaid")
+    .order('"ID"');
   if (error) throw new Error(error.message);
-
-  const flat = [];
-  for (const s of rows) {
-    for (const p of s.supply_products ?? []) {
-      flat.push([
-        s.ID, s.SupplierName, s.Date, s.SupplyCurrency,
-        s.SupplyValue, p.Name, p.Price, p.Currency, p.Color, p.Storage,
-      ]);
-    }
-  }
-
-  const headers = [
-    "SupplyID", "SupplierName", "Date", "SupplyCurrency",
-    "SupplyValue", "ProductName", "Price", "ProductCurrency", "Color", "Storage",
-  ];
-
-  const uniqueMap = new Map();
-  for (const s of rows) {
-    if (!uniqueMap.has(s.ID)) uniqueMap.set(s.ID, s);
-  }
-  let totalALL = 0, totalEUR = 0;
-  for (const s of uniqueMap.values()) {
-    if (s.SupplyCurrency === "ALL") totalALL += parseFloat(s.SupplyValue) || 0;
-    if (s.SupplyCurrency === "EUR") totalEUR += parseFloat(s.SupplyValue) || 0;
-  }
-
-  flat.push(["TOTAL ALL", totalALL, "", "", "", "", "", "", "", ""]);
-  flat.push(["TOTAL EUR", totalEUR, "", "", "", "", "", "", "", ""]);
-
-  const wb = buildWorkbook(headers, flat, "Unpaid Supplies");
-  downloadWorkbook(wb, "unpaid_supplies.xlsx");
+  buildSuppliesGroupedExcel(rows, "unpaid_supplies.xlsx");
 }
 
 export async function downloadStockExcel() {
