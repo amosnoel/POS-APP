@@ -11,12 +11,12 @@ import {
 } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 import dayjs from "dayjs";
 import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
   addSupply, getSupplyProducts, paySupplyAmount,
-  downloadPaidSuppliesExcel, downloadUnpaidSuppliesExcel,
   searchSupplyByImei, getOrders, getExpenses, getPhoneModels,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
@@ -295,35 +295,78 @@ export default function SupplyPage() {
     }
   };
 
+  const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
+
+  const renderInvoicePage = (doc, s, products, isFirst) => {
+    if (!isFirst) doc.addPage();
+    const cur = s.SupplyCurrency || "EUR";
+    doc.setFontSize(16); doc.setFont("helvetica", "bold");
+    doc.text(`Fatura #${s.ID}`, 14, 20);
+    doc.setFontSize(10); doc.setFont("helvetica", "normal");
+    doc.text(`Furnitori: ${s.SupplierName || "—"}`, 14, 28);
+    doc.text(`Data: ${s.Date ? fmtDate(s.Date) : "—"}`, 14, 34);
+    doc.text(`Monedha: ${cur}`, 14, 40);
+    doc.text(`Totali: ${parseFloat(s.SupplyValue || 0).toFixed(2)} ${cur}`, 14, 46);
+
+    const phones = products.filter(isPhone);
+    const accs   = products.filter((p) => !isPhone(p));
+
+    const groupBy = (list, keyFn) => {
+      const map = {};
+      for (const p of list) {
+        const k = keyFn(p);
+        if (!map[k]) map[k] = { ...p, count: 0 };
+        map[k].count++;
+      }
+      return Object.values(map).sort((a, b) => (a.Name || "").localeCompare(b.Name || ""));
+    };
+
+    let startY = 54;
+
+    if (phones.length > 0) {
+      const rows = groupBy(phones, (p) => `${p.Name}||${p.Storage || ""}`).map((g) => [
+        g.Name || "—", g.Storage || "—", g.count,
+        parseFloat(g.Price || 0).toFixed(2),
+        (parseFloat(g.Price || 0) * g.count).toFixed(2),
+      ]);
+      doc.setFontSize(10); doc.setFont("helvetica", "bold");
+      doc.text("Telefona", 14, startY); startY += 2;
+      autoTable(doc, {
+        startY,
+        head: [["Modeli", "Kapaciteti", "Sasia", `Çmimi (${cur})`, `Total (${cur})`]],
+        body: rows,
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [37, 99, 235] },
+        margin: { left: 14, right: 14 },
+      });
+      startY = doc.lastAutoTable.finalY + 6;
+    }
+
+    if (accs.length > 0) {
+      const rows = groupBy(accs, (p) => `${p.Name}||${p.Color || ""}`).map((g) => [
+        g.Name || "—", g.Color || "—", g.count,
+        parseFloat(g.Price || 0).toFixed(2),
+        (parseFloat(g.Price || 0) * g.count).toFixed(2),
+      ]);
+      doc.setFontSize(10); doc.setFont("helvetica", "bold");
+      doc.text("Aksesorë", 14, startY); startY += 2;
+      autoTable(doc, {
+        startY,
+        head: [["Emri", "Ngjyra", "Sasia", `Çmimi (${cur})`, `Total (${cur})`]],
+        body: rows,
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [16, 150, 72] },
+        margin: { left: 14, right: 14 },
+      });
+    }
+  };
+
   const handleDownloadInvoice = async (s) => {
     try {
       const products = await getSupplyProducts(s.ID);
       const doc = new jsPDF();
-      doc.setFontSize(18);
-      doc.text(`Fatura për Furnizimin #${s.ID}`, 14, 20);
-      doc.setFontSize(12);
-      doc.text(`Furnitori: ${s.SupplierName}`, 14, 30);
-      doc.text(`Data: ${s.Date}`, 14, 38);
-      doc.text(`Monedha: ${s.SupplyCurrency}`, 14, 46);
-      const startY = 60, rowH = 10;
-      const headers = ["Emri", "Çmimi", "Monedha", "Ngjyra", "Memoria"];
-      const widths = [60, 25, 25, 30, 30];
-      let x = 14;
-      doc.setFillColor(220, 0, 0); doc.setTextColor(255, 255, 255); doc.setFontSize(12);
-      headers.forEach((h, i) => { doc.rect(x, startY, widths[i], rowH, "F"); doc.text(h, x + 2, startY + 7); x += widths[i]; });
-      doc.setTextColor(0, 0, 0);
-      let y = startY + rowH;
-      for (const p of products) {
-        x = 14;
-        [p.Name, p.Price, p.Currency, p.Color, p.Storage].forEach((val, i) => {
-          doc.rect(x, y, widths[i], rowH); doc.text(String(val ?? ""), x + 2, y + 7); x += widths[i];
-        });
-        y += rowH;
-        if (y > 270) { doc.addPage(); y = 20; }
-      }
-      doc.setFontSize(14); doc.setTextColor(220, 0, 0);
-      doc.text(`Totali: ${s.SupplyValue} ${s.SupplyCurrency}`, 14, y + 15);
-      doc.save(`invoice_${s.ID}.pdf`);
+      renderInvoicePage(doc, s, products, true);
+      doc.save(`fatura_${s.ID}.pdf`);
     } catch (err) { console.error(err); }
   };
 
@@ -331,34 +374,21 @@ export default function SupplyPage() {
     if (!supply.length) return;
     const doc = new jsPDF();
     for (let i = 0; i < supply.length; i++) {
-      const s = supply[i];
-      const products = await getSupplyProducts(s.ID);
-      if (i > 0) doc.addPage();
-      doc.setFontSize(18); doc.text(`Fatura për Furnizimin #${s.ID}`, 14, 20);
-      doc.setFontSize(12);
-      doc.text(`Furnitori: ${s.SupplierName}`, 14, 30);
-      doc.text(`Data: ${s.Date}`, 14, 38);
-      doc.text(`Monedha: ${s.SupplyCurrency}`, 14, 46);
-      const startY = 60, rowH = 10;
-      const headers = ["Emri", "Çmimi", "Monedha", "Ngjyra", "Memoria"];
-      const widths = [60, 25, 25, 30, 30];
-      let x = 14;
-      doc.setFillColor(220, 0, 0); doc.setTextColor(255, 255, 255);
-      headers.forEach((h, j) => { doc.rect(x, startY, widths[j], rowH, "F"); doc.text(h, x + 2, startY + 7); x += widths[j]; });
-      doc.setTextColor(0, 0, 0);
-      let y = startY + rowH;
-      for (const p of products) {
-        x = 14;
-        [p.Name, p.Price, p.Currency, p.Color, p.Storage].forEach((val, j) => {
-          doc.rect(x, y, widths[j], rowH); doc.text(String(val ?? ""), x + 2, y + 7); x += widths[j];
-        });
-        y += rowH;
-        if (y > 270) { doc.addPage(); y = 20; }
-      }
-      doc.setFontSize(14); doc.setTextColor(220, 0, 0);
-      doc.text(`Totali: ${s.SupplyValue} ${s.SupplyCurrency}`, 14, y + 15);
+      const products = await getSupplyProducts(supply[i].ID);
+      renderInvoicePage(doc, supply[i], products, i === 0);
     }
-    doc.save("all_invoices.pdf");
+    doc.save("te_gjitha_faturat.pdf");
+  };
+
+  const handleDownloadInvoicesByStatus = async (status, filename) => {
+    const filtered = supply.filter((s) => s.SupplyStat === status);
+    if (!filtered.length) return;
+    const doc = new jsPDF();
+    for (let i = 0; i < filtered.length; i++) {
+      const products = await getSupplyProducts(filtered[i].ID);
+      renderInvoicePage(doc, filtered[i], products, i === 0);
+    }
+    doc.save(filename);
   };
 
   return (
@@ -366,10 +396,10 @@ export default function SupplyPage() {
       <PageHeader title="Furnizim">
         {isAdmin && (
           <>
-            <Button variant="outlined" size="small" startIcon={<Download />} onClick={downloadPaidSuppliesExcel}>
+            <Button variant="outlined" size="small" startIcon={<Download />} onClick={() => handleDownloadInvoicesByStatus("Paid", "faturat_paguar.pdf")}>
               Paguar
             </Button>
-            <Button variant="outlined" size="small" color="warning" startIcon={<DownloadForOffline />} onClick={downloadUnpaidSuppliesExcel}>
+            <Button variant="outlined" size="small" color="warning" startIcon={<DownloadForOffline />} onClick={() => handleDownloadInvoicesByStatus("unpaid", "faturat_papaguar.pdf")}>
               Papaguar
             </Button>
             <Button variant="outlined" size="small" color="error" startIcon={<Download />} onClick={handleDownloadAllInvoices}>
