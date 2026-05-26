@@ -1,33 +1,175 @@
 import {
-  Box, Button, Card, CardContent, Chip, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, Typography,
+  Box, Button, Card, CardContent, Chip, CircularProgress, Divider,
+  InputAdornment, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
-import { Refresh } from "@mui/icons-material";
+import { fmtDate, fmtDateTime } from "../lib/date";
+import { Refresh, Search, CheckCircle, Cancel } from "@mui/icons-material";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { lookupImei } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
-const ACTION_COLORS = {
-  create_order: "success",
-  add_supply: "primary",
+const ACTION_LABEL = {
+  create_order:   "Porosi e re",
+  add_supply:     "Furnizim i ri",
+  update_request: "Kërkesë e përditësuar",
+  process_return: "Kthim produkti",
+  add_expense:    "Shpenzim i shtuar",
+};
+
+const ACTION_COLOR = {
+  create_order:   "success",
+  add_supply:     "primary",
   update_request: "info",
   process_return: "warning",
-  add_expense: "error",
+  add_expense:    "error",
 };
+
+function formatDetails(details) {
+  if (!details || typeof details !== "object") return "—";
+  const parts = [];
+  if (details.clientName)      parts.push(`Klient: ${details.clientName}`);
+  if (details.supplierName)    parts.push(`Furnitor: ${details.supplierName}`);
+  if (details.total != null)   parts.push(`Total: ${parseFloat(details.total).toFixed(2)}`);
+  if (details.amount != null)  parts.push(`Shumë: ${parseFloat(details.amount).toFixed(2)}`);
+  if (details.category)        parts.push(`Kategori: ${details.category}`);
+  if (details.status)          parts.push(`Statusi: ${details.status}`);
+  if (details.orderId != null) parts.push(`Porosi #${details.orderId}`);
+  return parts.length ? parts.join(" · ") : JSON.stringify(details);
+}
+
+function ImeiResult({ result }) {
+  const { inStock, supplyRows, orderItems, orders } = result;
+
+  const orderById = {};
+  for (const o of orders) orderById[o.ID] = o;
+
+  const isInStock = inStock.length > 0;
+  const wasSold   = orderItems.length > 0;
+
+  return (
+    <Card sx={{ mb: 3, border: "1px solid", borderColor: "divider" }}>
+      <Box sx={{ px: 3, py: 2, borderBottom: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 2 }}>
+        <Typography fontWeight={700} fontSize={15}>Gjurmimi i Produktit</Typography>
+        {isInStock
+          ? <Chip icon={<CheckCircle />} label="Në stok" color="success" size="small" />
+          : wasSold
+            ? <Chip icon={<Cancel />} label="I shitur" color="error" size="small" />
+            : <Chip label="Nuk u gjet në stok" color="default" size="small" />
+        }
+      </Box>
+
+      <CardContent sx={{ p: 3, display: "flex", flexDirection: "column", gap: 3 }}>
+
+        {/* Current stock info */}
+        {isInStock && (
+          <Box>
+            <Typography variant="caption" fontWeight={700} color="text.secondary" textTransform="uppercase" fontSize={11}>
+              Gjendja aktuale — Në stok
+            </Typography>
+            {inStock.map((p) => (
+              <Box key={p.ID} sx={{ mt: 1, p: 1.5, bgcolor: "action.hover", borderRadius: 1 }}>
+                <Typography fontWeight={600}>{p.Name} · {p.Color} · {p.Storage}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  IMEI: {p.IMEI || "—"} · Çmimi blerje: {p.Price} {p.Currency} · Çmimi shitje: {p.SalePrice} {p.Currency}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        )}
+
+        {/* Supply origin */}
+        {supplyRows.length > 0 && (
+          <Box>
+            <Typography variant="caption" fontWeight={700} color="text.secondary" textTransform="uppercase" fontSize={11}>
+              Origjina — Furnizimi
+            </Typography>
+            {supplyRows.map((sp, i) => (
+              <Box key={i} sx={{ mt: 1, p: 1.5, bgcolor: "action.hover", borderRadius: 1 }}>
+                <Typography fontWeight={600}>{sp.Name} · {sp.Color} · {sp.Storage}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  IMEI: {sp.IMEI || "—"} · Furnitor: {sp.supply?.SupplierName || "—"} · Data: {sp.supply?.Date ? fmtDate(sp.supply.Date) : "—"} · Dyqani: {sp.stores?.StoreName || "—"}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        )}
+
+        {/* Sale history */}
+        {wasSold && (
+          <Box>
+            <Typography variant="caption" fontWeight={700} color="text.secondary" textTransform="uppercase" fontSize={11}>
+              Historia e Shitjeve
+            </Typography>
+            {orderItems.map((item) => {
+              const order = orderById[item.OrderID];
+              return (
+                <Box key={item.ID} sx={{ mt: 1, p: 1.5, bgcolor: "action.hover", borderRadius: 1 }}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                    <Typography fontWeight={600}>Porosi #{item.OrderID}</Typography>
+                    {order && (
+                      <Chip
+                        label={order.Status === "Returned" ? "Kthyer" : order.Status === "Paid" ? "Paguar" : "E papaguar"}
+                        size="small"
+                        color={order.Status === "Returned" ? "warning" : order.Status === "Paid" ? "success" : "default"}
+                        variant="outlined"
+                      />
+                    )}
+                  </Box>
+                  <Typography variant="caption" color="text.secondary">
+                    {order ? `Klient: ${order.ClientName} · Data: ${fmtDate(order.OrderDate)} · Çmimi: ${parseFloat(item.Price || 0).toFixed(2)} ${order.Currency} · Dyqani: ${order.stores?.StoreName || "—"}` : `Çmimi: ${parseFloat(item.Price || 0).toFixed(2)}`}
+                  </Typography>
+                </Box>
+              );
+            })}
+          </Box>
+        )}
+
+        {supplyRows.length === 0 && orderItems.length === 0 && !isInStock && (
+          <Typography color="text.secondary">Nuk u gjet asnjë rekord për këtë IMEI.</Typography>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function AuditLogPage() {
   const [logs, setLogs] = useState([]);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const [imeiQuery, setImeiQuery] = useState("");
+  const [imeiResult, setImeiResult] = useState(null);
+  const [imeiLoading, setImeiLoading] = useState(false);
+  const [imeiError, setImeiError] = useState(null);
 
   const load = async () => {
     setError(null);
+    setLoading(true);
     const { data, error: err } = await supabase
       .from("audit_log")
       .select('*, users("Name")')
       .order('"CreatedAt"', { ascending: false })
       .limit(200);
+    setLoading(false);
     if (err) { setError(err.message); return; }
     setLogs(data ?? []);
+  };
+
+  const handleImeiSearch = async () => {
+    if (!imeiQuery.trim()) return;
+    setImeiResult(null);
+    setImeiError(null);
+    setImeiLoading(true);
+    try {
+      const result = await lookupImei(imeiQuery);
+      setImeiResult(result);
+    } catch (e) {
+      setImeiError(e.message);
+    } finally {
+      setImeiLoading(false);
+    }
   };
 
   useEffect(() => { load(); }, []);
@@ -35,11 +177,40 @@ export default function AuditLogPage() {
   return (
     <Box>
       <PageHeader title="Regjistri i Veprimeve" subtitle="Historiku i 200 veprimeve të fundit">
-        <Button startIcon={<Refresh />} variant="outlined" size="small" onClick={load}>Rifresko</Button>
+        <Button startIcon={<Refresh />} variant="outlined" size="small" onClick={load}>
+          Rifresko
+        </Button>
       </PageHeader>
 
+      {/* IMEI lookup */}
+      <Card sx={{ mb: 3 }}>
+        <CardContent>
+          <Typography fontWeight={600} fontSize={14} mb={1.5}>Kërko me IMEI</Typography>
+          <Box sx={{ display: "flex", gap: 1 }}>
+            <TextField
+              fullWidth size="small"
+              placeholder="Shkruaj IMEI-n e produktit..."
+              value={imeiQuery}
+              onChange={(e) => setImeiQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleImeiSearch()}
+              InputProps={{
+                startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment>,
+              }}
+            />
+            <Button variant="contained" onClick={handleImeiSearch} disabled={!imeiQuery.trim() || imeiLoading}>
+              {imeiLoading ? <CircularProgress size={18} color="inherit" /> : "Kërko"}
+            </Button>
+          </Box>
+          {imeiError && <Typography color="error" fontSize={13} mt={1}>{imeiError}</Typography>}
+        </CardContent>
+      </Card>
+
+      {imeiResult && <ImeiResult result={imeiResult} />}
+
+      <Divider sx={{ mb: 3 }} />
+
       {error && (
-        <Typography color="error" sx={{ mb: 2, fontFamily: "monospace", fontSize: 13 }}>
+        <Typography color="error" sx={{ mb: 2, fontSize: 13 }}>
           Gabim: {error}
         </Typography>
       )}
@@ -53,8 +224,6 @@ export default function AuditLogPage() {
                   <TableCell>Data</TableCell>
                   <TableCell>Përdoruesi</TableCell>
                   <TableCell>Veprimi</TableCell>
-                  <TableCell>Entiteti</TableCell>
-                  <TableCell>ID Entiteti</TableCell>
                   <TableCell>Detaje</TableCell>
                 </TableRow>
               </TableHead>
@@ -62,34 +231,35 @@ export default function AuditLogPage() {
                 {logs.map((log) => (
                   <TableRow key={log.ID}>
                     <TableCell sx={{ color: "text.secondary", fontSize: 12, whiteSpace: "nowrap" }}>
-                      {log.CreatedAt ? new Date(log.CreatedAt).toLocaleString("en-GB") : "—"}
+                      {log.CreatedAt ? fmtDateTime(log.CreatedAt) : "—"}
                     </TableCell>
                     <TableCell sx={{ fontWeight: 500 }}>
-                      {log.users?.Name ?? `#${log.UserID}` ?? "—"}
+                      {log.users?.Name ?? "—"}
                     </TableCell>
                     <TableCell>
                       <Chip
-                        label={log.Action}
+                        label={ACTION_LABEL[log.Action] ?? log.Action}
                         size="small"
-                        color={ACTION_COLORS[log.Action] ?? "default"}
+                        color={ACTION_COLOR[log.Action] ?? "default"}
                         variant="outlined"
                       />
                     </TableCell>
-                    <TableCell sx={{ color: "text.secondary" }}>{log.Entity || "—"}</TableCell>
-                    <TableCell sx={{ color: "text.secondary", fontFamily: "monospace" }}>
-                      {log.EntityID || "—"}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12, color: "text.secondary", maxWidth: 300 }}>
-                      <Typography variant="caption" sx={{ fontFamily: "monospace", wordBreak: "break-word" }}>
-                        {log.Details ? JSON.stringify(log.Details) : "—"}
-                      </Typography>
+                    <TableCell sx={{ fontSize: 13, color: "text.secondary" }}>
+                      {formatDetails(log.Details)}
                     </TableCell>
                   </TableRow>
                 ))}
-                {logs.length === 0 && !error && (
+                {!loading && logs.length === 0 && !error && (
                   <TableRow>
-                    <TableCell colSpan={6} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                    <TableCell colSpan={4} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka regjistra.
+                    </TableCell>
+                  </TableRow>
+                )}
+                {loading && (
+                  <TableRow>
+                    <TableCell colSpan={4} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                      Duke ngarkuar...
                     </TableCell>
                   </TableRow>
                 )}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Box, Card, CardContent, Typography, Button, Chip, CircularProgress } from "@mui/material";
+import { fmtDate, fmtTime } from "../lib/date";
 import { ShoppingCart, Inventory2Outlined, LockOpen, Lock, Add } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { getOpenStoreTurn, getOrders, getProducts } from "../services/api";
@@ -82,7 +83,7 @@ export default function AgentHome() {
                 </Box>
                 <Box>
                   <Typography variant="caption" color="text.secondary" display="block">Hapur Nga</Typography>
-                  <Typography fontWeight={600} fontSize={13}>{new Date(turn.OpenedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</Typography>
+                  <Typography fontWeight={600} fontSize={13}>{fmtTime(turn.OpenedAt)}</Typography>
                 </Box>
               </Box>
               <Button size="small" variant="outlined" color="success" onClick={() => navigate("/turn")}>
@@ -136,7 +137,7 @@ export default function AgentHome() {
               <Box>
                 <Typography fontWeight={500} fontSize={14}>{order.ClientName}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  #{order.ID} · {new Date(order.OrderDate).toLocaleDateString("en-GB")}
+                  #{order.ID} · {fmtDate(order.OrderDate)}
                 </Typography>
               </Box>
               <Box sx={{ textAlign: "right" }}>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { fmtDate } from "../lib/date";
 import {
   Box, Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText,
   Typography, Avatar, Button, Dialog, DialogTitle, DialogActions,
@@ -10,7 +11,7 @@ import {
   LockClock, CurrencyExchange, People, Store, PhoneAndroid,
   Logout, Menu as MenuIcon, Receipt, Build, NotificationsActive, NotificationsOff,
   DarkMode, LightMode, Search, Inventory2Outlined, LocalMall, MiscellaneousServices,
-  BarChart, History, EmojiEvents, Description,
+  BarChart, History, EmojiEvents, Description, Undo,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAdminNotifications } from "../hooks/useAdminNotifications";
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { label: "Lëvizje Stoku", path: "/stockmove", icon: <CurrencyExchange fontSize="small" /> },
   { label: "Servis", path: "/service", icon: <Build fontSize="small" /> },
   { label: "Bonuset", path: "/bonuses", icon: <EmojiEvents fontSize="small" /> },
+  { label: "Kthimet", path: "/returns", icon: <Undo fontSize="small" /> },
 ];
 
 const ADMIN_NAV_ITEMS = [
@@ -136,7 +138,7 @@ function IMEISearchDialog({ open, onClose }) {
                     <Typography fontWeight={600} fontSize={13}>{item.Name} {item.Storage} {item.Color}</Typography>
                     <Typography variant="caption" color="text.secondary">
                       Porosi #{item.orders?.ID} · {item.orders?.ClientName} ·{" "}
-                      {item.orders?.OrderDate ? new Date(item.orders.OrderDate).toLocaleDateString("en-GB") : ""}
+                      {item.orders?.OrderDate ? fmtDate(item.orders.OrderDate) : ""}
                     </Typography>
                     <Box mt={0.3}>
                       <Chip
@@ -179,7 +181,7 @@ function IMEISearchDialog({ open, onClose }) {
                     <Typography fontWeight={600} fontSize={13}>{sp.Name} {sp.Storage} {sp.Color}</Typography>
                     <Typography variant="caption" color="text.secondary">
                       Furnizues: {sp.supply?.SupplierName} ·{" "}
-                      {sp.supply?.Date ? new Date(sp.supply.Date).toLocaleDateString("en-GB") : ""}
+                      {sp.supply?.Date ? fmtDate(sp.supply.Date) : ""}
                     </Typography>
                   </Box>
                 ))}

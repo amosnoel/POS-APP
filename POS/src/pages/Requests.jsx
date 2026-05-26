@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { fmtDate } from "../lib/date";
 import {
   Table, TableHead, TableRow, TableCell, TableBody, IconButton,
   TableContainer, CircularProgress, Button, Snackbar, Alert,
@@ -79,7 +80,7 @@ export default function Requests() {
                         />
                       </TableCell>
                       <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                        {req.RequestDate ? new Date(req.RequestDate).toLocaleDateString("en-GB") : "—"}
+                        {req.RequestDate ? fmtDate(req.RequestDate) : "—"}
                       </TableCell>
                       <TableCell align="right">
                         {req.Status === "Pending" && (

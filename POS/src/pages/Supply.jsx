@@ -2,6 +2,7 @@ import {
   Add, Delete, Download, DownloadForOffline, Inventory2, Payment, Search,
   FileUpload, TableChart,
 } from "@mui/icons-material";
+import { fmtDate } from "../lib/date";
 import {
   Alert, Autocomplete, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
   DialogTitle, IconButton, MenuItem, Snackbar, Tab, Table, TableBody,
@@ -130,7 +131,7 @@ export default function SupplyPage() {
 
   const handleAddProduct = () => {
     if (!newProduct.name.trim() || imeiList.length === 0) return;
-    const newProducts = imeiList.map((imei) => ({ ...newProduct, imei }));
+    const newProducts = imeiList.map((imei) => ({ ...newProduct, imei, type: "Telefon" }));
     setNewSupply((prev) => ({ ...prev, products: [...prev.products, ...newProducts] }));
     setNewProduct({ name: "", price: 0, currency, color: "", storage: "", sale_price: "", condition: "I ri" });
     setImeiList([]);
@@ -146,6 +147,7 @@ export default function SupplyPage() {
     const newAccessories = Array.from({ length: accessoryCount }, (_, idx) => ({
       ...newAccessory,
       imei: idx === 0 && typedImei ? typedImei : generateIMEI(),
+      type: "Aksesor",
     }));
     setNewAccesoriesSupply((prev) => ({ ...prev, accesories: [...prev.accesories, ...newAccessories] }));
     setNewAccessory({ name: "", price: 0, Currency: currency, color: "white", storage: "25W", salePrice: "4000", imei: "" });
@@ -172,6 +174,7 @@ export default function SupplyPage() {
           name: a.name, price: a.price, currency: a.Currency,
           color: a.color, storage: a.storage, sale_price: a.salePrice,
           imei: a.imei || generateIMEI(),
+          type: "Aksesor",
         })),
         turnId,
       });
@@ -440,7 +443,7 @@ export default function SupplyPage() {
                         </Grid>
                         <Grid item xs={6} sm={3}>
                           <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
-                          <Typography variant="body2">{item.supply?.Date ? new Date(item.supply.Date).toLocaleDateString("en-GB") : "—"}</Typography>
+                          <Typography variant="body2">{item.supply?.Date ? fmtDate(item.supply.Date) : "—"}</Typography>
                         </Grid>
                         <Grid item xs={6} sm={3}>
                           <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
@@ -517,7 +520,7 @@ export default function SupplyPage() {
                     <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName}</TableCell>
                     <TableCell>{s.SupplyValue} {s.SupplyCurrency}</TableCell>
                     <TableCell sx={{ color: "text.secondary" }}>{stores.find((st) => st.StoreID === s.StoreID)?.StoreName ?? "—"}</TableCell>
-                    <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>{s.Date ? new Date(s.Date).toLocaleDateString("en-GB") : "—"}</TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>{s.Date ? fmtDate(s.Date) : "—"}</TableCell>
                     <TableCell>
                       <Chip label={s.SupplyStat} size="small" color={STAT_COLOR[s.SupplyStat] ?? "default"} variant="outlined" />
                     </TableCell>
@@ -748,7 +751,7 @@ export default function SupplyPage() {
                   <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
                     <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
                     <Typography fontWeight={600} fontSize={14}>
-                      {selectedSupplier.Date ? new Date(selectedSupplier.Date).toLocaleDateString("en-GB") : "—"}
+                      {selectedSupplier.Date ? fmtDate(selectedSupplier.Date) : "—"}
                     </Typography>
                   </Box>
                 </Grid>
@@ -832,7 +835,7 @@ export default function SupplyPage() {
                   <Card variant="outlined">
                     <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
                       <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
-                      <Typography fontWeight={700} fontSize={14}>{new Date(selectedSupply.Date).toLocaleDateString("en-GB")}</Typography>
+                      <Typography fontWeight={700} fontSize={14}>{fmtDate(selectedSupply.Date)}</Typography>
                     </CardContent>
                   </Card>
                 </Grid>

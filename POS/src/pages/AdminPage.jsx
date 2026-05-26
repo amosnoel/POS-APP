@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { fmtDate } from "../lib/date";
 import {
   Box, Card, CardContent, Typography, CircularProgress,
   Table, TableHead, TableRow, TableCell, TableBody, TableContainer,
@@ -6,9 +7,9 @@ import {
 } from "@mui/material";
 import {
   EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart,
-  ExpandMore, ExpandLess, Warning, WhatsApp, CheckCircle,
+  ExpandMore, ExpandLess, Warning, WhatsApp, CheckCircle, TrendingUp,
 } from "@mui/icons-material";
-import { getTotalBalance, getTotalALLBalance, getProducts, getOrders, getStores } from "../services/api";
+import { getTotalBalance, getTotalALLBalance, getProducts, getOrders, getStores, getPaidOrderMargins, getEurToAllRate } from "../services/api";
 
 function StatCard({ icon, label, value, color, loading }) {
   return (
@@ -134,7 +135,7 @@ function FinancialBriefing({ stats, financials, lowStockItems }) {
 
 export default function AdminHome() {
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({ eur: 0, all: 0, products: 0, orders: 0 });
+  const [stats, setStats] = useState({ eur: 0, all: 0, products: 0, orders: 0, profitEur: null });
   const [recentOrders, setRecentOrders] = useState([]);
   const [lowStockItems, setLowStockItems] = useState([]);
   const [unpaidOrders, setUnpaidOrders] = useState([]);
@@ -148,13 +149,21 @@ export default function AdminHome() {
       getProducts(),
       getOrders(),
       getStores(),
+      getPaidOrderMargins(),
+      getEurToAllRate(),
     ])
-      .then(([eur, all, products, orders, stores]) => {
+      .then(([eur, all, products, orders, stores, margins, eurAllRate]) => {
+        const { totalCostEur, totalCostAll, revenueEur: itemRevenueEur, revenueAll: itemRevenueAll } = margins;
+        const hasCostData = totalCostEur > 0 || totalCostAll > 0;
+        const profitEur = hasCostData
+          ? itemRevenueEur + itemRevenueAll / eurAllRate - totalCostEur - totalCostAll / eurAllRate
+          : null;
         setStats({
           eur: eur.toFixed(2),
           all: all.toFixed(0),
           products: products.length,
           orders: orders.length,
+          profitEur,
         });
         setRecentOrders([...orders].reverse().slice(0, 8));
 
@@ -222,6 +231,15 @@ export default function AdminHome() {
         <Box sx={{ flex: "1 1 180px" }}>
           <StatCard icon={<ShoppingCart />} label="Porositë" value={stats.orders} color="#16a34a" loading={loading} />
         </Box>
+        <Box sx={{ flex: "1 1 180px" }}>
+          <StatCard
+            icon={<TrendingUp />}
+            label="Fitimi Bruto EUR"
+            value={stats.profitEur !== null ? `${stats.profitEur >= 0 ? "+" : ""}€ ${stats.profitEur.toFixed(2)}` : "—"}
+            color={stats.profitEur !== null && stats.profitEur < 0 ? "#dc2626" : "#16a34a"}
+            loading={loading}
+          />
+        </Box>
       </Box>
 
       {!loading && <FinancialBriefing stats={stats} financials={financials} lowStockItems={lowStockItems} />}
@@ -267,7 +285,7 @@ export default function AdminHome() {
                       <TableCell>{order.TotalValue} {order.Currency}</TableCell>
                       <TableCell>{order.AmountPaid} {order.Currency}</TableCell>
                       <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                        {new Date(order.OrderDate).toLocaleDateString()}
+                        {fmtDate(order.OrderDate)}
                       </TableCell>
                       <TableCell>
                         <Chip
@@ -374,7 +392,7 @@ export default function AdminHome() {
                     <Box>
                       <Typography fontWeight={600} fontSize={14}>{order.ClientName}</Typography>
                       <Typography variant="caption" color="text.secondary">
-                        Porosi #{order.ID} · {new Date(order.OrderDate).toLocaleDateString("en-GB")} · {days} ditë më parë
+                        Porosi #{order.ID} · {fmtDate(order.OrderDate)} · {days} ditë më parë
                       </Typography>
                     </Box>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>

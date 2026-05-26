@@ -5,14 +5,33 @@ import * as XLSX from "xlsx";
 
 export async function logAudit(action, entity, entityId, details = {}) {
   const userId = parseInt(localStorage.getItem("ID")) || null;
-  await supabase.from("audit_log").insert({
+  const { error } = await supabase.from("audit_log").insert({
     UserID: userId,
     Action: action,
     Entity: entity,
     EntityID: String(entityId || ""),
     Details: details,
     CreatedAt: new Date().toISOString(),
-  }).catch((e) => console.error("[audit_log]", e));
+  });
+  if (error) console.error("[audit_log] insert failed:", error.message, error);
+}
+
+// ─── EXCHANGE RATE ───────────────────────────────────────────────────────────
+
+let _rateCache = { value: null, ts: 0 };
+
+export async function getEurToAllRate() {
+  const now = Date.now();
+  if (_rateCache.value && now - _rateCache.ts < 600000) return _rateCache.value;
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/EUR");
+    const data = await res.json();
+    const rate = data?.rates?.ALL ?? 108;
+    _rateCache = { value: rate, ts: now };
+    return rate;
+  } catch {
+    return _rateCache.value ?? 108;
+  }
 }
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -202,6 +221,7 @@ export async function addSupply(formData) {
     SupplierID: supply.ID,
     SalePrice: p.sale_price ?? p.salePrice ?? 0,
     Condition: p.condition ?? "I ri",
+    Type: p.type ?? p.Type ?? "Telefon",
   }));
 
   const supplyProductRows = products.map((p) => ({
@@ -214,6 +234,7 @@ export async function addSupply(formData) {
     StoreID: storeSupplied,
     SupplierID: supply.ID,
     Condition: p.condition ?? "I ri",
+    Type: p.type ?? p.Type ?? "Telefon",
   }));
 
   const { error: pe } = await supabase.from("products").insert(productRows);
@@ -251,6 +272,38 @@ export async function searchSupplyByImei(imei) {
     .ilike('"IMEI"', `%${imei.trim()}%`);
   if (error) throw error;
   return data ?? [];
+}
+
+export async function lookupImei(imei) {
+  const q = `%${imei.trim()}%`;
+  const [
+    { data: inStock },
+    { data: supplyRows },
+    { data: orderItems },
+  ] = await Promise.all([
+    supabase.from("products").select("*").ilike('"IMEI"', q),
+    supabase.from("supply_products")
+      .select('*, supply("ID","SupplierName","Date","SupplyCurrency"), stores("StoreName")')
+      .ilike('"IMEI"', q),
+    supabase.from("order_item").select("*").ilike('"IMEI"', q),
+  ]);
+
+  let orders = [];
+  if (orderItems?.length) {
+    const ids = [...new Set(orderItems.map((i) => i.OrderID))];
+    const { data: ordersData } = await supabase
+      .from("orders")
+      .select('*, stores("StoreName")')
+      .in('"ID"', ids);
+    orders = ordersData ?? [];
+  }
+
+  return {
+    inStock:    inStock    ?? [],
+    supplyRows: supplyRows ?? [],
+    orderItems: orderItems ?? [],
+    orders,
+  };
 }
 
 export async function paySupplyAmount(supplierId, storeId, amount) {
@@ -370,6 +423,7 @@ export async function getOrders() {
     await supabase
       .from("orders")
       .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID"')
+      .neq('"Status"', "Returned")
       .order('"OrderDate"', { ascending: false })
       .range(0, 49999)
   );
@@ -543,7 +597,8 @@ export async function getTurnSales(turnId) {
   const { data: orders, error: oe } = await supabase
     .from("orders")
     .select("*")
-    .eq('"TurnID"', turnId);
+    .eq('"TurnID"', turnId)
+    .neq('"Status"', "Returned");
   if (oe) throw new Error(oe.message);
 
   if (!orders.length) return orders;
@@ -551,17 +606,25 @@ export async function getTurnSales(turnId) {
   const orderIds = orders.map((o) => o.ID);
   const { data: items, error: ie } = await supabase
     .from("order_item")
-    .select('"OrderID","ProductName"')
+    .select('"OrderID","ProductName","Price","CostPrice","CostCurrency"')
     .in('"OrderID"', orderIds);
   if (ie) throw new Error(ie.message);
 
   const byOrder = {};
   for (const item of items) {
-    if (!byOrder[item.OrderID]) byOrder[item.OrderID] = [];
-    if (item.ProductName) byOrder[item.OrderID].push(item.ProductName);
+    if (!byOrder[item.OrderID]) byOrder[item.OrderID] = { items: [], totalCost: 0, totalSale: 0 };
+    byOrder[item.OrderID].items.push(item);
+    byOrder[item.OrderID].totalCost += parseFloat(item.CostPrice) || 0;
+    byOrder[item.OrderID].totalSale += parseFloat(item.Price) || 0;
   }
 
-  return orders.map((o) => ({ ...o, Products: byOrder[o.ID] ?? [] }));
+  return orders.map((o) => ({
+    ...o,
+    Products: (byOrder[o.ID]?.items ?? []).map((i) => i.ProductName).filter(Boolean),
+    Items:     byOrder[o.ID]?.items ?? [],
+    TotalCost: byOrder[o.ID]?.totalCost ?? 0,
+    TotalSale: byOrder[o.ID]?.totalSale ?? 0,
+  }));
 }
 
 export async function getTurnSupplies(turnId) {
@@ -587,6 +650,35 @@ export async function getTurnSupplies(turnId) {
   }
 
   return supplies.map((s) => ({ ...s, Products: bySupply[s.ID] ?? [] }));
+}
+
+export async function getPaidOrderMargins() {
+  const { data: paidOrders, error: oe } = await supabase
+    .from("orders")
+    .select('"ID","Currency"')
+    .eq('"Status"', "Paid");
+  if (oe) throw new Error(oe.message);
+  if (!paidOrders.length) return { totalCost: 0, revenueEur: 0, revenueAll: 0 };
+  const ids = paidOrders.map((o) => o.ID);
+  const { data: items, error: ie } = await supabase
+    .from("order_item")
+    .select('"OrderID","Price","CostPrice","CostCurrency"')
+    .in('"OrderID"', ids);
+  if (ie) throw new Error(ie.message);
+
+  const currencyByOrder = {};
+  for (const o of paidOrders) currencyByOrder[o.ID] = o.Currency;
+
+  let totalCostEur = 0, totalCostAll = 0, revenueEur = 0, revenueAll = 0;
+  for (const item of items ?? []) {
+    const cost = parseFloat(item.CostPrice) || 0;
+    if ((item.CostCurrency || 'EUR') === 'ALL') totalCostAll += cost;
+    else totalCostEur += cost;
+    const sale = parseFloat(item.Price) || 0;
+    if (currencyByOrder[item.OrderID] === "EUR") revenueEur += sale;
+    else revenueAll += sale;
+  }
+  return { totalCostEur, totalCostAll, revenueEur, revenueAll };
 }
 
 // ─── ANALYTICS ────────────────────────────────────────────────────────────────
@@ -693,7 +785,7 @@ export async function addExpense({ category, description, amount, currency, stor
 // ─── SERVICE ──────────────────────────────────────────────────────────────────
 
 export async function getServiceItems(storeId) {
-  const query = supabase
+  let query = supabase
     .from("service")
     .select("*")
     .eq('"Status"', "at_service")
@@ -886,17 +978,57 @@ export async function downloadStockExcel() {
   const { data, error } = await supabase
     .from("products")
     .select('*, stores("StoreName"), supply("SupplierName")')
-    .order('"ID"');
+    .order('"Name"');
   if (error) throw new Error(error.message);
 
-  const rows = data.map((p) => [
-    p.ID, p.Name, p.Price, p.Currency, p.Color, p.Storage,
-    p.stores?.StoreName ?? "", p.supply?.SupplierName ?? "",
-  ]);
-  rows.push(["TOTAL PRODUCTS", data.length, "", "", "", "", "", ""]);
+  const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
+  const phones      = data.filter(isPhone);
+  const accessories = data.filter((p) => !isPhone(p));
 
-  const headers = ["ID", "Name", "Price", "Currency", "Color", "Storage", "Store", "Supplier"];
-  const wb = buildWorkbook(headers, rows, "Stock");
+  // Group phones by Name + Storage
+  const groups = {};
+  for (const p of phones) {
+    const key = `${p.Name}||${p.Storage || ""}`;
+    if (!groups[key]) groups[key] = { Name: p.Name, Storage: p.Storage || "", items: [] };
+    groups[key].items.push(p);
+  }
+
+  const phoneHeaders = ["Modeli", "Kapaciteti", "Sasia", "Ngjyrat", "Çmimi Shitje", "Monedha", "Dyqani"];
+  const phoneRows = Object.values(groups)
+    .sort((a, b) => a.Name.localeCompare(b.Name) || a.Storage.localeCompare(b.Storage))
+    .map((g) => {
+      const colors   = [...new Set(g.items.map((p) => p.Color).filter(Boolean))].join(", ");
+      const stores   = [...new Set(g.items.map((p) => p.stores?.StoreName).filter(Boolean))].join(", ");
+      const sale     = g.items[0]?.SalePrice || g.items[0]?.Price || 0;
+      const currency = g.items[0]?.Currency || "EUR";
+      return [g.Name, g.Storage, g.items.length, colors, sale, currency, stores];
+    });
+  phoneRows.push(["", "", "", "", "", "", ""]);
+  phoneRows.push(["TOTAL TELEFONA", "", phones.length, "", "", "", ""]);
+
+  // Group accessories by Name + Color
+  const accGroups = {};
+  for (const p of accessories) {
+    const key = `${p.Name}||${p.Color || ""}`;
+    if (!accGroups[key]) accGroups[key] = { Name: p.Name, Color: p.Color || "", items: [] };
+    accGroups[key].items.push(p);
+  }
+
+  const accHeaders = ["Emri", "Ngjyra", "Sasia", "Çmimi Shitje", "Monedha", "Dyqani"];
+  const accRows = Object.values(accGroups)
+    .sort((a, b) => a.Name.localeCompare(b.Name) || a.Color.localeCompare(b.Color))
+    .map((g) => {
+      const stores   = [...new Set(g.items.map((p) => p.stores?.StoreName).filter(Boolean))].join(", ");
+      const sale     = g.items[0]?.SalePrice || g.items[0]?.Price || 0;
+      const currency = g.items[0]?.Currency || "EUR";
+      return [g.Name, g.Color, g.items.length, sale, currency, stores];
+    });
+  accRows.push(["", "", "", "", "", ""]);
+  accRows.push(["TOTAL AKSESORË", "", accessories.length, "", "", ""]);
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([phoneHeaders, ...phoneRows]), "Telefona");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([accHeaders,   ...accRows]),   "Aksesorë");
   downloadWorkbook(wb, "stock.xlsx");
 }
 
@@ -983,6 +1115,20 @@ export async function downloadStoreReport(reportType, storeId) {
 
 export async function createBonuses(bonusList) {
   return throwOnError(await supabase.from("bonuses").insert(bonusList).select());
+}
+
+export async function getTurnBonusCount(turnId) {
+  const { data: orders, error: oe } = await supabase
+    .from("orders")
+    .select('"ID"')
+    .eq('"TurnID"', turnId);
+  if (oe || !orders?.length) return 0;
+  const ids = orders.map((o) => o.ID);
+  const { count, error: be } = await supabase
+    .from("bonuses")
+    .select("*", { count: "exact", head: true })
+    .in('"OrderID"', ids);
+  return be ? 0 : (count ?? 0);
 }
 
 export async function getBonuses(agentId) {

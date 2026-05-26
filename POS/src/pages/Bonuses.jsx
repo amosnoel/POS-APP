@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { fmtDate } from "../lib/date";
 import {
   Box, Card, CardContent, Chip, CircularProgress, MenuItem,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -117,7 +118,7 @@ export default function BonusesPage() {
             <Typography variant="h4" fontWeight={700}>
               {bonuses.filter((b) => b.Status === "Unpaid").length}
             </Typography>
-            <Typography variant="caption" color="text.secondary">€ {totalPending.toFixed(2)} total</Typography>
+            <Typography variant="caption" color="text.secondary">{Math.round(totalPending)} L total</Typography>
           </CardContent>
         </Card>
         <Card sx={{ flex: "1 1 180px" }}>
@@ -131,7 +132,7 @@ export default function BonusesPage() {
             <Typography variant="h4" fontWeight={700}>
               {bonuses.filter((b) => b.Status === "Paid").length}
             </Typography>
-            <Typography variant="caption" color="text.secondary">€ {totalPaid.toFixed(2)} total</Typography>
+            <Typography variant="caption" color="text.secondary">{Math.round(totalPaid)} L total</Typography>
           </CardContent>
         </Card>
       </Box>
@@ -184,10 +185,20 @@ export default function BonusesPage() {
       {sortedKeys.map((key) => {
         const monthBonuses = grouped[key];
         const unpaid = monthBonuses.filter((b) => b.Status === "Unpaid");
-        const monthTotal = monthBonuses.reduce((s, b) => s + parseFloat(b.BonusAmount || 0), 0);
-        const monthPaid = monthBonuses.filter((b) => b.Status === "Paid").reduce((s, b) => s + parseFloat(b.BonusAmount || 0), 0);
-        const monthPending = unpaid.reduce((s, b) => s + parseFloat(b.BonusAmount || 0), 0);
         const isPaying = payingMonth === key;
+
+        const sumByCurrency = (list) => list.reduce((acc, b) => {
+          const cur = b.BonusCurrency || "ALL";
+          acc[cur] = (acc[cur] || 0) + parseFloat(b.BonusAmount || 0);
+          return acc;
+        }, {});
+
+        const totalByCur   = sumByCurrency(monthBonuses);
+        const paidByCur    = sumByCurrency(monthBonuses.filter((b) => b.Status === "Paid"));
+        const pendingByCur = sumByCurrency(unpaid);
+
+        const fmtCur = (cur, val) => cur === "EUR" ? `€ ${val.toFixed(2)}` : `${Math.round(val)} L`;
+        const monthPending = Object.values(pendingByCur).reduce((s, v) => s + v, 0);
 
         return (
           <Card key={key} sx={{ mb: 2 }}>
@@ -207,20 +218,22 @@ export default function BonusesPage() {
               <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
                 <Typography fontWeight={700} fontSize={16}>{monthLabel(key)}</Typography>
                 <Chip label={`${monthBonuses.length} bonuse`} size="small" variant="outlined" />
-                <Box sx={{ display: "flex", gap: 1.5 }}>
-                  <Typography variant="body2" color="text.secondary">
-                    Total: <strong>€ {monthTotal.toFixed(2)}</strong>
-                  </Typography>
-                  {monthPaid > 0 && (
-                    <Typography variant="body2" color="success.main">
-                      Paguar: <strong>€ {monthPaid.toFixed(2)}</strong>
+                <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+                  {Object.entries(totalByCur).map(([cur, val]) => (
+                    <Typography key={cur} variant="body2" color="text.secondary">
+                      Total: <strong>{fmtCur(cur, val)}</strong>
                     </Typography>
-                  )}
-                  {monthPending > 0 && (
-                    <Typography variant="body2" color="warning.main">
-                      Mbetur: <strong>€ {monthPending.toFixed(2)}</strong>
+                  ))}
+                  {Object.entries(paidByCur).map(([cur, val]) => val > 0 && (
+                    <Typography key={cur} variant="body2" color="success.main">
+                      Paguar: <strong>{fmtCur(cur, val)}</strong>
                     </Typography>
-                  )}
+                  ))}
+                  {Object.entries(pendingByCur).map(([cur, val]) => val > 0 && (
+                    <Typography key={cur} variant="body2" color="warning.main">
+                      Mbetur: <strong>{fmtCur(cur, val)}</strong>
+                    </Typography>
+                  ))}
                 </Box>
               </Box>
 
@@ -232,7 +245,7 @@ export default function BonusesPage() {
                   onClick={() => handlePayAll(key, unpaid)}
                   startIcon={isPaying ? <CircularProgress size={14} color="inherit" /> : null}
                 >
-                  {isPaying ? "Duke paguar..." : `Paguaj të gjitha (€ ${monthPending.toFixed(2)})`}
+                  {isPaying ? "Duke paguar..." : `Paguaj të gjitha (${Object.entries(pendingByCur).map(([c, v]) => fmtCur(c, v)).join(" + ")})`}
                 </Button>
               )}
             </Box>
@@ -260,7 +273,7 @@ export default function BonusesPage() {
                     return (
                       <TableRow key={b.ID}>
                         <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                          {b.CreatedAt ? new Date(b.CreatedAt).toLocaleDateString("en-GB") : "—"}
+                          {b.CreatedAt ? fmtDate(b.CreatedAt) : "—"}
                         </TableCell>
                         <TableCell sx={{ color: "text.secondary" }}>#{b.OrderID}</TableCell>
                         {isAdmin && <TableCell sx={{ fontWeight: 500 }}>{agentName}</TableCell>}
@@ -268,7 +281,7 @@ export default function BonusesPage() {
                         <TableCell sx={{ fontWeight: 500 }}>{b.ProductName}</TableCell>
                         <TableCell>{parseFloat(b.SalePrice).toFixed(2)} {b.Currency}</TableCell>
                         <TableCell sx={{ fontWeight: 700, color: "success.main" }}>
-                          € {parseFloat(b.BonusAmount).toFixed(2)}
+                          {Math.round(parseFloat(b.BonusAmount))} {b.BonusCurrency || "ALL"}
                         </TableCell>
                         <TableCell>
                           <Chip

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
+import { fmtDateTime, fmtTime } from "../lib/date";
 import {
   Box, Typography, Button, Card, CardContent, CircularProgress,
   Snackbar, Alert, Divider, Chip, Collapse, IconButton, Table,
@@ -16,6 +17,7 @@ import {
   getOpenStoreTurn, getOrOpenStoreTurn, closeStoreTurn,
   getStoreTurns, getAllOpenTurns, getAllTurnsAdmin,
   getTurnSales, getTurnSupplies, getUsers, getStoresList,
+  getEurToAllRate,
 } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
@@ -26,8 +28,81 @@ const StatBox = ({ label, value, border = "#dcfce7" }) => (
   </Box>
 );
 
+const OrderItemsTable = ({ orders, rate }) => {
+  if (!orders.length) {
+    return <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shitje.</Typography>;
+  }
+  return (
+    <Table size="small">
+      <TableHead>
+        <TableRow>
+          <TableCell>Klienti</TableCell>
+          <TableCell>Produkti</TableCell>
+          <TableCell align="right">Blerje</TableCell>
+          <TableCell align="right">Shitje</TableCell>
+          <TableCell align="right">Fitim</TableCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {orders.flatMap((o) =>
+          o.Items && o.Items.length > 0
+            ? o.Items.map((item, idx) => {
+                const cost = parseFloat(item.CostPrice) || 0;
+                const costIsAll = (item.CostCurrency || 'EUR') === 'ALL';
+                const costEur = costIsAll ? (rate ? cost / rate : null) : cost;
+                const sale = parseFloat(item.Price) || 0;
+                const saleEur = o.Currency === "EUR" ? sale : (rate ? sale / rate : null);
+                const marginEur = costEur !== null && saleEur !== null ? saleEur - costEur : null;
+                return (
+                  <TableRow key={`${o.ID}-${idx}`}>
+                    <TableCell sx={{ fontWeight: 500, fontSize: 12, verticalAlign: "top" }}>
+                      {idx === 0 ? (o.ClientName || "—") : ""}
+                    </TableCell>
+                    <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>{item.ProductName || "—"}</TableCell>
+                    <TableCell align="right" sx={{ fontSize: 12, color: "text.secondary" }}>
+                      {costIsAll ? `${cost.toFixed(0)} L` : `€${cost.toFixed(2)}`}
+                    </TableCell>
+                    <TableCell align="right" sx={{ fontSize: 12, fontWeight: 600, color: "success.main" }}>
+                      {sale.toFixed(2)} {o.Currency}
+                    </TableCell>
+                    <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: marginEur !== null && marginEur >= 0 ? "success.main" : "error.main" }}>
+                      {marginEur !== null ? `${marginEur >= 0 ? "+" : ""}€${marginEur.toFixed(2)}` : "—"}
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            : [
+                <TableRow key={o.ID}>
+                  <TableCell sx={{ fontWeight: 500, fontSize: 12 }}>{o.ClientName || "—"}</TableCell>
+                  <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>{o.Products?.join(", ") || "—"}</TableCell>
+                  <TableCell align="right" sx={{ fontSize: 12 }}>—</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 600, color: "success.main", fontSize: 12 }}>{o.AmountPaid} {o.Currency}</TableCell>
+                  <TableCell align="right" sx={{ fontSize: 12 }}>—</TableCell>
+                </TableRow>,
+              ]
+        )}
+      </TableBody>
+    </Table>
+  );
+};
+
+function calcProfit(orders, rate) {
+  let totalCostEur = 0, totalCostAll = 0;
+  for (const o of orders) {
+    for (const item of (o.Items || [])) {
+      const cost = parseFloat(item.CostPrice) || 0;
+      if ((item.CostCurrency || 'EUR') === 'ALL') totalCostAll += cost;
+      else totalCostEur += cost;
+    }
+  }
+  if (totalCostEur === 0 && totalCostAll === 0) return null;
+  const revenueEur = orders.filter((o) => o.Currency === "EUR").reduce((s, o) => s + (o.TotalSale ?? 0), 0);
+  const revenueAll = orders.filter((o) => o.Currency === "ALL").reduce((s, o) => s + (o.TotalSale ?? 0), 0);
+  return revenueEur + revenueAll / rate - totalCostEur - totalCostAll / rate;
+}
+
 // Shared row component for turn history (both agent and admin views)
-const TurnHistoryRow = ({ turn, index }) => {
+const TurnHistoryRow = ({ turn, index, rate }) => {
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -51,8 +126,8 @@ const TurnHistoryRow = ({ turn, index }) => {
     doc.setFontSize(18); doc.setFont("helvetica", "bold");
     doc.text(`Raport Z - ${storeName}`, 14, 20);
     doc.setFontSize(11); doc.setFont("helvetica", "normal");
-    doc.text(`Hapur: ${new Date(turn.OpenedAt).toLocaleString("en-GB")}`, 14, 32);
-    if (turn.ClosedAt) doc.text(`Mbyllur: ${new Date(turn.ClosedAt).toLocaleString("en-GB")}`, 14, 40);
+    doc.text(`Hapur: ${fmtDateTime(turn.OpenedAt)}`, 14, 32);
+    if (turn.ClosedAt) doc.text(`Mbyllur: ${fmtDateTime(turn.ClosedAt)}`, 14, 40);
     doc.text(`Balanca EUR: € ${turn.Balance}`, 14, 50);
     doc.text(`Balanca ALL: ${turn.ALL_Balance} L`, 14, 58);
     let y = 68;
@@ -91,8 +166,8 @@ const TurnHistoryRow = ({ turn, index }) => {
             {turn.stores?.StoreName && <Chip label={turn.stores.StoreName} size="small" variant="outlined" color="primary" />}
           </Box>
           <Typography variant="caption" color="text.secondary">
-            Hapur: {new Date(turn.OpenedAt).toLocaleString("en-GB")}
-            {turn.ClosedAt && ` · Mbyllur: ${new Date(turn.ClosedAt).toLocaleString("en-GB")}`}
+            Hapur: {fmtDateTime(turn.OpenedAt)}
+            {turn.ClosedAt && ` · Mbyllur: ${fmtDateTime(turn.ClosedAt)}`}
           </Typography>
         </Box>
         <Box sx={{ display: "flex", gap: 2.5, alignItems: "center" }}>
@@ -114,29 +189,14 @@ const TurnHistoryRow = ({ turn, index }) => {
         ) : details && (
           <Box>
             <Box sx={{ display: "flex", gap: 0, flexWrap: "wrap" }}>
-              <Box sx={{ flex: "1 1 300px", borderRight: "1px solid", borderColor: "divider" }}>
+              <Box sx={{ flex: "1 1 460px", borderRight: "1px solid", borderColor: "divider" }}>
                 <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
                   <ShoppingCart fontSize="small" color="success" />
                   <Typography fontWeight={600} fontSize={13}>Shitjet ({details.orders.length})</Typography>
                 </Box>
-                {details.orders.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shitje.</Typography>
-                ) : (
-                  <Table size="small">
-                    <TableHead><TableRow><TableCell>Klienti</TableCell><TableCell>Produktet</TableCell><TableCell align="right">Paguar</TableCell></TableRow></TableHead>
-                    <TableBody>
-                      {details.orders.map((o, i) => (
-                        <TableRow key={i}>
-                          <TableCell sx={{ fontWeight: 500 }}>{o.ClientName || "—"}</TableCell>
-                          <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>{o.Products?.join(", ") || "—"}</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>{o.AmountPaid} {o.Currency}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
+                <OrderItemsTable orders={details.orders} rate={rate} />
               </Box>
-              <Box sx={{ flex: "1 1 280px" }}>
+              <Box sx={{ flex: "1 1 220px" }}>
                 <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
                   <LocalShipping fontSize="small" color="error" />
                   <Typography fontWeight={600} fontSize={13}>Blerjet ({details.supplies.length})</Typography>
@@ -158,6 +218,20 @@ const TurnHistoryRow = ({ turn, index }) => {
                 )}
               </Box>
             </Box>
+            {(() => {
+              const profit = rate ? calcProfit(details.orders, rate) : null;
+              return profit !== null && (
+                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, bgcolor: profit >= 0 ? "#f0fdf4" : "#fff7f7" }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">Marzhi i Fitimit</Typography>
+                  <Typography fontWeight={700} fontSize={15} color={profit >= 0 ? "success.main" : "error.main"}>
+                    {profit >= 0 ? "+" : ""}€ {profit.toFixed(2)}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    (kurs: {rate?.toFixed(0)} L/€)
+                  </Typography>
+                </Box>
+              );
+            })()}
             {turn.ClosedAt && (
               <Box sx={{ px: 2.5, py: 2, borderTop: "1px solid", borderColor: "divider", display: "flex", justifyContent: "flex-end" }}>
                 <Button variant="outlined" color="error" size="small" startIcon={<PictureAsPdf />} onClick={handleZReport}>
@@ -173,7 +247,7 @@ const TurnHistoryRow = ({ turn, index }) => {
 };
 
 // Admin card for one live open turn — auto-refreshes via parent polling
-const AdminLiveTurnCard = ({ turn, users, onClose }) => {
+const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -213,7 +287,7 @@ const AdminLiveTurnCard = ({ turn, users, onClose }) => {
             <Chip label="Aktiv" color="success" size="small" />
           </Box>
           <Typography variant="caption" color="text.secondary">
-            Hapur: {new Date(turn.OpenedAt).toLocaleString("en-GB")}
+            Hapur: {fmtDateTime(turn.OpenedAt)}
             {opener && ` · nga ${opener.Name}`}
           </Typography>
         </Box>
@@ -248,51 +322,52 @@ const AdminLiveTurnCard = ({ turn, users, onClose }) => {
         {detailLoading ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}><CircularProgress size={22} /></Box>
         ) : details && (
-          <Box sx={{ display: "flex", flexWrap: "wrap" }}>
-            <Box sx={{ flex: "1 1 300px", borderRight: "1px solid", borderColor: "divider" }}>
-              <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
-                <ShoppingCart fontSize="small" color="success" />
-                <Typography fontWeight={600} fontSize={13}>Shitjet ({details.orders.length})</Typography>
+          <>
+            <Box sx={{ display: "flex", flexWrap: "wrap" }}>
+              <Box sx={{ flex: "1 1 460px", borderRight: "1px solid", borderColor: "divider" }}>
+                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
+                  <ShoppingCart fontSize="small" color="success" />
+                  <Typography fontWeight={600} fontSize={13}>Shitjet ({details.orders.length})</Typography>
+                </Box>
+                <OrderItemsTable orders={details.orders} rate={rate} />
               </Box>
-              {details.orders.length === 0 ? (
-                <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shitje.</Typography>
-              ) : (
-                <Table size="small">
-                  <TableHead><TableRow><TableCell>Klienti</TableCell><TableCell>Produktet</TableCell><TableCell align="right">Paguar</TableCell></TableRow></TableHead>
-                  <TableBody>
-                    {details.orders.map((o, i) => (
-                      <TableRow key={i}>
-                        <TableCell sx={{ fontWeight: 500 }}>{o.ClientName || "—"}</TableCell>
-                        <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>{o.Products?.join(", ") || "—"}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>{o.AmountPaid} {o.Currency}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </Box>
-            <Box sx={{ flex: "1 1 260px" }}>
-              <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
-                <LocalShipping fontSize="small" color="error" />
-                <Typography fontWeight={600} fontSize={13}>Blerjet ({details.supplies.length})</Typography>
+              <Box sx={{ flex: "1 1 220px" }}>
+                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
+                  <LocalShipping fontSize="small" color="error" />
+                  <Typography fontWeight={600} fontSize={13}>Blerjet ({details.supplies.length})</Typography>
+                </Box>
+                {details.supplies.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka blerje.</Typography>
+                ) : (
+                  <Table size="small">
+                    <TableHead><TableRow><TableCell>Furnitori</TableCell><TableCell align="right">Vlera</TableCell></TableRow></TableHead>
+                    <TableBody>
+                      {details.supplies.map((s, i) => (
+                        <TableRow key={i}>
+                          <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName || "—"}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, color: "error.main" }}>-{s.SupplyValue} {s.SupplyCurrency}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </Box>
-              {details.supplies.length === 0 ? (
-                <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka blerje.</Typography>
-              ) : (
-                <Table size="small">
-                  <TableHead><TableRow><TableCell>Furnitori</TableCell><TableCell align="right">Vlera</TableCell></TableRow></TableHead>
-                  <TableBody>
-                    {details.supplies.map((s, i) => (
-                      <TableRow key={i}>
-                        <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName || "—"}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 600, color: "error.main" }}>-{s.SupplyValue} {s.SupplyCurrency}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
             </Box>
-          </Box>
+            {(() => {
+              const profit = rate ? calcProfit(details.orders, rate) : null;
+              return profit !== null && (
+                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, bgcolor: profit >= 0 ? "#f0fdf4" : "#fff7f7" }}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">Marzhi i Fitimit</Typography>
+                  <Typography fontWeight={700} fontSize={15} color={profit >= 0 ? "success.main" : "error.main"}>
+                    {profit >= 0 ? "+" : ""}€ {profit.toFixed(2)}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    (kurs: {rate?.toFixed(0)} L/€)
+                  </Typography>
+                </Box>
+              );
+            })()}
+          </>
         )}
       </Collapse>
     </Card>
@@ -328,6 +403,7 @@ const TurnPage = () => {
 
   const [loading,  setLoading]  = useState(true);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
+  const [eurAllRate, setEurAllRate] = useState(null);
 
   const intervalRef = useRef(null);
 
@@ -355,6 +431,8 @@ const TurnPage = () => {
   useEffect(() => {
     const init = async () => {
       try {
+        const rate = await getEurToAllRate();
+        setEurAllRate(rate);
         if (isAdmin) {
           const [turns, history, u, storeList] = await Promise.all([getAllOpenTurns(), getAllTurnsAdmin(), getUsers(), getStoresList()]);
           setOpenTurns(turns ?? []);
@@ -465,7 +543,7 @@ const TurnPage = () => {
         <PageHeader title="Turnet" subtitle="Pamje live e të gjitha turneve aktive">
           <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
             <Typography variant="caption" color="text.secondary">
-              Përditësuar: {lastRefresh.toLocaleTimeString("en-GB")}
+              Përditësuar: {fmtTime(lastRefresh.toISOString())}
             </Typography>
             <IconButton size="small" onClick={loadAdminLive} title="Rifresko tani">
               <Refresh fontSize="small" />
@@ -491,6 +569,7 @@ const TurnPage = () => {
               turn={turn}
               users={users}
               onClose={handleCloseStoreTurn}
+              rate={eurAllRate}
             />
           ))
         )}
@@ -501,7 +580,7 @@ const TurnPage = () => {
           Historiku i Turneve — Të gjitha dyqanet
         </Typography>
         {adminHistory.filter((t) => t.ClosedAt).map((turn, i) => (
-          <TurnHistoryRow key={turn.TurnID ?? i} turn={turn} index={i} />
+          <TurnHistoryRow key={turn.TurnID ?? i} turn={turn} index={i} rate={eurAllRate} />
         ))}
 
         {/* Open turn dialog */}
@@ -559,7 +638,7 @@ const TurnPage = () => {
             <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
               <StatBox label="Xhiro EUR" value={`€ ${turnData.Balance}`} />
               <StatBox label="Xhiro ALL" value={`${turnData.ALL_Balance} L`} />
-              <StatBox label="Hapur Nga" value={new Date(turnData.OpenedAt).toLocaleString("en-GB")} />
+              <StatBox label="Hapur Nga" value={fmtDateTime(turnData.OpenedAt)} />
               <StatBox label="Dyqani" value={turnData.stores?.StoreName ?? `#${turnData.StoreID}`} />
             </Box>
           </CardContent>
@@ -640,7 +719,7 @@ const TurnPage = () => {
       {allTurns.length === 0 ? (
         <Typography color="text.secondary">Nuk ka historik turnesh.</Typography>
       ) : (
-        allTurns.map((turn, i) => <TurnHistoryRow key={turn.TurnID ?? i} turn={turn} index={i} />)
+        allTurns.map((turn, i) => <TurnHistoryRow key={turn.TurnID ?? i} turn={turn} index={i} rate={eurAllRate} />)
       )}
 
       {/* Close confirmation dialog */}

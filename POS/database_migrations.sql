@@ -98,3 +98,104 @@ BEGIN
   RETURN row_to_json(v_turn);
 END;
 $$;
+
+-- Returns table (CREATE if it doesn't exist, then patch any missing columns)
+CREATE TABLE IF NOT EXISTS returns (
+  "ID"           SERIAL PRIMARY KEY,
+  "OrderID"      INTEGER REFERENCES orders("ID") ON DELETE SET NULL,
+  "ClientName"   TEXT,
+  "RefundAmount" NUMERIC(12,2),
+  "Currency"     TEXT,
+  "Reason"       TEXT,
+  "StoreID"      INTEGER REFERENCES stores("StoreID") ON DELETE SET NULL,
+  "AgentID"      INTEGER REFERENCES users("ID") ON DELETE SET NULL,
+  "TurnID"       INTEGER REFERENCES sales_turns("TurnID") ON DELETE SET NULL,
+  "CreatedAt"    TIMESTAMPTZ DEFAULT NOW()
+);
+-- Add CreatedAt if the table already existed without it
+ALTER TABLE returns ADD COLUMN IF NOT EXISTS "CreatedAt" TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE returns ADD COLUMN IF NOT EXISTS "TurnID"    INTEGER REFERENCES sales_turns("TurnID") ON DELETE SET NULL;
+ALTER TABLE returns ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow all" ON returns FOR ALL USING (true) WITH CHECK (true);
+
+-- Process a product return:
+--   1. marks the order Returned
+--   2. deducts AmountPaid from the turn balance
+--   3. re-inserts each returned item into products (back to stock)
+--   4. records the return
+CREATE OR REPLACE FUNCTION process_return(
+  p_order_id      INT,
+  p_client_name   TEXT,
+  p_refund_amount NUMERIC,
+  p_currency      TEXT,
+  p_reason        TEXT,
+  p_store_id      INT,
+  p_agent_id      INT,
+  p_turn_id       INT,
+  p_items         JSONB   -- array of order_item rows
+)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER AS $$
+DECLARE
+  v_order  RECORD;
+  v_item   JSONB;
+BEGIN
+  SELECT "Currency", "TurnID", "AmountPaid", "Status"
+  INTO   v_order
+  FROM   orders
+  WHERE  "ID" = p_order_id;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('error', 'Order not found');
+  END IF;
+
+  IF v_order."Status" = 'Returned' THEN
+    RETURN jsonb_build_object('error', 'Order already returned');
+  END IF;
+
+  -- Mark order as Returned
+  UPDATE orders SET "Status" = 'Returned' WHERE "ID" = p_order_id;
+
+  -- Deduct the paid amount from the turn so it no longer counts as revenue
+  IF v_order."Currency" = 'EUR' THEN
+    UPDATE sales_turns SET "Balance"     = "Balance"     - v_order."AmountPaid"
+    WHERE "TurnID" = v_order."TurnID";
+  ELSIF v_order."Currency" = 'ALL' THEN
+    UPDATE sales_turns SET "ALL_Balance" = "ALL_Balance" - v_order."AmountPaid"
+    WHERE "TurnID" = v_order."TurnID";
+  END IF;
+
+  -- Put each returned product back in stock
+  FOR v_item IN SELECT * FROM jsonb_array_elements(p_items) LOOP
+    INSERT INTO products (
+      "Name", "Price", "Currency", "Color", "Storage",
+      "SalePrice", "StoreID", "SupplierID", "IMEI", "Condition", "Type"
+    ) VALUES (
+      v_item->>'ProductName',
+      COALESCE(NULLIF(v_item->>'CostPrice',  '')::NUMERIC,
+               NULLIF(v_item->>'Price',       '')::NUMERIC, 0),
+      COALESCE(NULLIF(v_item->>'CostCurrency',''), p_currency),
+      COALESCE(v_item->>'Color',       ''),
+      COALESCE(v_item->>'ProductSpec', ''),
+      COALESCE(NULLIF(v_item->>'Price', '')::NUMERIC, 0),
+      p_store_id,
+      CASE WHEN NULLIF(v_item->>'SupplierID','') IS NOT NULL
+           THEN NULLIF(v_item->>'SupplierID','')::INT
+           ELSE NULL END,
+      NULLIF(v_item->>'IMEI', ''),
+      COALESCE(NULLIF(v_item->>'Condition',''), 'I ri'),
+      COALESCE(NULLIF(v_item->>'Type',      ''), 'Telefon')
+    );
+  END LOOP;
+
+  -- Record the return (CreatedAt uses DEFAULT NOW())
+  INSERT INTO returns (
+    "OrderID","ClientName","RefundAmount","Currency",
+    "Reason","StoreID","AgentID","TurnID"
+  ) VALUES (
+    p_order_id, p_client_name, p_refund_amount, p_currency,
+    p_reason, p_store_id, p_agent_id, p_turn_id
+  );
+
+  RETURN jsonb_build_object('message', 'Return processed successfully');
+END;
+$$;

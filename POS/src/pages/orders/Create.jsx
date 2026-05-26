@@ -1,10 +1,11 @@
 import {
-  Add, Clear, Dangerous, Delete, PhoneIphone, Print, Save, Tune,
+  Add, Clear, Dangerous, Delete, PersonAdd, PhoneIphone, Print, Save, Tune,
 } from "@mui/icons-material";
+import { fmtDate, fmtDateTime } from "../../lib/date";
 import {
   Box, Button, Chip, Dialog, DialogContent, DialogTitle, Grid,
-  IconButton, List, ListItemButton, ListItemText, MenuItem, Paper, Table,
-  TableBody, TableCell, TableContainer, TableHead, TableRow, TextField,
+  IconButton, InputAdornment, List, ListItemButton, ListItemText, MenuItem, Paper, Table,
+  TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip,
   Typography, Snackbar, Alert, DialogActions, FormControl,
   FormLabel, RadioGroup, FormControlLabel, Radio, Card, CardContent,
 } from "@mui/material";
@@ -12,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getProducts, createOrder, createBonuses } from "../../services/api";
+import { getProducts, createOrder, createBonuses, getTurnBonusCount } from "../../services/api";
 import { supabase } from "../../lib/supabase";
 import PageHeader from "../../components/PageHeader";
 
@@ -43,9 +44,31 @@ export default function CreateOrder() {
   const [customers, setCustomers] = useState([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [discounts, setDiscounts] = useState({});
+  const [newClientOpen, setNewClientOpen] = useState(false);
+  const [newClientName, setNewClientName] = useState("");
+  const [newClientPhone, setNewClientPhone] = useState("");
+  const [savingClient, setSavingClient] = useState(false);
   const [warrantyMonths, setWarrantyMonths] = useState("12");
 
   const showSnackbar = (msg, severity = "info") => setSnackbar({ open: true, message: msg, severity });
+
+  const handleSaveNewClient = async () => {
+    if (!newClientName.trim()) return;
+    setSavingClient(true);
+    const { data, error } = await supabase
+      .from("customers")
+      .insert({ Name: newClientName.trim(), Phone: newClientPhone.trim() || null })
+      .select()
+      .single();
+    setSavingClient(false);
+    if (error) { showSnackbar("Gabim gjatë shtimit të klientit.", "error"); return; }
+    setCustomers((prev) => [...prev, data]);
+    setSelectedCustomerId(data.ID);
+    setClientName(data.Name);
+    setNewClientOpen(false);
+    setNewClientName("");
+    setNewClientPhone("");
+  };
 
   useEffect(() => {
     const storeId = localStorage.getItem("StoreID");
@@ -133,6 +156,8 @@ export default function CreateOrder() {
             IMEI:        p.IMEI ?? null,
             Currency:    p.Currency,
             SalePrice:   p.SalePrice,
+            CostPrice:    parseFloat(p.Price) || 0,
+            CostCurrency: p.Currency || 'EUR',
             SupplierID:  p.SupplierID ?? null,
             DiscountPercent: disc,
           };
@@ -149,11 +174,12 @@ export default function CreateOrder() {
         })),
       });
 
-      // Auto-generate bonuses for qualifying accessories sold alongside a phone
-      const hasPhone = selectedProducts.some((p) => p.IMEI);
+      // Progressive bonuses per turn: 1st → 100 ALL, 2nd → 200 ALL, 3rd+ → 300 ALL
+      // Counts all accessories already bonused in this turn so the progression is continuous
+      const hasPhone = selectedProducts.some((p) => p.Type === "Telefon" || (!p.Type && p.IMEI));
       if (hasPhone) {
-        const bonusList = selectedProducts
-          .filter((p) => !p.IMEI)
+        const qualifying = selectedProducts
+          .filter((p) => p.Type === "Aksesor" || (!p.Type && !p.IMEI))
           .map((p) => {
             const basePrice = parseFloat(customPrices[p.ID]) || 0;
             const disc = parseFloat(discounts[p.ID]) || 0;
@@ -161,20 +187,32 @@ export default function CreateOrder() {
           })
           .filter(({ finalPrice }) =>
             currency === "EUR" ? finalPrice >= 10 : finalPrice >= 1000
-          )
-          .map(({ product, finalPrice }) => ({
-            OrderID: result?.ID,
-            AgentID: parseInt(localStorage.getItem("ID")),
-            StoreID: parseInt(localStorage.getItem("StoreID")),
-            ProductName: product.Name,
-            SalePrice: finalPrice,
-            Currency: currency,
-            BonusAmount: 1,
-            BonusCurrency: "EUR",
-            Status: "Unpaid",
+          );
+
+        if (qualifying.length > 0) {
+          const turnId = parseInt(localStorage.getItem("Turn"));
+          const alreadyBonused = await getTurnBonusCount(turnId);
+          const bonusScale = [100, 200, 300];
+
+          const bonusList = qualifying.map(({ product, finalPrice }, idx) => ({
+            OrderID:       result?.order_id,
+            TurnID:        turnId,
+            AgentID:       parseInt(localStorage.getItem("ID")),
+            StoreID:       parseInt(localStorage.getItem("StoreID")),
+            ProductName:   product.Name,
+            SalePrice:     finalPrice,
+            Currency:      currency,
+            BonusAmount:   bonusScale[Math.min(alreadyBonused + idx, bonusScale.length - 1)],
+            BonusCurrency: "ALL",
+            Status:        "Unpaid",
           }));
-        if (bonusList.length > 0) {
-          createBonuses(bonusList).catch(console.error);
+
+          try {
+            await createBonuses(bonusList);
+          } catch (e) {
+            console.error("Bonus error:", e);
+            alert("Porosia u krijua, por bonusi dështoi:\n" + e.message);
+          }
         }
       }
 
@@ -205,7 +243,7 @@ export default function CreateOrder() {
     doc.setFont("helvetica", "normal");
     doc.text("Data e faturës: ", 10, 52);
     doc.setFont("helvetica", "bold");
-    doc.text(new Date().toLocaleDateString("en-GB", { month: "short", day: "2-digit", year: "numeric" }), 45, 52);
+    doc.text(fmtDate(new Date().toISOString()), 45, 52);
     doc.setFont("helvetica", "normal");
     doc.text("Numri i faturës: ", 10, 59);
     doc.setFont("helvetica", "bold");
@@ -243,7 +281,7 @@ export default function CreateOrder() {
     startY += 8;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(12);
-    doc.text(new Date().toLocaleString("en-GB"), 10, startY);
+    doc.text(fmtDateTime(new Date().toISOString()), 10, startY);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(200, 0, 0);
     doc.setFontSize(16);
@@ -446,23 +484,29 @@ export default function CreateOrder() {
         <Grid item xs={12} md={3}>
           <Paper sx={{ p: 2, position: "sticky", top: 16 }}>
             <Typography variant="subtitle1" fontWeight={600} mb={2}>Konfigurimet</Typography>
-            <TextField
-              select fullWidth label="Klienti ekzistues" value={selectedCustomerId}
-              onChange={(e) => {
-                const id = e.target.value;
-                setSelectedCustomerId(id);
-                if (id) {
-                  const found = customers.find((c) => String(c.ID) === String(id));
-                  if (found) setClientName(found.Name);
-                }
-              }}
-              sx={{ mb: 1.5 }}
-            >
-              <MenuItem value="">— Pa klient —</MenuItem>
-              {customers.map((c) => (
-                <MenuItem key={c.ID} value={c.ID}>{c.Name}{c.Phone ? ` · ${c.Phone}` : ""}</MenuItem>
-              ))}
-            </TextField>
+            <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
+              <TextField
+                select fullWidth label="Klienti ekzistues" value={selectedCustomerId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedCustomerId(id);
+                  if (id) {
+                    const found = customers.find((c) => String(c.ID) === String(id));
+                    if (found) setClientName(found.Name);
+                  }
+                }}
+              >
+                <MenuItem value="">— Pa klient —</MenuItem>
+                {customers.map((c) => (
+                  <MenuItem key={c.ID} value={c.ID}>{c.Name}{c.Phone ? ` · ${c.Phone}` : ""}</MenuItem>
+                ))}
+              </TextField>
+              <Tooltip title="Shto klient të ri">
+                <IconButton onClick={() => setNewClientOpen(true)} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1 }}>
+                  <PersonAdd fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Box>
             <TextField
               fullWidth label="Emri i klientit" value={clientName}
               onChange={(e) => { setClientName(e.target.value); setSelectedCustomerId(""); }}
@@ -587,6 +631,33 @@ export default function CreateOrder() {
             }}
           >
             Shto
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Add new client dialog */}
+      <Dialog open={newClientOpen} onClose={() => setNewClientOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>Shto Klient të Ri</DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
+          <TextField
+            label="Emri i klientit" fullWidth autoFocus
+            value={newClientName} onChange={(e) => setNewClientName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleSaveNewClient()}
+          />
+          <TextField
+            label="Numri i telefonit (opsional)" fullWidth
+            value={newClientPhone} onChange={(e) => setNewClientPhone(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleSaveNewClient()}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setNewClientOpen(false)} color="inherit">Anulo</Button>
+          <Button
+            variant="contained"
+            disabled={!newClientName.trim() || savingClient}
+            onClick={handleSaveNewClient}
+          >
+            {savingClient ? "Duke ruajtur..." : "Shto"}
           </Button>
         </DialogActions>
       </Dialog>

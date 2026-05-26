@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { fmtDate, fmtDateTime } from "../../lib/date";
 import {
   Box, Card, CardContent, Chip, CircularProgress, Divider,
+  Dialog, DialogActions, DialogContent, DialogTitle,
   Grid, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, Typography, Button,
+  TableRow, TextField, Typography, Button, Snackbar, Alert,
 } from "@mui/material";
-import { ArrowBack, Print } from "@mui/icons-material";
+import { ArrowBack, Print, Undo } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getOrder, getOrderItems, getUsers, getStores } from "../../services/api";
+import { getOrder, getOrderItems, getUsers, getStores, processReturn } from "../../services/api";
 import PageHeader from "../../components/PageHeader";
 
 const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
@@ -21,6 +23,10 @@ export default function OrderDetail() {
   const [users, setUsers] = useState([]);
   const [stores, setStores] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnReason, setReturnReason] = useState("");
+  const [returning, setReturning] = useState(false);
+  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   useEffect(() => {
     Promise.all([getOrder(orderId), getOrderItems(orderId), getUsers(), getStores()])
@@ -44,7 +50,7 @@ export default function OrderDetail() {
     doc.setFont("helvetica", "normal");
     doc.text("Data e faturës: ", 10, 52);
     doc.setFont("helvetica", "bold");
-    doc.text(new Date(order.OrderDate).toLocaleDateString("en-GB", { month: "short", day: "2-digit", year: "numeric" }), 45, 52);
+    doc.text(fmtDate(order.OrderDate), 45, 52);
     doc.setFont("helvetica", "normal");
     doc.text("Numri i faturës: ", 10, 59);
     doc.setFont("helvetica", "bold");
@@ -69,7 +75,7 @@ export default function OrderDetail() {
 
     items.forEach((item) => {
       let xPos = 10;
-      const price = parseFloat(item.SalePrice ?? item.Price ?? 0);
+      const price = parseFloat(item.Price ?? item.SalePrice ?? 0);
       [
         item.ProductName || "-",
         item.IMEI || "-",
@@ -89,7 +95,7 @@ export default function OrderDetail() {
     startY += 8;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(12);
-    doc.text(new Date(order.OrderDate).toLocaleString("en-GB"), 10, startY);
+    doc.text(fmtDateTime(order.OrderDate), 10, startY);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(200, 0, 0);
     doc.setFontSize(16);
@@ -137,6 +143,33 @@ export default function OrderDetail() {
     window.open(doc.output("bloburl"), "_blank");
   };
 
+  const handleReturn = async () => {
+    setReturning(true);
+    try {
+      await processReturn({
+        OrderID:      order.ID,
+        ClientName:   order.ClientName,
+        RefundAmount: parseFloat(order.AmountPaid || 0),
+        Currency:     order.Currency,
+        Reason:       returnReason,
+        StoreID:      order.StoreID,
+        AgentID:      parseInt(localStorage.getItem("ID")),
+        TurnID:       order.TurnID,
+        items,
+      });
+      setReturnOpen(false);
+      setReturnReason("");
+      // Re-fetch order to reflect Returned status
+      const updated = await getOrder(orderId);
+      setOrder(updated);
+      setSnackbar({ open: true, message: "Kthimi u krye me sukses.", severity: "success" });
+    } catch (e) {
+      setSnackbar({ open: true, message: "Gabim: " + e.message, severity: "error" });
+    } finally {
+      setReturning(false);
+    }
+  };
+
   if (loading) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
@@ -160,6 +193,11 @@ export default function OrderDetail() {
         <Button startIcon={<ArrowBack />} variant="outlined" onClick={() => navigate("/orders")}>
           Kthehu
         </Button>
+        {order.Status !== "Returned" && (
+          <Button startIcon={<Undo />} variant="outlined" color="error" onClick={() => setReturnOpen(true)}>
+            Kthe Porosinë
+          </Button>
+        )}
         <Button startIcon={<Print />} variant="contained" onClick={handlePrint}>
           Printo faturën
         </Button>
@@ -179,7 +217,7 @@ export default function OrderDetail() {
           <Card>
             <CardContent sx={{ p: 2 }}>
               <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
-              <Typography fontWeight={700}>{new Date(order.OrderDate).toLocaleDateString("en-GB")}</Typography>
+              <Typography fontWeight={700}>{fmtDate(order.OrderDate)}</Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -254,9 +292,9 @@ export default function OrderDetail() {
                       {item.IMEI || "—"}
                     </TableCell>
                     <TableCell>{item.Color || "—"}</TableCell>
-                    <TableCell>{item.Storage || "—"}</TableCell>
+                    <TableCell>{item.ProductSpec || "—"}</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 600 }}>
-                      {parseFloat(item.SalePrice ?? item.Price ?? 0).toFixed(2)} {order.Currency}
+                      {parseFloat(item.Price ?? item.SalePrice ?? 0).toFixed(2)} {order.Currency}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -272,6 +310,47 @@ export default function OrderDetail() {
           </TableContainer>
         </CardContent>
       </Card>
+
+      {/* Return dialog */}
+      <Dialog open={returnOpen} onClose={() => setReturnOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>Kthe Porosinë #{order.ID}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Kjo do të shënojë porosinë si të kthyer, do të heqë {parseFloat(order.AmountPaid || 0).toFixed(2)} {order.Currency} nga turni dhe do të kthejë {items.length} produkt(e) në stok.
+          </Typography>
+          <TextField
+            label="Arsyeja e kthimit"
+            fullWidth
+            multiline
+            rows={2}
+            value={returnReason}
+            onChange={(e) => setReturnReason(e.target.value)}
+            placeholder="p.sh. produkt i dëmtuar, klient i pakënaqur..."
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setReturnOpen(false)} color="inherit" disabled={returning}>Anulo</Button>
+          <Button
+            variant="contained" color="error"
+            disabled={returning || !returnReason.trim()}
+            startIcon={returning ? <CircularProgress size={14} color="inherit" /> : <Undo />}
+            onClick={handleReturn}
+          >
+            Konfirmo Kthimin
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={() => setSnackbar({ ...snackbar, open: false })}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert severity={snackbar.severity} onClose={() => setSnackbar({ ...snackbar, open: false })}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }
