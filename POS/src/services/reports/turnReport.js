@@ -1,7 +1,7 @@
 import { supabase } from "../../lib/supabase";
 import {
   makeWorkbook, addCoverSheet, addSheet, addDataRows, addTotalsRow,
-  setColumnWidths, setEurFormat, setAllFormat, addChartNote, saveWorkbook,
+  setColumnWidths, setEurFormat, setAllFormat, setEurCell, setAllCell, addChartNote, saveWorkbook,
 } from "./excelBuilder";
 
 export async function downloadTurnReport({ range, storeId, storeName }) {
@@ -55,7 +55,6 @@ export async function downloadTurnReport({ range, storeId, storeName }) {
   // ── Summary ──
   const sumWs = addSheet(wb, "Përmbledhje", ["Tregues", "Vlera"]);
   setColumnWidths(sumWs, [32, 20]);
-  setEurFormat(sumWs, 2);
   const cnt = (turns ?? []).length;
   addDataRows(sumWs, [
     ["Turne gjithsej", cnt],
@@ -65,6 +64,12 @@ export async function downloadTurnReport({ range, storeId, storeName }) {
     ["Total furnizim ALL", totalSupALL],
     ["Mesatare shitje EUR/turn", cnt ? parseFloat((totalSalesEUR / cnt).toFixed(2)) : 0],
   ]);
+  // row 1 = header; data rows start at 2
+  setEurCell(sumWs, 3, 2); // shitje EUR
+  setAllCell(sumWs, 4, 2); // shitje ALL
+  setEurCell(sumWs, 5, 2); // furnizim EUR
+  setAllCell(sumWs, 6, 2); // furnizim ALL
+  setEurCell(sumWs, 7, 2); // mesatare EUR
 
   // ── Raw turns ──
   const turnWs = addSheet(wb, "Turnet", ["TurnID", "Përdoruesi", "Dyqani", "Hapur", "Mbyllur", "Orë", "Shitje EUR", "Shitje ALL", "Furnizim EUR", "Furnizim ALL"]);

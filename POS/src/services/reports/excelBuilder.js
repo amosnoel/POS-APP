@@ -107,6 +107,14 @@ export function setAllFormat(ws, colNum) {
   ws.getColumn(colNum).numFmt = '#,##0 "L"';
 }
 
+export function setEurCell(ws, row, col) {
+  ws.getCell(row, col).numFmt = '#,##0.00 "€"';
+}
+
+export function setAllCell(ws, row, col) {
+  ws.getCell(row, col).numFmt = '#,##0 "L"';
+}
+
 export function addChartNote(ws) {
   ws.addRow([]);
   const r = ws.addRow(["Selekto të dhënat → Fut → Grafik (Insert → Chart) për të shtuar grafikun."]);

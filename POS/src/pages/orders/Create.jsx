@@ -3,6 +3,7 @@ import {
 } from "@mui/icons-material";
 import { fmtDate, fmtDateTime } from "../../lib/date";
 import {
+  Autocomplete,
   Box, Button, Chip, Dialog, DialogContent, DialogTitle, Grid,
   IconButton, InputAdornment, List, ListItemButton, ListItemText, MenuItem, Paper, Table,
   TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip,
@@ -13,7 +14,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getProducts, createOrder, createBonuses, getTurnBonusCount } from "../../services/api";
+import { getProducts, createOrder, createBonuses, getTurnBonusCount, getPhoneModels } from "../../services/api";
 import { supabase } from "../../lib/supabase";
 import PageHeader from "../../components/PageHeader";
 
@@ -33,10 +34,10 @@ export default function CreateOrder() {
   const [exchangeType, setExchangeType] = useState("normal");
   const [exchangedProducts, setExchangedProducts] = useState([]);
   const [showAddProductModal, setShowAddProductModal] = useState(false);
+  const [phoneModels, setPhoneModels] = useState([]);
   const [exchangeProductName, setExchangeProductName] = useState("");
   const [exchangeProductQuantity, setExchangeProductQuantity] = useState(1);
   const [exchangeProductPrice, setExchangeProductPrice] = useState("");
-  const [exchangeCurrency, setExchangeCurrency] = useState("EUR");
   const [exchangeProductColor, setExchangeProductColor] = useState("");
   const [exchangeProductStorage, setExchangeProductStorage] = useState("");
   const [exchangeProductSalePrice, setExchangeProductSalePrice] = useState("");
@@ -85,6 +86,7 @@ export default function CreateOrder() {
     supabase.from("customers").select("*").order('"ID"').then(({ data }) => {
       if (data) setCustomers(data);
     });
+    getPhoneModels().then(setPhoneModels).catch(console.error);
   }, []);
 
   const calculateTotal = () => {
@@ -119,10 +121,12 @@ export default function CreateOrder() {
     setDiscounts((prev) => { const u = { ...prev }; delete u[productId]; return u; });
   };
 
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
+
   const validateOrder = () => {
     if (!clientName.trim()) { showSnackbar("Shkruani emrin e klientit.", "warning"); return false; }
     if (selectedProducts.length === 0) { showSnackbar("Zgjidhni të paktën një produkt.", "warning"); return false; }
-    if (!localStorage.getItem("Turn")) { showSnackbar("Nuk ka turn aktiv. Hyni sërish.", "error"); return false; }
+    if (!isAdmin && !localStorage.getItem("Turn")) { showSnackbar("Nuk ka turn aktiv. Hyni sërish.", "error"); return false; }
     if (!localStorage.getItem("ID") || !localStorage.getItem("StoreID")) { showSnackbar("Sesioni është i pavlefshëm. Hyni sërish.", "error"); return false; }
     return true;
   };
@@ -136,9 +140,27 @@ export default function CreateOrder() {
     await submitOrder();
   };
 
+  const resolveTurnId = async () => {
+    const stored = localStorage.getItem("Turn");
+    if (stored) return stored;
+    // Admin may not have Turn in localStorage — look up the active store turn
+    const storeId = localStorage.getItem("StoreID");
+    if (!storeId) return null;
+    const { data } = await supabase
+      .from("sales_turns")
+      .select('"TurnID"')
+      .eq('"StoreID"', storeId)
+      .is('"ClosedAt"', null)
+      .order('"OpenedAt"', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return data?.TurnID ?? null;
+  };
+
   const submitOrder = async () => {
     const paid = parseFloat(amountPaid);
     const total = calculateTotal();
+    const turnId = await resolveTurnId();
     try {
       const result = await createOrder({
         ClientName: clientName,
@@ -146,7 +168,7 @@ export default function CreateOrder() {
         Currency: currency,
         AgentID: localStorage.getItem("ID"),
         StoreID: localStorage.getItem("StoreID"),
-        TurnID: localStorage.getItem("Turn"),
+        TurnID: turnId,
         Type: exchangeType,
         AmountPaid: paid,
         Status: paid >= total ? "Paid" : paid > 0 ? "Partial" : "Unpaid",
@@ -197,13 +219,13 @@ export default function CreateOrder() {
           );
 
         if (qualifying.length > 0) {
-          const turnId = parseInt(localStorage.getItem("Turn"));
-          const alreadyBonused = await getTurnBonusCount(turnId);
+          const bonusTurnId = parseInt(turnId ?? 0);
+          const alreadyBonused = await getTurnBonusCount(bonusTurnId);
           const bonusScale = [100, 200, 300];
 
           const bonusList = qualifying.map(({ product, finalPrice }, idx) => ({
             OrderID:       result?.order_id,
-            TurnID:        turnId,
+            TurnID:        bonusTurnId,
             AgentID:       parseInt(localStorage.getItem("ID")),
             StoreID:       parseInt(localStorage.getItem("StoreID")),
             ProductName:   product.Name,
@@ -594,17 +616,24 @@ export default function CreateOrder() {
         <DialogTitle sx={{ fontWeight: 600 }}>Shto Produkt për Shkëmbim</DialogTitle>
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 1 }}>
-            <TextField label="Emri i produktit" fullWidth value={exchangeProductName} onChange={(e) => setExchangeProductName(e.target.value)} />
+            <Autocomplete
+              freeSolo
+              options={phoneModels}
+              groupBy={(opt) => opt.brand}
+              getOptionLabel={(opt) => typeof opt === "string" ? opt : opt.model_name}
+              inputValue={exchangeProductName}
+              onInputChange={(_, val) => setExchangeProductName(val)}
+              onChange={(_, val) => {
+                if (val && typeof val === "object") setExchangeProductName(val.model_name);
+              }}
+              renderInput={(params) => <TextField {...params} label="Emri i produktit" fullWidth />}
+            />
             <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
               <TextField label="Sasia" type="number" value={exchangeProductQuantity} onChange={(e) => setExchangeProductQuantity(Number(e.target.value))} sx={{ flex: "1 1 100px" }} />
-              <TextField select label="Monedha" value={exchangeCurrency} onChange={(e) => setExchangeCurrency(e.target.value)} sx={{ flex: "1 1 100px" }}>
-                <MenuItem value="EUR">EUR (€)</MenuItem>
-                <MenuItem value="ALL">ALL (L)</MenuItem>
-              </TextField>
               <TextField label="Çmimi blerjes" type="number" value={exchangeProductPrice} onChange={(e) => setExchangeProductPrice(Number(e.target.value))} sx={{ flex: "1 1 120px" }} />
               <TextField label="Çmimi shitjes" type="number" value={exchangeProductSalePrice} onChange={(e) => setExchangeProductSalePrice(Number(e.target.value))} sx={{ flex: "1 1 120px" }} />
               <TextField label="Ngjyra" value={exchangeProductColor} onChange={(e) => setExchangeProductColor(e.target.value)} sx={{ flex: "1 1 100px" }} />
-              <TextField label="Memoria" value={exchangeProductStorage} onChange={(e) => setExchangeProductStorage(e.target.value)} sx={{ flex: "1 1 100px" }} />
+              <TextField label="Specifikimet" value={exchangeProductStorage} onChange={(e) => setExchangeProductStorage(e.target.value)} sx={{ flex: "1 1 120px" }} placeholder="p.sh. 128GB, 25W" />
             </Box>
             <TextField
               label="IMEI" fullWidth value={exchangeProductImei}
@@ -627,7 +656,7 @@ export default function CreateOrder() {
                 color: exchangeProductColor,
                 storage: exchangeProductStorage,
                 salePrice: exchangeProductSalePrice,
-                currency: exchangeCurrency,
+                currency: currency,
                 imei: exchangeProductImei,
               }]);
               setExchangeProductName(""); setExchangeProductQuantity(1);

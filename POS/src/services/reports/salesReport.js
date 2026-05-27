@@ -2,7 +2,7 @@ import { supabase } from "../../lib/supabase";
 import { getUsers, getStores } from "../api";
 import {
   makeWorkbook, addCoverSheet, addSheet, addDataRows, addTotalsRow,
-  setColumnWidths, setEurFormat, setAllFormat, addChartNote, saveWorkbook,
+  setColumnWidths, setEurFormat, setAllFormat, setEurCell, setAllCell, addChartNote, saveWorkbook,
 } from "./excelBuilder";
 
 async function fetchOrdersInRange(startISO, endISO, storeId, agentId) {
@@ -54,7 +54,9 @@ export async function downloadSalesReport({ range, storeId, agentId, storeName, 
     ["Porosi me EUR", orders.filter((o) => o.Currency === "EUR").length],
     ["Porosi me ALL", orders.filter((o) => o.Currency === "ALL").length],
   ]);
-  setEurFormat(sumWs, 2);
+  // row 1 = header; data rows start at 2
+  setEurCell(sumWs, 3, 2); // EUR total
+  setAllCell(sumWs, 4, 2); // ALL total
 
   // ── By Agent ──
   const byAgent = {};

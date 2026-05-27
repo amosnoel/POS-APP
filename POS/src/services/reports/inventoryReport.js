@@ -2,7 +2,7 @@ import { supabase } from "../../lib/supabase";
 import { getStores } from "../api";
 import {
   makeWorkbook, addCoverSheet, addSheet, addDataRows, addTotalsRow,
-  setColumnWidths, setEurFormat, setAllFormat, addChartNote, saveWorkbook,
+  setColumnWidths, setEurFormat, setAllFormat, setEurCell, setAllCell, addChartNote, saveWorkbook,
 } from "./excelBuilder";
 
 export async function downloadInventoryReport({ range, storeId, storeName }) {
@@ -85,12 +85,13 @@ export async function downloadInventoryReport({ range, storeId, storeName }) {
     ["Hyrje (IN) periudhë", supplyProducts.length],
     ["Daljet (OUT) periudhë", orderItems.length],
   ]);
-  setEurFormat(sumWs, 2);
+  // row 1 = header; data rows start at 2
+  setEurCell(sumWs, 3, 2); // EUR value
+  setAllCell(sumWs, 4, 2); // ALL value
 
   // ── Current Stock ──
   const stockWs = addSheet(wb, "Stoku Aktual", ["ID", "Produkti", "Ngjyra", "Storage", "Çmim", "Monedhë", "Çmim shitje", "Dyqani", "Furnizuesi"]);
   setColumnWidths(stockWs, [8, 28, 12, 12, 12, 10, 14, 18, 20]);
-  setEurFormat(stockWs, 5); setEurFormat(stockWs, 7);
   addDataRows(stockWs, (products ?? []).map((p) => [
     p.ID,
     p.Name ?? "",
@@ -102,6 +103,13 @@ export async function downloadInventoryReport({ range, storeId, storeName }) {
     p.stores?.StoreName ?? storeMap[p.StoreID] ?? "",
     p.supply?.SupplierName ?? "",
   ]));
+  // Apply per-row currency format since products can be EUR or ALL
+  (products ?? []).forEach((p, i) => {
+    const row = i + 2; // header is row 1
+    const fmt = p.Currency === "ALL" ? '#,##0 "L"' : '#,##0.00 "€"';
+    stockWs.getCell(row, 5).numFmt = fmt;
+    stockWs.getCell(row, 7).numFmt = fmt;
+  });
   addTotalsRow(stockWs, ["", `${totalUnits} njësi`, "", "", totalValueEUR, "", "", "", ""]);
 
   // ── By Store ──
