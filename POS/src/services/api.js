@@ -380,7 +380,7 @@ export async function getRequests() {
   );
 }
 
-export async function createRequest({ admin_id, user_id, product1_id, product2_id }) {
+export async function createRequest({ admin_id, user_id, product1_id, product2_id, product1_name, product1_imei, product2_name, product2_imei }) {
   const result = throwOnError(
     await supabase
       .from("requests")
@@ -389,6 +389,10 @@ export async function createRequest({ admin_id, user_id, product1_id, product2_i
         UserID: user_id,
         Product1ID: product1_id,
         Product2ID: product2_id,
+        Product1Name: product1_name ?? null,
+        Product1IMEI: product1_imei ?? null,
+        Product2Name: product2_name ?? null,
+        Product2IMEI: product2_imei ?? null,
         Status: "Pending",
         RequestDate: new Date().toISOString(),
       })

@@ -207,3 +207,10 @@ CREATE TABLE IF NOT EXISTS accessory_models (
   name TEXT NOT NULL,
   UNIQUE (category, name)
 );
+
+-- Snapshot product name/IMEI on requests so sold products still show
+ALTER TABLE requests
+  ADD COLUMN IF NOT EXISTS "Product1Name" TEXT,
+  ADD COLUMN IF NOT EXISTS "Product1IMEI" TEXT,
+  ADD COLUMN IF NOT EXISTS "Product2Name" TEXT,
+  ADD COLUMN IF NOT EXISTS "Product2IMEI" TEXT;

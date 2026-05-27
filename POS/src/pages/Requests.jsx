@@ -19,7 +19,12 @@ function ProductCell({ product }) {
   const store = product.storeName ?? null;
   return (
     <Box>
-      <Typography variant="body2" fontWeight={500}>{product.Name || "—"}</Typography>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+        <Typography variant="body2" fontWeight={500}>{product.Name || "—"}</Typography>
+        {product.sold && (
+          <Chip label="I shitur" size="small" color="warning" variant="outlined" sx={{ fontSize: 10, height: 18 }} />
+        )}
+      </Box>
       <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 0.25 }}>
         {imeiSuffix && (
           <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
@@ -62,8 +67,8 @@ export default function Requests() {
 
         setRequests(r.map((req) => ({
           ...req,
-          product1: productMap[req.Product1ID] ?? null,
-          product2: productMap[req.Product2ID] ?? null,
+          product1: productMap[req.Product1ID] ?? (req.Product1Name ? { Name: req.Product1Name, IMEI: req.Product1IMEI, storeName: null, sold: true } : null),
+          product2: productMap[req.Product2ID] ?? (req.Product2Name ? { Name: req.Product2Name, IMEI: req.Product2IMEI, storeName: null, sold: true } : null),
         })));
       })
       .catch(console.error)

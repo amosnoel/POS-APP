@@ -57,12 +57,17 @@ export default function ProductsPage() {
   const handleSubmitRequest = async () => {
     if (!targetProductId || !selectedProduct) return;
     const userId = parseInt(localStorage.getItem("ID"));
+    const product2 = products.find((p) => p.ID === parseInt(targetProductId));
     try {
       await createRequest({
         admin_id: userId,
         user_id: userId,
         product1_id: selectedProduct.ID,
         product2_id: parseInt(targetProductId),
+        product1_name: selectedProduct.Name,
+        product1_imei: selectedProduct.IMEI ?? null,
+        product2_name: product2?.Name ?? null,
+        product2_imei: product2?.IMEI ?? null,
       });
       setSnackbar({ open: true, message: "Kërkesa u dërgua me sukses!", severity: "success" });
       handleCloseDialog();
