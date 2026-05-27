@@ -893,6 +893,22 @@ export async function addPhoneModel({ brand, model_name }) {
   );
 }
 
+export async function getAccessoryModels() {
+  return throwOnError(
+    await supabase.from("accessory_models").select("*").order("category").order("name")
+  );
+}
+
+export async function addAccessoryModel({ category, name }) {
+  return throwOnError(
+    await supabase
+      .from("accessory_models")
+      .insert({ category, name })
+      .select()
+      .single()
+  );
+}
+
 // ─── CLIENT-SIDE EXCEL EXPORTS ────────────────────────────────────────────────
 
 function buildSuppliesGroupedExcel(supplies, filename) {

@@ -199,3 +199,11 @@ BEGIN
   RETURN jsonb_build_object('message', 'Return processed successfully');
 END;
 $$;
+
+-- Accessory models table (mirrors phone_models for accessories)
+CREATE TABLE IF NOT EXISTS accessory_models (
+  id SERIAL PRIMARY KEY,
+  category TEXT NOT NULL,
+  name TEXT NOT NULL,
+  UNIQUE (category, name)
+);

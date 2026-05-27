@@ -17,7 +17,7 @@ import dayjs from "dayjs";
 import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
   addSupply, getSupplyProducts, paySupplyAmount,
-  searchSupplyByImei, getOrders, getExpenses, getPhoneModels,
+  searchSupplyByImei, getOrders, getExpenses, getPhoneModels, getAccessoryModels,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
@@ -87,6 +87,7 @@ export default function SupplyPage() {
 
   const [exportLoading, setExportLoading] = useState(false);
   const [phoneModels, setPhoneModels] = useState([]);
+  const [accModels, setAccModels] = useState([]);
 
   const handleImeiSearch = async () => {
     if (!imeiSearch.trim()) return;
@@ -104,10 +105,11 @@ export default function SupplyPage() {
   };
 
   useEffect(() => {
-    Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance(), getPhoneModels()])
-      .then(([s, sup, bal, allBal, models]) => {
+    Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance(), getPhoneModels(), getAccessoryModels()])
+      .then(([s, sup, bal, allBal, models, accM]) => {
         setStores(s); setSupply(sup); setBalance(bal); setALL_Balance(allBal);
         setPhoneModels(models.sort((a, b) => a.brand.localeCompare(b.brand)));
+        setAccModels(accM);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -737,7 +739,16 @@ export default function SupplyPage() {
                 <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>
               ))}
             </TextField>
-            <TextField label="Emri i aksesorit" fullWidth value={newAccessory.name} onChange={(e) => setNewAccessory({ ...newAccessory, name: e.target.value })} />
+            <Autocomplete
+              freeSolo
+              options={accModels}
+              groupBy={(opt) => opt.category}
+              getOptionLabel={(opt) => typeof opt === "string" ? opt : opt.name}
+              value={accModels.find((m) => m.name === newAccessory.name) || newAccessory.name}
+              onChange={(_, val) => setNewAccessory({ ...newAccessory, name: typeof val === "string" ? val : (val?.name ?? "") })}
+              onInputChange={(_, val) => setNewAccessory({ ...newAccessory, name: val })}
+              renderInput={(params) => <TextField {...params} label="Emri i aksesorit" fullWidth />}
+            />
             <Grid container spacing={1.5}>
               <Grid item xs={6}><TextField label="Çmimi blerjes" type="number" fullWidth value={newAccessory.price} onChange={(e) => setNewAccessory({ ...newAccessory, price: parseFloat(e.target.value) })} /></Grid>
               <Grid item xs={6}><TextField label="Çmimi shitjes" type="number" fullWidth value={newAccessory.salePrice} onChange={(e) => setNewAccessory({ ...newAccessory, salePrice: e.target.value })} /></Grid>

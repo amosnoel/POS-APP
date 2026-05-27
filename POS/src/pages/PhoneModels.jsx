@@ -1,104 +1,152 @@
 import React, { useEffect, useState } from "react";
 import {
   Box, TextField, Button, Alert, Card, CardContent,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Grid,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+  Grid, Divider, Typography,
 } from "@mui/material";
 import { Add } from "@mui/icons-material";
-import { getPhoneModels, addPhoneModel } from "../services/api";
+import { getPhoneModels, addPhoneModel, getAccessoryModels, addAccessoryModel } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
+function ModelsSection({ title, columns, rows, emptyLabel, form }) {
+  return (
+    <Grid container spacing={3} sx={{ mb: 1 }}>
+      <Grid item xs={12} md={4}>
+        <Card>
+          <CardContent sx={{ p: 3 }}>
+            {form}
+          </CardContent>
+        </Card>
+      </Grid>
+      <Grid item xs={12} md={8}>
+        <Card>
+          <CardContent sx={{ p: 0 }}>
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    {columns.map((c) => <TableCell key={c}>{c}</TableCell>)}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {rows}
+                  {React.Children.count(rows) === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={columns.length} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                        {emptyLabel}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </CardContent>
+        </Card>
+      </Grid>
+    </Grid>
+  );
+}
+
 const PhoneModels = () => {
-  const [models, setModels] = useState([]);
+  const [phoneModels, setPhoneModels] = useState([]);
   const [brand, setBrand] = useState("");
   const [modelName, setModelName] = useState("");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [phoneError, setPhoneError] = useState("");
+  const [phoneSuccess, setPhoneSuccess] = useState("");
 
-  const fetchModels = async () => {
+  const [accModels, setAccModels] = useState([]);
+  const [category, setCategory] = useState("");
+  const [accName, setAccName] = useState("");
+  const [accError, setAccError] = useState("");
+  const [accSuccess, setAccSuccess] = useState("");
+
+  const fetchPhoneModels = async () => {
+    try { setPhoneModels(await getPhoneModels()); } catch (err) { console.error(err); }
+  };
+
+  const fetchAccModels = async () => {
+    try { setAccModels(await getAccessoryModels()); } catch (err) { console.error(err); }
+  };
+
+  useEffect(() => { fetchPhoneModels(); fetchAccModels(); }, []);
+
+  const handleAddPhone = async (e) => {
+    e.preventDefault();
+    setPhoneError(""); setPhoneSuccess("");
     try {
-      const data = await getPhoneModels();
-      setModels(data);
+      await addPhoneModel({ brand, model_name: modelName });
+      setPhoneSuccess("Modeli u shtua me sukses!");
+      setBrand(""); setModelName("");
+      fetchPhoneModels();
     } catch (err) {
-      console.error(err);
+      setPhoneError(err.message?.includes("duplicate") || err.message?.includes("unique")
+        ? "Ky model ekziston tashmë." : "Gabim: " + err.message);
     }
   };
 
-  useEffect(() => { fetchModels(); }, []);
-
-  const handleSubmit = async (e) => {
+  const handleAddAcc = async (e) => {
     e.preventDefault();
-    setError("");
-    setSuccess("");
+    setAccError(""); setAccSuccess("");
     try {
-      await addPhoneModel({ brand, model_name: modelName });
-      setSuccess("Modeli u shtua me sukses!");
-      setBrand("");
-      setModelName("");
-      fetchModels();
+      await addAccessoryModel({ category, name: accName });
+      setAccSuccess("Aksesori u shtua me sukses!");
+      setCategory(""); setAccName("");
+      fetchAccModels();
     } catch (err) {
-      if (err.message?.includes("duplicate") || err.message?.includes("unique")) {
-        setError("Ky model ekziston tashmë.");
-      } else {
-        setError("Gabim: " + err.message);
-      }
+      setAccError(err.message?.includes("duplicate") || err.message?.includes("unique")
+        ? "Ky aksesor ekziston tashmë." : "Gabim: " + err.message);
     }
   };
 
   return (
     <Box>
-      <PageHeader title="Modelet" subtitle="Menaxho modelet e telefonave" />
+      <PageHeader title="Modelet" subtitle="Menaxho modelet e telefonave dhe aksesorëve" />
 
-      <Grid container spacing={3}>
-        <Grid item xs={12} md={4}>
-          <Card>
-            <CardContent sx={{ p: 3 }}>
-              <Box component="form" onSubmit={handleSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
-                {success && <Alert severity="success" onClose={() => setSuccess("")}>{success}</Alert>}
-                <TextField label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} required fullWidth />
-                <TextField label="Emri i Modelit" value={modelName} onChange={(e) => setModelName(e.target.value)} required fullWidth />
-                <Button type="submit" variant="contained" startIcon={<Add />}>
-                  Shto Model
-                </Button>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
+      <Typography fontWeight={700} fontSize={15} mb={1.5}>Telefona</Typography>
+      <ModelsSection
+        columns={["ID", "Brand", "Modeli"]}
+        emptyLabel="Nuk u gjet asnjë model."
+        form={
+          <Box component="form" onSubmit={handleAddPhone} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            {phoneError && <Alert severity="error" onClose={() => setPhoneError("")}>{phoneError}</Alert>}
+            {phoneSuccess && <Alert severity="success" onClose={() => setPhoneSuccess("")}>{phoneSuccess}</Alert>}
+            <TextField label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} required fullWidth />
+            <TextField label="Emri i Modelit" value={modelName} onChange={(e) => setModelName(e.target.value)} required fullWidth />
+            <Button type="submit" variant="contained" startIcon={<Add />}>Shto Model</Button>
+          </Box>
+        }
+        rows={phoneModels.map((m) => (
+          <TableRow key={m.id}>
+            <TableCell sx={{ color: "text.secondary" }}>{m.id}</TableCell>
+            <TableCell sx={{ fontWeight: 500 }}>{m.brand}</TableCell>
+            <TableCell>{m.model_name}</TableCell>
+          </TableRow>
+        ))}
+      />
 
-        <Grid item xs={12} md={8}>
-          <Card>
-            <CardContent sx={{ p: 0 }}>
-              <TableContainer>
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>ID</TableCell>
-                      <TableCell>Brand</TableCell>
-                      <TableCell>Modeli</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {models.map((model) => (
-                      <TableRow key={model.id}>
-                        <TableCell sx={{ color: "text.secondary" }}>{model.id}</TableCell>
-                        <TableCell sx={{ fontWeight: 500 }}>{model.brand}</TableCell>
-                        <TableCell>{model.model_name}</TableCell>
-                      </TableRow>
-                    ))}
-                    {models.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={3} align="center" sx={{ py: 4, color: "text.secondary" }}>
-                          Nuk u gjet asnjë model.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+      <Divider sx={{ my: 3 }} />
+
+      <Typography fontWeight={700} fontSize={15} mb={1.5}>Aksesorë</Typography>
+      <ModelsSection
+        columns={["ID", "Kategoria", "Emri"]}
+        emptyLabel="Nuk u gjet asnjë aksesor."
+        form={
+          <Box component="form" onSubmit={handleAddAcc} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            {accError && <Alert severity="error" onClose={() => setAccError("")}>{accError}</Alert>}
+            {accSuccess && <Alert severity="success" onClose={() => setAccSuccess("")}>{accSuccess}</Alert>}
+            <TextField label="Kategoria" value={category} onChange={(e) => setCategory(e.target.value)} required fullWidth placeholder="p.sh. Karikues, Kufje, Mbrojtëse" />
+            <TextField label="Emri" value={accName} onChange={(e) => setAccName(e.target.value)} required fullWidth placeholder="p.sh. USB-C 20W" />
+            <Button type="submit" variant="contained" color="success" startIcon={<Add />}>Shto Aksesor</Button>
+          </Box>
+        }
+        rows={accModels.map((m) => (
+          <TableRow key={m.id}>
+            <TableCell sx={{ color: "text.secondary" }}>{m.id}</TableCell>
+            <TableCell sx={{ fontWeight: 500 }}>{m.category}</TableCell>
+            <TableCell>{m.name}</TableCell>
+          </TableRow>
+        ))}
+      />
     </Box>
   );
 };
