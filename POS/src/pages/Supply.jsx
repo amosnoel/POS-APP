@@ -146,13 +146,15 @@ export default function SupplyPage() {
 
   const handleAddAccesories = () => {
     const typedImei = newAccessory.imei.trim();
+    const supplyCur = newAccesoriesSupply.supplyCurrency;
     const newAccessories = Array.from({ length: accessoryCount }, (_, idx) => ({
       ...newAccessory,
+      Currency: supplyCur,
       imei: idx === 0 && typedImei ? typedImei : generateIMEI(),
       type: "Aksesor",
     }));
     setNewAccesoriesSupply((prev) => ({ ...prev, accesories: [...prev.accesories, ...newAccessories] }));
-    setNewAccessory({ name: "", price: 0, Currency: currency, color: "", storage: "", salePrice: "", imei: "" });
+    setNewAccessory({ name: "", price: 0, Currency: supplyCur, color: "", storage: "", salePrice: "", imei: "" });
     setAccessoryCount(1);
   };
 
@@ -753,7 +755,6 @@ export default function SupplyPage() {
               <Grid item xs={6}><TextField label="Çmimi blerjes" type="number" fullWidth value={newAccessory.price} onChange={(e) => setNewAccessory({ ...newAccessory, price: parseFloat(e.target.value) })} /></Grid>
               <Grid item xs={6}><TextField label="Çmimi shitjes" type="number" fullWidth value={newAccessory.salePrice} onChange={(e) => setNewAccessory({ ...newAccessory, salePrice: e.target.value })} /></Grid>
               <Grid item xs={6}><TextField label="Sasia" type="number" fullWidth value={accessoryCount} onChange={(e) => setAccessoryCount(Number(e.target.value))} /></Grid>
-              <Grid item xs={6}><TextField select label="Monedha" fullWidth value={newAccessory.Currency} onChange={(e) => setNewAccessory({ ...newAccessory, Currency: e.target.value })}>{CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}</TextField></Grid>
               <Grid item xs={6}><TextField label="Specifikimet (opsionale)" fullWidth placeholder="p.sh. 25W, ANC..." value={newAccessory.storage} onChange={(e) => setNewAccessory({ ...newAccessory, storage: e.target.value })} /></Grid>
               <Grid item xs={6}><TextField label="Ngjyra (opsionale)" fullWidth value={newAccessory.color} onChange={(e) => setNewAccessory({ ...newAccessory, color: e.target.value })} /></Grid>
               <Grid item xs={6}><TextField label="IMEI (opsionale)" fullWidth value={newAccessory.imei} onChange={(e) => setNewAccessory({ ...newAccessory, imei: e.target.value })} /></Grid>
