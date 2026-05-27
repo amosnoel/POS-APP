@@ -375,7 +375,16 @@ export async function swapProducts(product1Id, product2Id) {
 // ─── REQUESTS ─────────────────────────────────────────────────────────────────
 
 export async function getRequests() {
-  return throwOnError(await supabase.from("requests").select("*").order('"RequestID"'));
+  return throwOnError(
+    await supabase
+      .from("requests")
+      .select(`
+        *,
+        product1:products!Product1ID(ID, Name, IMEI, StoreID, stores(StoreName)),
+        product2:products!Product2ID(ID, Name, IMEI, StoreID, stores(StoreName))
+      `)
+      .order('"RequestID"', { ascending: false })
+  );
 }
 
 export async function createRequest({ admin_id, user_id, product1_id, product2_id }) {

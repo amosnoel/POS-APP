@@ -3,24 +3,46 @@ import { fmtDate } from "../lib/date";
 import {
   Table, TableHead, TableRow, TableCell, TableBody, IconButton,
   TableContainer, CircularProgress, Button, Snackbar, Alert,
-  Chip, Box, Card, CardContent,
+  Chip, Box, Card, CardContent, Typography,
 } from "@mui/material";
 import { Block, CheckCircle } from "@mui/icons-material";
-import { getRequests, getProducts, getUsers, updateRequest } from "../services/api";
+import { getRequests, getUsers, updateRequest } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 const STATUS_COLOR = { Approved: "success", Rejected: "error", Pending: "warning" };
+const STATUS_LABEL = { Approved: "Aprovuar", Rejected: "Refuzuar", Pending: "Në pritje" };
+
+function ProductCell({ product }) {
+  if (!product) return <Typography variant="body2" color="text.secondary">—</Typography>;
+  const imeiSuffix = product.IMEI ? product.IMEI.slice(-4) : null;
+  const store = product.stores?.StoreName ?? null;
+  return (
+    <Box>
+      <Typography variant="body2" fontWeight={500}>{product.Name || "—"}</Typography>
+      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 0.25 }}>
+        {imeiSuffix && (
+          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
+            ···{imeiSuffix}
+          </Typography>
+        )}
+        {store && (
+          <Typography variant="caption" color="primary.main">{store}</Typography>
+        )}
+      </Box>
+    </Box>
+  );
+}
 
 export default function Requests() {
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const [requests, setRequests] = useState([]);
-  const [products, setProducts] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   useEffect(() => {
-    Promise.all([getRequests(), getProducts(), getUsers()])
-      .then(([r, p, u]) => { setRequests(r); setProducts(p); setUsers(u); })
+    Promise.all([getRequests(), getUsers()])
+      .then(([r, u]) => { setRequests(r); setUsers(u); })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -36,7 +58,6 @@ export default function Requests() {
   };
 
   const userName = (id) => users.find((u) => u.ID === id)?.Name ?? "—";
-  const productName = (id) => products.find((p) => p.ID === id)?.Name ?? "—";
 
   return (
     <Box>
@@ -60,7 +81,7 @@ export default function Requests() {
                     <TableCell>Produkti 2</TableCell>
                     <TableCell>Statusi</TableCell>
                     <TableCell>Data</TableCell>
-                    <TableCell />
+                    {isAdmin && <TableCell />}
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -69,11 +90,11 @@ export default function Requests() {
                       <TableCell sx={{ color: "text.secondary" }}>#{req.RequestID}</TableCell>
                       <TableCell sx={{ fontWeight: 500 }}>{userName(req.AdminID)}</TableCell>
                       <TableCell>{userName(req.UserID)}</TableCell>
-                      <TableCell>{productName(req.Product1ID)}</TableCell>
-                      <TableCell>{productName(req.Product2ID)}</TableCell>
+                      <TableCell><ProductCell product={req.product1} /></TableCell>
+                      <TableCell><ProductCell product={req.product2} /></TableCell>
                       <TableCell>
                         <Chip
-                          label={req.Status}
+                          label={STATUS_LABEL[req.Status] ?? req.Status}
                           size="small"
                           color={STATUS_COLOR[req.Status] ?? "default"}
                           variant="outlined"
@@ -82,35 +103,37 @@ export default function Requests() {
                       <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
                         {req.RequestDate ? fmtDate(req.RequestDate) : "—"}
                       </TableCell>
-                      <TableCell align="right">
-                        {req.Status === "Pending" && (
-                          <Box sx={{ display: "flex", gap: 1 }}>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="error"
-                              startIcon={<Block fontSize="small" />}
-                              onClick={() => handleAction(req.RequestID, "Rejected")}
-                            >
-                              Refuzo
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="contained"
-                              color="success"
-                              startIcon={<CheckCircle fontSize="small" />}
-                              onClick={() => handleAction(req.RequestID, "Approved")}
-                            >
-                              Aprovo
-                            </Button>
-                          </Box>
-                        )}
-                      </TableCell>
+                      {isAdmin && (
+                        <TableCell align="right">
+                          {req.Status === "Pending" && (
+                            <Box sx={{ display: "flex", gap: 1 }}>
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="error"
+                                startIcon={<Block fontSize="small" />}
+                                onClick={() => handleAction(req.RequestID, "Rejected")}
+                              >
+                                Refuzo
+                              </Button>
+                              <Button
+                                size="small"
+                                variant="contained"
+                                color="success"
+                                startIcon={<CheckCircle fontSize="small" />}
+                                onClick={() => handleAction(req.RequestID, "Approved")}
+                              >
+                                Aprovo
+                              </Button>
+                            </Box>
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                   {requests.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={8} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                      <TableCell colSpan={isAdmin ? 8 : 7} align="center" sx={{ py: 4, color: "text.secondary" }}>
                         Nuk ka kërkesa.
                       </TableCell>
                     </TableRow>
