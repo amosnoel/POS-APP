@@ -202,6 +202,22 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
   const role = localStorage.getItem("role");
   const isAdmin = role?.toLowerCase() === "admin";
   const { mode, toggleColorMode } = useColorMode();
+  const isDark = mode === "dark";
+
+  // Keep browser chrome colour in sync with mode
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", isDark ? "#0f172a" : "#f1f5f9");
+  }, [isDark]);
+
+  const sb = {
+    bg:        isDark ? "#0f172a" : "#1e293b",
+    border:    isDark ? "#1e293b" : "#334155",
+    text:      "#fff",
+    textMuted: isDark ? "#64748b" : "#94a3b8",
+    hover:     isDark ? "#1e293b" : "#334155",
+    search:    isDark ? "#1e293b" : "#334155",
+  };
 
   const isActive = (path) =>
     path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
@@ -216,11 +232,11 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
             sx={{
               borderRadius: "10px",
               py: 1,
-              color: active ? "#fff" : "#94a3b8",
+              color: active ? "#fff" : sb.textMuted,
               bgcolor: active ? "#2563eb" : "transparent",
               "&:hover": {
-                bgcolor: active ? "#1d4ed8" : "#1e293b",
-                color: "#fff",
+                bgcolor: active ? "#1d4ed8" : sb.hover,
+                color: sb.text,
               },
               transition: "all 0.15s ease",
             }}
@@ -236,31 +252,31 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
     });
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", bgcolor: "#0f172a" }}>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", bgcolor: sb.bg }}>
       {/* Logo */}
-      <Box sx={{ px: 3, py: 2.5, borderBottom: "1px solid #1e293b" }}>
-        <Typography variant="h6" fontWeight={700} color="#fff" letterSpacing={0.5}>
+      <Box sx={{ px: 3, py: 2.5, borderBottom: `1px solid ${sb.border}` }}>
+        <Typography variant="h6" fontWeight={700} color={sb.text} letterSpacing={0.5}>
           POS App
         </Typography>
-        <Typography variant="caption" color="#475569">
+        <Typography variant="caption" color={sb.textMuted}>
           Point of Sale
         </Typography>
       </Box>
 
       {/* IMEI Search */}
-      <Box sx={{ px: 1.5, py: 1.5, borderBottom: "1px solid #1e293b" }}>
+      <Box sx={{ px: 1.5, py: 1.5, borderBottom: `1px solid ${sb.border}` }}>
         <Button
           fullWidth
           startIcon={<Search sx={{ fontSize: 16 }} />}
           onClick={onOpenSearch}
           sx={{
-            color: "#94a3b8",
+            color: sb.textMuted,
             justifyContent: "flex-start",
             borderRadius: "10px",
             fontSize: 13,
             py: 0.9,
-            border: "1px solid #1e293b",
-            "&:hover": { bgcolor: "#1e293b", color: "#fff", borderColor: "#1e293b" },
+            border: `1px solid ${sb.border}`,
+            "&:hover": { bgcolor: sb.hover, color: sb.text, borderColor: sb.hover },
           }}
         >
           Kërko IMEI...
@@ -274,7 +290,7 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
         {isAdmin && (
           <>
             <Box sx={{ px: 3, pt: 2, pb: 1 }}>
-              <Typography variant="caption" color="#475569" fontWeight={600} textTransform="uppercase" letterSpacing={1}>
+              <Typography variant="caption" color={sb.textMuted} fontWeight={600} textTransform="uppercase" letterSpacing={1}>
                 Admin
               </Typography>
             </Box>
@@ -284,24 +300,24 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
       </List>
 
       {/* User + logout */}
-      <Box sx={{ p: 2, borderTop: "1px solid #1e293b" }}>
+      <Box sx={{ p: 2, borderTop: `1px solid ${sb.border}` }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
           <Avatar sx={{ bgcolor: "#2563eb", width: 34, height: 34, fontSize: 14, fontWeight: 700 }}>
             {name?.[0]?.toUpperCase()}
           </Avatar>
           <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography variant="body2" fontWeight={600} color="#f1f5f9" noWrap>
+            <Typography variant="body2" fontWeight={600} color={sb.text} noWrap>
               {name}
             </Typography>
-            <Typography variant="caption" color="#64748b" textTransform="capitalize">
+            <Typography variant="caption" color={sb.textMuted} textTransform="capitalize">
               {role}
             </Typography>
           </Box>
-          <Tooltip title={mode === "dark" ? "Modaliteti i ditës" : "Modaliteti i natës"}>
+          <Tooltip title={isDark ? "Modaliteti i ditës" : "Modaliteti i natës"}>
             <IconButton
               size="small"
               onClick={toggleColorMode}
-              sx={{ color: "#94a3b8", "&:hover": { color: "#fff", bgcolor: "#1e293b" } }}
+              sx={{ color: sb.textMuted, "&:hover": { color: sb.text, bgcolor: sb.hover } }}
             >
               {mode === "dark" ? <LightMode fontSize="small" /> : <DarkMode fontSize="small" />}
             </IconButton>
