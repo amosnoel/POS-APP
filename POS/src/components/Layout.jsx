@@ -27,7 +27,6 @@ const NAV_ITEMS = [
   { label: "Produktet", path: "/products", icon: <Inventory2 fontSize="small" /> },
   { label: "Kërkesat", path: "/requests", icon: <SwapHoriz fontSize="small" /> },
   { label: "Turni", path: "/turn", icon: <LockClock fontSize="small" /> },
-  { label: "Lëvizje Stoku", path: "/stockmove", icon: <CurrencyExchange fontSize="small" /> },
   { label: "Servis", path: "/service", icon: <Build fontSize="small" /> },
   { label: "Bonuset", path: "/bonuses", icon: <EmojiEvents fontSize="small" /> },
   { label: "Kthimet", path: "/returns", icon: <Undo fontSize="small" /> },
