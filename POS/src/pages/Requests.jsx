@@ -6,7 +6,8 @@ import {
   Chip, Box, Card, CardContent, Typography,
 } from "@mui/material";
 import { Block, CheckCircle } from "@mui/icons-material";
-import { getRequests, getUsers, updateRequest } from "../services/api";
+import { getRequests, getUsers, getStores, updateRequest } from "../services/api";
+import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
 
 const STATUS_COLOR = { Approved: "success", Rejected: "error", Pending: "warning" };
@@ -15,7 +16,7 @@ const STATUS_LABEL = { Approved: "Aprovuar", Rejected: "Refuzuar", Pending: "Në
 function ProductCell({ product }) {
   if (!product) return <Typography variant="body2" color="text.secondary">—</Typography>;
   const imeiSuffix = product.IMEI ? product.IMEI.slice(-4) : null;
-  const store = product.stores?.StoreName ?? null;
+  const store = product.storeName ?? null;
   return (
     <Box>
       <Typography variant="body2" fontWeight={500}>{product.Name || "—"}</Typography>
@@ -41,8 +42,30 @@ export default function Requests() {
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   useEffect(() => {
-    Promise.all([getRequests(), getUsers()])
-      .then(([r, u]) => { setRequests(r); setUsers(u); })
+    Promise.all([getRequests(), getUsers(), getStores()])
+      .then(async ([r, u, s]) => {
+        setUsers(u);
+
+        // Collect all product IDs referenced by requests
+        const ids = [...new Set(r.flatMap((req) => [req.Product1ID, req.Product2ID].filter(Boolean)))];
+        let productMap = {};
+        if (ids.length > 0) {
+          const { data: prods } = await supabase
+            .from("products")
+            .select('"ID","Name","IMEI","StoreID"')
+            .in('"ID"', ids);
+          const storeMap = Object.fromEntries(s.map((st) => [st.StoreID, st.StoreName]));
+          for (const p of prods ?? []) {
+            productMap[p.ID] = { ...p, storeName: storeMap[p.StoreID] ?? null };
+          }
+        }
+
+        setRequests(r.map((req) => ({
+          ...req,
+          product1: productMap[req.Product1ID] ?? null,
+          product2: productMap[req.Product2ID] ?? null,
+        })));
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
