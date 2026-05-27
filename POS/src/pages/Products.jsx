@@ -5,7 +5,10 @@ import {
   DialogContent, FormControl, InputLabel, Select, MenuItem, DialogActions,
   Box, Card, CardContent, Chip, Snackbar, Alert, TextField,
 } from "@mui/material";
-import { ChangeCircle, Download } from "@mui/icons-material";
+import { ChangeCircle, Download, PictureAsPdf } from "@mui/icons-material";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { fmtDate } from "../lib/date";
 import { getProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
@@ -76,6 +79,79 @@ export default function ProductsPage() {
     }
   };
 
+  const handleDownloadStockPdf = () => {
+    const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
+    const allProducts = isAdmin
+      ? products
+      : products.filter((p) => String(p.StoreID) === String(myStoreId));
+
+    const phones = allProducts.filter(isPhone);
+    const accs   = allProducts.filter((p) => !isPhone(p));
+
+    const groupBy = (list, keyFn, extra) => {
+      const map = {};
+      for (const p of list) {
+        const k = keyFn(p);
+        if (!map[k]) map[k] = { ...p, count: 0, colors: new Set(), stores: new Set() };
+        map[k].count++;
+        if (p.Color) map[k].colors.add(p.Color);
+        if (p.stores?.StoreName) map[k].stores.add(p.stores.StoreName);
+      }
+      return Object.values(map)
+        .sort((a, b) => (a.Name || "").localeCompare(b.Name || ""))
+        .map(extra);
+    };
+
+    const phoneRows = groupBy(
+      phones,
+      (p) => `${p.Name}||${p.Storage || ""}`,
+      (g) => [g.Name || "—", g.Storage || "—", g.count, [...g.colors].join(", ") || "—", parseFloat(g.SalePrice || g.Price || 0).toFixed(2), g.Currency || "EUR", [...g.stores].join(", ") || "—"]
+    );
+
+    const accRows = groupBy(
+      accs,
+      (p) => `${p.Name}||${p.Color || ""}`,
+      (g) => [g.Name || "—", g.Color || "—", g.count, parseFloat(g.SalePrice || g.Price || 0).toFixed(2), g.Currency || "EUR", [...g.stores].join(", ") || "—"]
+    );
+
+    const doc = new jsPDF();
+    doc.setFontSize(16); doc.setFont("helvetica", "bold");
+    doc.text("Stoku Aktual", 14, 18);
+    doc.setFontSize(10); doc.setFont("helvetica", "normal");
+    doc.text(`Data: ${fmtDate(new Date().toISOString())}`, 14, 25);
+    doc.text(`Gjithsej: ${phones.length} telefona, ${accs.length} aksesorë`, 14, 31);
+
+    let y = 37;
+    if (phoneRows.length > 0) {
+      doc.setFontSize(10); doc.setFont("helvetica", "bold");
+      doc.text("Telefona", 14, y); y += 2;
+      autoTable(doc, {
+        startY: y,
+        head: [["Modeli", "Kapaciteti", "Sasia", "Ngjyrat", "Çmimi Shitje", "Monedha", "Dyqani"]],
+        body: phoneRows,
+        styles: { fontSize: 8 },
+        headStyles: { fillColor: [37, 99, 235] },
+        margin: { left: 14, right: 14 },
+      });
+      y = doc.lastAutoTable.finalY + 8;
+    }
+
+    if (accRows.length > 0) {
+      doc.setFontSize(10); doc.setFont("helvetica", "bold");
+      doc.text("Aksesorë", 14, y); y += 2;
+      autoTable(doc, {
+        startY: y,
+        head: [["Emri", "Ngjyra", "Sasia", "Çmimi Shitje", "Monedha", "Dyqani"]],
+        body: accRows,
+        styles: { fontSize: 8 },
+        headStyles: { fillColor: [16, 150, 72] },
+        margin: { left: 14, right: 14 },
+      });
+    }
+
+    doc.save(`stoku_${fmtDate(new Date().toISOString()).replace(/\//g, "-")}.pdf`);
+  };
+
   // Unique brands from phone_models
   const brands = [...new Set(phoneModels.map((m) => m.brand))].sort();
 
@@ -107,7 +183,10 @@ export default function ProductsPage() {
         subtitle={`${totalVisible} produkte${anyFilterActive ? " (filtruara)" : " gjithsej"}`}
       >
         <Button variant="outlined" startIcon={<Download />} onClick={handleDownloadStock}>
-          Shkarko Stokun
+          Excel
+        </Button>
+        <Button variant="outlined" color="error" startIcon={<PictureAsPdf />} onClick={handleDownloadStockPdf}>
+          PDF
         </Button>
       </PageHeader>
 
