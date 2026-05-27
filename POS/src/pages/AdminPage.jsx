@@ -26,7 +26,7 @@ function StatCard({ icon, label, value, color, loading }) {
         {loading ? (
           <CircularProgress size={22} />
         ) : (
-          <Typography variant="h4" fontWeight={700}>
+          <Typography fontWeight={700} noWrap sx={{ fontSize: "clamp(1.25rem, 2.2vw, 1.75rem)", lineHeight: 1.2 }}>
             {value}
           </Typography>
         )}
@@ -219,19 +219,19 @@ export default function AdminHome() {
       </Box>
 
       <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap", mb: 3 }}>
-        <Box sx={{ flex: "1 1 180px" }}>
+        <Box sx={{ flex: "1 1 200px" }}>
           <StatCard icon={<EuroSymbol />} label="Gjendja EUR" value={`€ ${stats.eur}`} color="#2563eb" loading={loading} />
         </Box>
-        <Box sx={{ flex: "1 1 180px" }}>
+        <Box sx={{ flex: "1 1 200px" }}>
           <StatCard icon={<AccountBalance />} label="Gjendja ALL" value={`${stats.all} L`} color="#7c3aed" loading={loading} />
         </Box>
-        <Box sx={{ flex: "1 1 180px" }}>
+        <Box sx={{ flex: "1 1 200px" }}>
           <StatCard icon={<Inventory2Outlined />} label="Produktet" value={stats.products} color="#0891b2" loading={loading} />
         </Box>
-        <Box sx={{ flex: "1 1 180px" }}>
+        <Box sx={{ flex: "1 1 200px" }}>
           <StatCard icon={<ShoppingCart />} label="Porositë" value={stats.orders} color="#16a34a" loading={loading} />
         </Box>
-        <Box sx={{ flex: "1 1 180px" }}>
+        <Box sx={{ flex: "1 1 200px" }}>
           <StatCard
             icon={<TrendingUp />}
             label="Fitimi Bruto EUR"
