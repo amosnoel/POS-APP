@@ -53,18 +53,25 @@ export default function CreateOrder() {
   const showSnackbar = (msg, severity = "info") => setSnackbar({ open: true, message: msg, severity });
 
   const handleSaveNewClient = async () => {
-    if (!newClientName.trim()) return;
+    const name = newClientName.trim();
+    if (!name) return;
     setSavingClient(true);
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from("customers")
-      .insert({ Name: newClientName.trim(), Phone: newClientPhone.trim() || null })
-      .select()
-      .single();
+      .insert({ Name: name, Phone: newClientPhone.trim() || null });
+    if (error) {
+      setSavingClient(false);
+      showSnackbar("Gabim gjatë shtimit të klientit.", "error");
+      return;
+    }
+    // Reload full customer list so we get the new ID
+    const { data: all } = await supabase.from("customers").select("*").order('"ID"');
     setSavingClient(false);
-    if (error) { showSnackbar("Gabim gjatë shtimit të klientit.", "error"); return; }
-    setCustomers((prev) => [...prev, data]);
-    setSelectedCustomerId(data.ID);
-    setClientName(data.Name);
+    const updated = all ?? [];
+    setCustomers(updated);
+    const created = [...updated].reverse().find((c) => c.Name === name);
+    if (created) setSelectedCustomerId(created.ID);
+    setClientName(name);
     setNewClientOpen(false);
     setNewClientName("");
     setNewClientPhone("");
