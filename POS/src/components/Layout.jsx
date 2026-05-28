@@ -55,17 +55,19 @@ function IMEISearchDialog({ open, onClose }) {
     setLoading(true);
     setResults(null);
     try {
-      const [stock, sold, service, supply] = await Promise.all([
+      const [stock, sold, service, supply, clientSvc] = await Promise.all([
         supabase.from("products").select("*").ilike('"IMEI"', `%${q}%`),
         supabase.from("order_item").select('*, orders("ID","ClientName","OrderDate","Status")').ilike('"IMEI"', `%${q}%`),
         supabase.from("service").select("*").ilike('"IMEI"', `%${q}%`),
         supabase.from("supply_products").select('*, supply("ID","SupplierName","Date")').ilike('"IMEI"', `%${q}%`),
+        supabase.from("client_service").select("*").ilike('"IMEI"', `%${q}%`),
       ]);
       setResults({
         stock: stock.data ?? [],
         sold: sold.data ?? [],
         service: service.data ?? [],
         supply: supply.data ?? [],
+        clientSvc: clientSvc.data ?? [],
       });
     } catch (e) {
       console.error(e);
@@ -81,7 +83,7 @@ function IMEISearchDialog({ open, onClose }) {
   };
 
   const total = results
-    ? results.stock.length + results.sold.length + results.service.length + results.supply.length
+    ? results.stock.length + results.sold.length + results.service.length + results.supply.length + results.clientSvc.length
     : 0;
 
   return (
@@ -182,6 +184,24 @@ function IMEISearchDialog({ open, onClose }) {
                     <Typography variant="caption" color="text.secondary">
                       Furnizues: {sp.supply?.SupplierName} ·{" "}
                       {sp.supply?.Date ? fmtDate(sp.supply.Date) : ""}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            )}
+
+            {results.clientSvc.length > 0 && (
+              <Box mb={2}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+                  <MiscellaneousServices fontSize="small" color="info" />
+                  <Typography fontWeight={700} fontSize={14}>Shërbime Klientësh</Typography>
+                  <Chip label={results.clientSvc.length} size="small" color="info" />
+                </Box>
+                {results.clientSvc.map((s, i) => (
+                  <Box key={i} sx={{ p: 1.5, bgcolor: "background.default", borderRadius: 2, mb: 0.5 }}>
+                    <Typography fontWeight={600} fontSize={13}>{s.ClientName} — {s.DeviceName}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      IMEI: {s.IMEI} · {s.Problem || "—"} · {s.Status}
                     </Typography>
                   </Box>
                 ))}
