@@ -118,6 +118,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(false);
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
 
   const handleToggle = async () => {
     if (open) { setOpen(false); return; }
@@ -274,7 +275,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
                   <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shërbime.</Typography>
                 ) : (
                   <Table size="small">
-                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell><TableCell align="right">Fitim</TableCell></TableRow></TableHead>
+                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell>{isAdmin && <TableCell align="right">Fitim</TableCell>}</TableRow></TableHead>
                     <TableBody>
                       {(details.services ?? []).map((svc, i) => {
                         const price = parseFloat(svc.Price) || 0;
@@ -291,9 +292,11 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
                             <TableCell align="right" sx={{ fontWeight: 600, color: "success.main", whiteSpace: "nowrap" }}>
                               {price.toFixed(2)} {svc.Currency}
                             </TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, color: margin !== null && margin >= 0 ? "success.main" : "error.main" }}>
-                              {margin !== null ? `${margin >= 0 ? "+" : ""}€${margin.toFixed(2)}` : "—"}
-                            </TableCell>
+                            {isAdmin && (
+                              <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, color: margin !== null && margin >= 0 ? "success.main" : "error.main" }}>
+                                {margin !== null ? `${margin >= 0 ? "+" : ""}€${margin.toFixed(2)}` : "—"}
+                              </TableCell>
+                            )}
                           </TableRow>
                         );
                       })}
@@ -308,7 +311,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
               const total = orderProfit !== null || serviceProfit !== null
                 ? (orderProfit ?? 0) + (serviceProfit ?? 0)
                 : null;
-              return total !== null && (
+              return isAdmin && total !== null && (
                 <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap", bgcolor: total >= 0 ? "#f0fdf4" : "#fff7f7" }}>
                   <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">Marzhi i Fitimit</Typography>
                   <Typography fontWeight={700} fontSize={15} color={total >= 0 ? "success.main" : "error.main"}>
@@ -341,6 +344,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
 
 // Admin card for one live open turn — auto-refreshes via parent polling
 const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
+  const isAdmin = true;
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -454,7 +458,7 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
                   <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shërbime.</Typography>
                 ) : (
                   <Table size="small">
-                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell><TableCell align="right">Fitim</TableCell></TableRow></TableHead>
+                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell>{isAdmin && <TableCell align="right">Fitim</TableCell>}</TableRow></TableHead>
                     <TableBody>
                       {(details.services ?? []).map((svc, i) => {
                         const price = parseFloat(svc.Price) || 0;
@@ -471,9 +475,11 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
                             <TableCell align="right" sx={{ fontWeight: 600, color: "success.main", whiteSpace: "nowrap" }}>
                               {price.toFixed(2)} {svc.Currency}
                             </TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, color: margin !== null && margin >= 0 ? "success.main" : "error.main" }}>
-                              {margin !== null ? `${margin >= 0 ? "+" : ""}€${margin.toFixed(2)}` : "—"}
-                            </TableCell>
+                            {isAdmin && (
+                              <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, color: margin !== null && margin >= 0 ? "success.main" : "error.main" }}>
+                                {margin !== null ? `${margin >= 0 ? "+" : ""}€${margin.toFixed(2)}` : "—"}
+                              </TableCell>
+                            )}
                           </TableRow>
                         );
                       })}
