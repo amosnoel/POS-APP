@@ -68,7 +68,7 @@ export async function loginUser(username, password) {
 export async function getStores() {
   const [storesRes, { data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
     supabase.from("stores").select("*").order('"StoreID"'),
-    supabase.from("orders").select('"StoreID","AmountPaid","Currency"').eq('"Status"', "Paid"),
+    supabase.from("orders").select('"StoreID","AmountPaid","Currency"').neq('"Status"', "Unpaid"),
     supabase.from("supply").select('"StoreID","AmountPaid","SupplyCurrency"'),
     supabase.from("expenses").select('"StoreID","Amount","Currency"'),
     supabase.from("returns").select('"StoreID","RefundAmount","Currency"'),
@@ -121,7 +121,7 @@ export async function deleteStore(storeId) {
 
 export async function getTotalBalance() {
   const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
-    supabase.from("orders").select('"AmountPaid"').eq('"Status"', "Paid").eq('"Currency"', "EUR"),
+    supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "EUR"),
     supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "EUR"),
     supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR"),
     supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "EUR"),
@@ -132,7 +132,7 @@ export async function getTotalBalance() {
 
 export async function getTotalALLBalance() {
   const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
-    supabase.from("orders").select('"AmountPaid"').eq('"Status"', "Paid").eq('"Currency"', "ALL"),
+    supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "ALL"),
     supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "ALL"),
     supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL"),
     supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "ALL"),
