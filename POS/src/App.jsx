@@ -20,6 +20,7 @@ import ProductsTable from "./pages/StockChange";
 import PhoneModels from "./pages/PhoneModels";
 import ExpensesPage from "./pages/Expenses";
 import ServicePage from "./pages/Service";
+import ClientServicePage from "./pages/ClientService";
 import AnalyticsPage from "./pages/Analytics";
 import CustomersPage from "./pages/Customers";
 import AuditLogPage from "./pages/AuditLog";
@@ -258,6 +259,7 @@ function App() {
             <Route path="/models" element={<ProtectedRoute><PhoneModels /></ProtectedRoute>} />
             <Route path="/expenses" element={<AdminRoute><ExpensesPage /></AdminRoute>} />
             <Route path="/service" element={<ProtectedRoute><ServicePage /></ProtectedRoute>} />
+            <Route path="/client-service" element={<ProtectedRoute><ClientServicePage /></ProtectedRoute>} />
             <Route path="/analytics" element={<AdminRoute><AnalyticsPage /></AdminRoute>} />
             <Route path="/reports" element={<AdminRoute><ReportsPage /></AdminRoute>} />
             <Route path="/customers" element={<AdminRoute><CustomersPage /></AdminRoute>} />

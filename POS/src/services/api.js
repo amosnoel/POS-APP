@@ -900,6 +900,81 @@ export async function returnFromService(serviceId) {
   if (se) throw new Error(se.message);
 }
 
+// ─── CLIENT SERVICE ORDERS ────────────────────────────────────────────────────
+
+export async function getClientServiceOrders(storeId) {
+  let q = supabase.from("client_service").select("*").order('"CreatedAt"', { ascending: false });
+  if (storeId) q = q.eq('"StoreID"', storeId);
+  return throwOnError(await q);
+}
+
+export async function createClientServiceOrder({ clientName, deviceName, imei, problem, cost, costCurrency, price, currency, notes, storeId }) {
+  const record = throwOnError(
+    await supabase.from("client_service").insert({
+      ClientName:   clientName,
+      DeviceName:   deviceName,
+      IMEI:         imei || null,
+      Problem:      problem || null,
+      Cost:         parseFloat(cost) || 0,
+      CostCurrency: costCurrency || "EUR",
+      Price:        parseFloat(price) || 0,
+      Currency:     currency || "EUR",
+      Notes:        notes || null,
+      StoreID:      storeId,
+      Status:       "pending",
+      CreatedAt:    new Date().toISOString(),
+    }).select().single()
+  );
+  logAudit("create_client_service", "client_service", record.ID, { clientName, deviceName });
+  return record;
+}
+
+export async function updateClientServiceStatus(id, status) {
+  return throwOnError(
+    await supabase.from("client_service").update({ Status: status }).eq('"ID"', id).select().single()
+  );
+}
+
+export async function payClientServiceOrder(id, turnId) {
+  const record = throwOnError(
+    await supabase.from("client_service").select("*").eq('"ID"', id).single()
+  );
+
+  throwOnError(
+    await supabase.from("client_service").update({
+      Status:  "paid",
+      TurnID:  turnId ? parseInt(turnId) : null,
+      PaidAt:  new Date().toISOString(),
+    }).eq('"ID"', id)
+  );
+
+  if (turnId) {
+    const turn = throwOnError(
+      await supabase.from("sales_turns").select('"Balance","ALL_Balance"').eq('"TurnID"', turnId).single()
+    );
+    const price = parseFloat(record.Price) || 0;
+    const isEur = record.Currency === "EUR";
+    const { error } = await supabase.from("sales_turns").update({
+      Balance:     isEur  ? (parseFloat(turn.Balance     || 0) + price).toFixed(2) : turn.Balance,
+      ALL_Balance: !isEur ? (parseFloat(turn.ALL_Balance || 0) + price).toFixed(2) : turn.ALL_Balance,
+    }).eq('"TurnID"', turnId);
+    if (error) throw new Error(error.message);
+  }
+
+  logAudit("pay_client_service", "client_service", id, { turnId, price: record.Price });
+}
+
+export async function getTurnClientServices(turnId) {
+  return throwOnError(
+    await supabase.from("client_service").select("*").eq('"TurnID"', turnId)
+  );
+}
+
+export async function deleteClientServiceOrder(id) {
+  const { error } = await supabase.from("client_service").delete().eq('"ID"', id);
+  if (error) throw new Error(error.message);
+}
+
 // ─── PHONE MODELS ─────────────────────────────────────────────────────────────
 
 export async function getStoresList() {

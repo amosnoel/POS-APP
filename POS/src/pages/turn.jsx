@@ -7,7 +7,7 @@ import {
   DialogActions, DialogContent, FormControl, InputLabel, Select, MenuItem,
 } from "@mui/material";
 import {
-  LockOpen, Lock, ShoppingCart, LocalShipping,
+  LockOpen, Lock, ShoppingCart, LocalShipping, Build,
   ExpandMore, ExpandLess, PictureAsPdf, Refresh, Add,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
@@ -16,7 +16,7 @@ import autoTable from "jspdf-autotable";
 import {
   getOpenStoreTurn, getOrOpenStoreTurn, closeStoreTurn,
   getStoreTurns, getAllOpenTurns, getAllTurnsAdmin,
-  getTurnSales, getTurnSupplies, getUsers, getStoresList,
+  getTurnSales, getTurnSupplies, getTurnClientServices, getUsers, getStoresList,
   getEurToAllRate,
 } from "../services/api";
 import PageHeader from "../components/PageHeader";
@@ -113,9 +113,9 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
     if (details) return;
     setLoading(true);
     try {
-      const [o, s] = await Promise.all([getTurnSales(turn.TurnID), getTurnSupplies(turn.TurnID)]);
-      setDetails({ orders: o, supplies: s });
-    } catch { setDetails({ orders: [], supplies: [] }); }
+      const [o, s, svc] = await Promise.all([getTurnSales(turn.TurnID), getTurnSupplies(turn.TurnID), getTurnClientServices(turn.TurnID)]);
+      setDetails({ orders: o, supplies: s, services: svc });
+    } catch { setDetails({ orders: [], supplies: [], services: [] }); }
     finally { setLoading(false); }
   };
 
@@ -196,7 +196,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
                 </Box>
                 <OrderItemsTable orders={details.orders} rate={rate} />
               </Box>
-              <Box sx={{ flex: "1 1 220px" }}>
+              <Box sx={{ flex: "1 1 220px", borderRight: "1px solid", borderColor: "divider" }}>
                 <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
                   <LocalShipping fontSize="small" color="error" />
                   <Typography fontWeight={600} fontSize={13}>Blerjet ({details.supplies.length})</Typography>
@@ -211,6 +211,32 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
                         <TableRow key={i}>
                           <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName || "—"}</TableCell>
                           <TableCell align="right" sx={{ fontWeight: 600, color: "error.main" }}>-{s.SupplyValue} {s.SupplyCurrency}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </Box>
+              <Box sx={{ flex: "1 1 220px" }}>
+                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
+                  <Build fontSize="small" color="warning" />
+                  <Typography fontWeight={600} fontSize={13}>Shërbime ({(details.services ?? []).length})</Typography>
+                </Box>
+                {(details.services ?? []).length === 0 ? (
+                  <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shërbime.</Typography>
+                ) : (
+                  <Table size="small">
+                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell></TableRow></TableHead>
+                    <TableBody>
+                      {(details.services ?? []).map((svc, i) => (
+                        <TableRow key={i}>
+                          <TableCell>
+                            <Typography variant="body2" fontWeight={500}>{svc.ClientName}</Typography>
+                            <Typography variant="caption" color="text.secondary">{svc.DeviceName}</Typography>
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
+                            {parseFloat(svc.Price || 0).toFixed(2)} {svc.Currency}
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -258,9 +284,9 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
   const loadDetails = async () => {
     setDetailLoading(true);
     try {
-      const [o, s] = await Promise.all([getTurnSales(turn.TurnID), getTurnSupplies(turn.TurnID)]);
-      setDetails({ orders: o, supplies: s });
-    } catch { setDetails({ orders: [], supplies: [] }); }
+      const [o, s, svc] = await Promise.all([getTurnSales(turn.TurnID), getTurnSupplies(turn.TurnID), getTurnClientServices(turn.TurnID)]);
+      setDetails({ orders: o, supplies: s, services: svc });
+    } catch { setDetails({ orders: [], supplies: [], services: [] }); }
     finally { setDetailLoading(false); }
   };
 
@@ -331,7 +357,7 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
                 </Box>
                 <OrderItemsTable orders={details.orders} rate={rate} />
               </Box>
-              <Box sx={{ flex: "1 1 220px" }}>
+              <Box sx={{ flex: "1 1 220px", borderRight: "1px solid", borderColor: "divider" }}>
                 <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
                   <LocalShipping fontSize="small" color="error" />
                   <Typography fontWeight={600} fontSize={13}>Blerjet ({details.supplies.length})</Typography>
@@ -346,6 +372,32 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
                         <TableRow key={i}>
                           <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName || "—"}</TableCell>
                           <TableCell align="right" sx={{ fontWeight: 600, color: "error.main" }}>-{s.SupplyValue} {s.SupplyCurrency}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </Box>
+              <Box sx={{ flex: "1 1 220px" }}>
+                <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
+                  <Build fontSize="small" color="warning" />
+                  <Typography fontWeight={600} fontSize={13}>Shërbime ({(details.services ?? []).length})</Typography>
+                </Box>
+                {(details.services ?? []).length === 0 ? (
+                  <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shërbime.</Typography>
+                ) : (
+                  <Table size="small">
+                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell></TableRow></TableHead>
+                    <TableBody>
+                      {(details.services ?? []).map((svc, i) => (
+                        <TableRow key={i}>
+                          <TableCell>
+                            <Typography variant="body2" fontWeight={500}>{svc.ClientName}</Typography>
+                            <Typography variant="caption" color="text.secondary">{svc.DeviceName}</Typography>
+                          </TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
+                            {parseFloat(svc.Price || 0).toFixed(2)} {svc.Currency}
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -387,6 +439,7 @@ const TurnPage = () => {
   const [allTurns,   setAllTurns]   = useState([]);
   const [orders,     setOrders]     = useState([]);
   const [supplies,   setSupplies]   = useState([]);
+  const [services,   setServices]   = useState([]);
   const [opening,    setOpening]    = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [closingTurn,  setClosingTurn]  = useState(false);
@@ -413,12 +466,14 @@ const TurnPage = () => {
     const turn = await getOpenStoreTurn(storeId);
     setTurnData(turn);
     if (turn) {
-      const [o, s] = await Promise.all([getTurnSales(turn.TurnID), getTurnSupplies(turn.TurnID)]);
+      const [o, s, svc] = await Promise.all([getTurnSales(turn.TurnID), getTurnSupplies(turn.TurnID), getTurnClientServices(turn.TurnID)]);
       setOrders(o);
       setSupplies(s);
+      setServices(svc);
     } else {
       setOrders([]);
       setSupplies([]);
+      setServices([]);
     }
   }, [storeId]);
 
@@ -697,6 +752,7 @@ const TurnPage = () => {
               <Box sx={{ maxHeight: 320, overflowY: "auto" }}>
                 {supplies.length === 0 ? (
                   <Typography color="text.secondary" sx={{ p: 3 }}>Nuk ka blerje.</Typography>
+
                 ) : supplies.map((supply, i) => (
                   <Box key={i} sx={{ px: 3, py: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
                     <Box sx={{ display: "flex", justifyContent: "space-between" }}>
@@ -706,6 +762,27 @@ const TurnPage = () => {
                     <Typography variant="caption" color="text.secondary">
                       {supply.Products?.join(", ") || "Pa produkte"}
                     </Typography>
+                  </Box>
+                ))}
+              </Box>
+            </CardContent>
+          </Card>
+          <Card sx={{ flex: "1 1 300px" }}>
+            <CardContent sx={{ p: 0 }}>
+              <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid", borderColor: "divider" }}>
+                <Build fontSize="small" color="warning" />
+                <Typography fontWeight={600}>Shërbime ({services.length})</Typography>
+              </Box>
+              <Box sx={{ maxHeight: 320, overflowY: "auto" }}>
+                {services.length === 0 ? (
+                  <Typography color="text.secondary" sx={{ p: 3 }}>Nuk ka shërbime.</Typography>
+                ) : services.map((svc, i) => (
+                  <Box key={i} sx={{ px: 3, py: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
+                    <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+                      <Typography fontWeight={600}>{svc.ClientName}</Typography>
+                      <Typography fontWeight={600} color="success.main">{parseFloat(svc.Price || 0).toFixed(2)} {svc.Currency}</Typography>
+                    </Box>
+                    <Typography variant="caption" color="text.secondary">{svc.DeviceName}</Typography>
                   </Box>
                 ))}
               </Box>
