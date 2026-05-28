@@ -122,22 +122,32 @@ export default function OrderDetail() {
     doc.setFontSize(16);
     doc.text("Kushtet e Garancisë", 105, 20, { align: "center" });
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(11);
+    doc.setFontSize(10);
     const warrantyTexts = [
       "Përpara përdorimit të produktit që keni blerë, lexoni me kujdes manualin/udhëzimet e prodhuesit dhe më pas veproni në përputhje me rregullat e përcaktuara për të përfituar rezultatet maksimale te pajisjes tuaj si dhe përdorim te sigurt.",
       "Periudha e Garancisë fillon nga data e blerjes dhe përfundon në afatin e shprehur në Fletën e Garancisë.",
       "Garancia hyn ne fuqi vetëm per produktet qe shiten nga dyqani, duke paraqitur fletën e garancisë.",
       "Garancia mbulohet sipas kushteve me poshtë:",
-      "Garancia mbulon riparimin ( kthimin në gjendje pune) falas të produkteve të shitura nga 3V Fejzo Mobile Shop.",
-      "Produkti dorëzohet pranë dyqanit brenda periudhës së Garancisë. Sherbimi i garancise kryhet vetëm kur klienti paraqet fletën e garancise dhe produktin.",
-      "Per cdo produkt telefon apo pajisje elektronike, malli nuk kthehet mbrapsht.",
+      "Garancia mbulon riparimin (kthimin në gjendje pune) falas të produkteve të shitura nga 3V Fejzo Mobile Shop.",
+      "Produkti dorëzohet pranë dyqanit brenda periudhës së Garancisë. Shërbimi i garancisë kryhet vetëm kur klienti paraqet fletën e garancisë dhe produktin.",
+      "Për çdo produkt telefon apo pajisje elektronike, malli nuk kthehet mbrapsht.",
       "Sigurohuni që të keni bërë backup të të dhënave. 3V Fejzo Mobile Shop nuk mban përgjegjësi për humbjen e të dhënave tuaja.",
     ];
-    let yPos = 40;
-    warrantyTexts.forEach((p) => { doc.text(p, 10, yPos, { maxWidth: 190 }); yPos += 10; });
+    const lineH = 5;
+    const gap = 4;
+    let yPos = 36;
+    warrantyTexts.forEach((p, idx) => {
+      const lines = doc.splitTextToSize(p, 190);
+      doc.text(lines, 10, yPos);
+      yPos += lines.length * lineH + gap;
+    });
+    yPos = Math.max(yPos, 240);
+    doc.line(10, yPos, 90, yPos);
+    doc.line(120, yPos, 200, yPos);
+    yPos += 5;
     doc.setFont("helvetica", "bold");
-    doc.text("3V Fejzo Mobile Shop", 10, 280);
-    doc.text("Klienti", 190, 280, { align: "right" });
+    doc.text("3V Fejzo Mobile Shop", 10, yPos);
+    doc.text("Klienti", 200, yPos, { align: "right" });
 
     doc.autoPrint();
     window.open(doc.output("bloburl"), "_blank");
