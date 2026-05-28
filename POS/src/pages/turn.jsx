@@ -238,19 +238,29 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
                   <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shërbime.</Typography>
                 ) : (
                   <Table size="small">
-                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell></TableRow></TableHead>
+                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell><TableCell align="right">Fitim</TableCell></TableRow></TableHead>
                     <TableBody>
-                      {(details.services ?? []).map((svc, i) => (
-                        <TableRow key={i}>
-                          <TableCell>
-                            <Typography variant="body2" fontWeight={500}>{svc.ClientName}</Typography>
-                            <Typography variant="caption" color="text.secondary">{svc.DeviceName}</Typography>
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
-                            {parseFloat(svc.Price || 0).toFixed(2)} {svc.Currency}
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                      {(details.services ?? []).map((svc, i) => {
+                        const price = parseFloat(svc.Price) || 0;
+                        const cost  = parseFloat(svc.Cost)  || 0;
+                        const priceEur = svc.Currency     === "ALL" && rate ? price / rate : price;
+                        const costEur  = svc.CostCurrency === "ALL" && rate ? cost  / rate : cost;
+                        const margin   = rate ? priceEur - costEur : null;
+                        return (
+                          <TableRow key={i}>
+                            <TableCell>
+                              <Typography variant="body2" fontWeight={500}>{svc.ClientName}</Typography>
+                              <Typography variant="caption" color="text.secondary">{svc.DeviceName}</Typography>
+                            </TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
+                              {price.toFixed(2)} {svc.Currency}
+                            </TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, color: margin !== null && margin >= 0 ? "success.main" : "error.main" }}>
+                              {margin !== null ? `${margin >= 0 ? "+" : ""}€${margin.toFixed(2)}` : "—"}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 )}
@@ -408,19 +418,29 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
                   <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shërbime.</Typography>
                 ) : (
                   <Table size="small">
-                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell></TableRow></TableHead>
+                    <TableHead><TableRow><TableCell>Klienti / Pajisja</TableCell><TableCell align="right">Çmimi</TableCell><TableCell align="right">Fitim</TableCell></TableRow></TableHead>
                     <TableBody>
-                      {(details.services ?? []).map((svc, i) => (
-                        <TableRow key={i}>
-                          <TableCell>
-                            <Typography variant="body2" fontWeight={500}>{svc.ClientName}</Typography>
-                            <Typography variant="caption" color="text.secondary">{svc.DeviceName}</Typography>
-                          </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
-                            {parseFloat(svc.Price || 0).toFixed(2)} {svc.Currency}
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                      {(details.services ?? []).map((svc, i) => {
+                        const price = parseFloat(svc.Price) || 0;
+                        const cost  = parseFloat(svc.Cost)  || 0;
+                        const priceEur = svc.Currency     === "ALL" && rate ? price / rate : price;
+                        const costEur  = svc.CostCurrency === "ALL" && rate ? cost  / rate : cost;
+                        const margin   = rate ? priceEur - costEur : null;
+                        return (
+                          <TableRow key={i}>
+                            <TableCell>
+                              <Typography variant="body2" fontWeight={500}>{svc.ClientName}</Typography>
+                              <Typography variant="caption" color="text.secondary">{svc.DeviceName}</Typography>
+                            </TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
+                              {price.toFixed(2)} {svc.Currency}
+                            </TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, color: margin !== null && margin >= 0 ? "success.main" : "error.main" }}>
+                              {margin !== null ? `${margin >= 0 ? "+" : ""}€${margin.toFixed(2)}` : "—"}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 )}
