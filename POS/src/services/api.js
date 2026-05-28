@@ -69,7 +69,7 @@ export async function getStores() {
   const [storesRes, { data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
     supabase.from("stores").select("*").order('"StoreID"'),
     supabase.from("orders").select('"StoreID","AmountPaid","Currency"').eq('"Status"', "Paid"),
-    supabase.from("supply").select('"StoreID","SupplyValue","SupplyCurrency"').eq('"SupplyStat"', "Paid"),
+    supabase.from("supply").select('"StoreID","AmountPaid","SupplyCurrency"'),
     supabase.from("expenses").select('"StoreID","Amount","Currency"'),
     supabase.from("returns").select('"StoreID","RefundAmount","Currency"'),
   ]);
@@ -83,8 +83,8 @@ export async function getStores() {
   }
   for (const s of supplies ?? []) {
     if (!bal[s.StoreID]) bal[s.StoreID] = { eur: 0, all: 0 };
-    s.SupplyCurrency === "EUR" ? (bal[s.StoreID].eur -= parseFloat(s.SupplyValue) || 0)
-                               : (bal[s.StoreID].all -= parseFloat(s.SupplyValue) || 0);
+    s.SupplyCurrency === "EUR" ? (bal[s.StoreID].eur -= parseFloat(s.AmountPaid) || 0)
+                               : (bal[s.StoreID].all -= parseFloat(s.AmountPaid) || 0);
   }
   for (const e of expenses ?? []) {
     if (!bal[e.StoreID]) bal[e.StoreID] = { eur: 0, all: 0 };
@@ -122,23 +122,23 @@ export async function deleteStore(storeId) {
 export async function getTotalBalance() {
   const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
     supabase.from("orders").select('"AmountPaid"').eq('"Status"', "Paid").eq('"Currency"', "EUR"),
-    supabase.from("supply").select('"SupplyValue"').eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "EUR"),
+    supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "EUR"),
     supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR"),
     supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "EUR"),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") - sum(supplies, "SupplyValue") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+  return sum(orders, "AmountPaid") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 export async function getTotalALLBalance() {
   const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
     supabase.from("orders").select('"AmountPaid"').eq('"Status"', "Paid").eq('"Currency"', "ALL"),
-    supabase.from("supply").select('"SupplyValue"').eq('"SupplyStat"', "Paid").eq('"SupplyCurrency"', "ALL"),
+    supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "ALL"),
     supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL"),
     supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "ALL"),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") - sum(supplies, "SupplyValue") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+  return sum(orders, "AmountPaid") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 // ─── USERS ───────────────────────────────────────────────────────────────────
