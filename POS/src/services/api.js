@@ -187,7 +187,7 @@ export async function getSupply() {
 }
 
 export async function addSupply(formData) {
-  const { supplierName, supplyCurrency, storeSupplied, products, turnId } = formData;
+  const { supplierName, supplyCurrency, storeSupplied, products, turnId, paid } = formData;
   const total = products.reduce((s, p) => s + (parseFloat(p.price) || 0), 0);
 
   // Insert supply record
@@ -200,9 +200,9 @@ export async function addSupply(formData) {
         SupplyCurrency: supplyCurrency,
         StoreID: storeSupplied,
         Date: new Date().toISOString(),
-        AmountDue: total.toFixed(2),
-        AmountPaid: 0,
-        SupplyStat: "unpaid",
+        AmountDue: paid ? 0 : total.toFixed(2),
+        AmountPaid: paid ? total.toFixed(2) : 0,
+        SupplyStat: paid ? "Paid" : "unpaid",
         TurnID: turnId ? parseInt(turnId) : null,
       })
       .select()

@@ -5,8 +5,8 @@ import {
 import { fmtDate } from "../lib/date";
 import {
   Alert, Autocomplete, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
-  DialogTitle, IconButton, MenuItem, Snackbar, Tab, Table, TableBody,
-  TableCell, TableContainer, TableHead, TableRow, Tabs, TextField,
+  DialogTitle, FormControlLabel, IconButton, MenuItem, Snackbar, Switch, Table, TableBody,
+  TableCell, TableContainer, TableHead, TableRow, TextField,
   Typography, Grid, Chip, CircularProgress,
 } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
@@ -51,10 +51,9 @@ export default function SupplyPage() {
   const [currency, setCurrency] = useState("EUR");
 
   const [addSupplyOpen, setAddSupplyOpen] = useState(false);
-  const [formTabValue, setFormTabValue] = useState(0);
+  const [paidOnCreate, setPaidOnCreate] = useState(false);
   const [newSupply, setNewSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: storeId ?? 0, products: [] });
   const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "", condition: "I ri" });
-  const [imeiList, setImeiList] = useState([]);
   const [currentImei, setCurrentImei] = useState("");
 
   const [addAccessoriesOpen, setAddAccessoriesOpen] = useState(false);
@@ -122,22 +121,14 @@ export default function SupplyPage() {
 
   const handleAddImei = () => {
     const imei = currentImei.trim();
-    if (!imei) return;
-    setImeiList((prev) => [...prev, imei]);
+    if (!imei || !newProduct.name.trim()) return;
+    setNewSupply((prev) => ({ ...prev, products: [...prev.products, { ...newProduct, imei, type: "Telefon" }] }));
     setCurrentImei("");
   };
 
   const handleGenerateImei = () => {
-    setImeiList((prev) => [...prev, generateIMEI()]);
-  };
-
-  const handleAddProduct = () => {
-    if (!newProduct.name.trim() || imeiList.length === 0) return;
-    const newProducts = imeiList.map((imei) => ({ ...newProduct, imei, type: "Telefon" }));
-    setNewSupply((prev) => ({ ...prev, products: [...prev.products, ...newProducts] }));
-    setNewProduct({ name: "", price: 0, currency, color: "", storage: "", sale_price: "", condition: "I ri" });
-    setImeiList([]);
-    setCurrentImei("");
+    if (!newProduct.name.trim()) return;
+    setNewSupply((prev) => ({ ...prev, products: [...prev.products, { ...newProduct, imei: generateIMEI(), type: "Telefon" }] }));
   };
 
   const handleRemoveProduct = (index) => {
@@ -160,7 +151,7 @@ export default function SupplyPage() {
 
   const handleSubmitSupply = async () => {
     try {
-      await addSupply({ supplierName: newSupply.supplierName, supplyCurrency: newSupply.supplyCurrency, storeSupplied: newSupply.storeSupplied, products: newSupply.products, turnId });
+      await addSupply({ supplierName: newSupply.supplierName, supplyCurrency: newSupply.supplyCurrency, storeSupplied: newSupply.storeSupplied, products: newSupply.products, turnId, paid: paidOnCreate });
       setSnackbar({ open: true, message: "Furnizimi u shtua me sukses!", severity: "success" });
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
@@ -594,33 +585,38 @@ export default function SupplyPage() {
       </Card>
 
       {/* Add Supply Dialog */}
-      <Dialog open={addSupplyOpen} onClose={() => { setAddSupplyOpen(false); setImeiList([]); setCurrentImei(""); setFormTabValue(0); }} fullWidth maxWidth="md">
+      <Dialog open={addSupplyOpen} onClose={() => { setAddSupplyOpen(false); setCurrentImei(""); setPaidOnCreate(false); }} fullWidth maxWidth="md">
         <DialogTitle sx={{ fontWeight: 600 }}>Shto Furnizim</DialogTitle>
         <DialogContent>
-          <Tabs value={formTabValue} onChange={(_, v) => setFormTabValue(v)} sx={{ mb: 2 }}>
-            <Tab label="Të dhënat" />
-            <Tab label="Produkte" />
-          </Tabs>
-          {formTabValue === 0 && (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-              <TextField label="Emri i furnitorit" fullWidth value={newSupply.supplierName} onChange={(e) => setNewSupply({ ...newSupply, supplierName: e.target.value })} />
-              <TextField label="Monedha" fullWidth select value={newSupply.supplyCurrency}
-                onChange={(e) => { setNewSupply({ ...newSupply, supplyCurrency: e.target.value }); setCurrency(e.target.value); }}>
-                {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
-              </TextField>
-              <TextField select label="Dyqani" fullWidth value={newSupply.storeSupplied}
-                onChange={(e) => isAdmin && setNewSupply({ ...newSupply, storeSupplied: e.target.value })}
-                inputProps={{ readOnly: !isAdmin }}
-              >
-                {(isAdmin ? stores : stores.filter((st) => String(st.StoreID) === String(storeId))).map((st) => (
-                  <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>
-                ))}
-              </TextField>
-            </Box>
-          )}
-          {formTabValue === 1 && (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              {/* Product details */}
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
+            {/* Supplier info */}
+            <Grid container spacing={1.5}>
+              <Grid item xs={12} sm={5}>
+                <TextField label="Emri i furnitorit" fullWidth value={newSupply.supplierName} onChange={(e) => setNewSupply({ ...newSupply, supplierName: e.target.value })} />
+              </Grid>
+              <Grid item xs={6} sm={3}>
+                <TextField label="Monedha" fullWidth select value={newSupply.supplyCurrency}
+                  onChange={(e) => { setNewSupply({ ...newSupply, supplyCurrency: e.target.value }); setCurrency(e.target.value); }}>
+                  {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                </TextField>
+              </Grid>
+              <Grid item xs={6} sm={4}>
+                <TextField select label="Dyqani" fullWidth value={newSupply.storeSupplied}
+                  onChange={(e) => isAdmin && setNewSupply({ ...newSupply, storeSupplied: e.target.value })}
+                  inputProps={{ readOnly: !isAdmin }}
+                >
+                  {(isAdmin ? stores : stores.filter((st) => String(st.StoreID) === String(storeId))).map((st) => (
+                    <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            </Grid>
+
+            {/* Product details */}
+            <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <Typography variant="subtitle2" fontWeight={600} color="text.secondary">
+                Shto produkt
+              </Typography>
               <Autocomplete
                 freeSolo
                 options={phoneModels}
@@ -648,79 +644,65 @@ export default function SupplyPage() {
                 </Grid>
               </Grid>
 
-              {/* IMEI list builder */}
-              <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2 }}>
-                <Typography variant="subtitle2" fontWeight={600} color="text.secondary" mb={1.5}>
-                  IMEI — {imeiList.length} {imeiList.length === 1 ? "produkt" : "produkte"}
-                </Typography>
-                <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
-                  <TextField
-                    label="Shkruaj IMEI" size="small" fullWidth
-                    value={currentImei}
-                    onChange={(e) => setCurrentImei(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleAddImei()}
-                    inputProps={{ maxLength: 15 }}
-                    placeholder="p.sh. 356938035643809"
-                  />
-                  <Button variant="outlined" onClick={handleAddImei} disabled={!currentImei.trim()} sx={{ whiteSpace: "nowrap" }}>
-                    Shto
-                  </Button>
-                  <Button variant="outlined" color="secondary" onClick={handleGenerateImei} sx={{ whiteSpace: "nowrap" }}>
-                    Gjenero
-                  </Button>
-                </Box>
-                {imeiList.length > 0 ? (
-                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                    {imeiList.map((imei, i) => (
-                      <Chip
-                        key={i}
-                        label={imei}
-                        size="small"
-                        onDelete={() => setImeiList((prev) => prev.filter((_, idx) => idx !== i))}
-                        sx={{ fontFamily: "monospace", fontSize: 11 }}
-                      />
-                    ))}
-                  </Box>
-                ) : (
-                  <Typography variant="caption" color="text.secondary">
-                    Shto ose gjenero IMEI-n për çdo produkt që dëshiron të shtosh.
-                  </Typography>
-                )}
+              {/* IMEI — pressing Enter or Shto instantly adds the product */}
+              <Box sx={{ display: "flex", gap: 1 }}>
+                <TextField
+                  label="IMEI *" size="small" fullWidth
+                  value={currentImei}
+                  onChange={(e) => setCurrentImei(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleAddImei()}
+                  inputProps={{ maxLength: 15 }}
+                  placeholder="p.sh. 356938035643809"
+                  helperText="Shkruaj IMEI + Enter për ta shtuar menjëherë"
+                />
+                <Button
+                  variant="contained"
+                  onClick={handleAddImei}
+                  disabled={!currentImei.trim() || !newProduct.name.trim()}
+                  sx={{ whiteSpace: "nowrap", alignSelf: "flex-start" }}
+                >
+                  Shto
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="secondary"
+                  onClick={handleGenerateImei}
+                  disabled={!newProduct.name.trim()}
+                  sx={{ whiteSpace: "nowrap", alignSelf: "flex-start" }}
+                >
+                  Gjenero
+                </Button>
               </Box>
-
-              <Button
-                variant="contained"
-                startIcon={<Add />}
-                onClick={handleAddProduct}
-                disabled={!newProduct.name.trim() || imeiList.length === 0}
-              >
-                Shto {imeiList.length > 0 ? `${imeiList.length} ` : ""}Produkte në Listë
-              </Button>
-
-              {/* Added products summary */}
-              {newSupply.products.length > 0 && (
-                <Box sx={{ bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, p: 2 }}>
-                  <Typography variant="caption" fontWeight={700} color="#16a34a" display="block" mb={1}>
-                    {newSupply.products.length} produkte të shtuara
-                  </Typography>
-                  {newSupply.products.map((p, i) => (
-                    <Box key={i} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 0.3 }}>
-                      <Typography variant="body2">
-                        {p.name} · <Box component="span" sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.imei}</Box>
-                      </Typography>
-                      <IconButton size="small" color="error" onClick={() => handleRemoveProduct(i)}><Delete fontSize="small" /></IconButton>
-                    </Box>
-                  ))}
-                </Box>
-              )}
             </Box>
-          )}
+
+            {/* Added products summary */}
+            {newSupply.products.length > 0 && (
+              <Box sx={{ bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, p: 2 }}>
+                <Typography variant="caption" fontWeight={700} color="#16a34a" display="block" mb={1}>
+                  {newSupply.products.length} produkte të shtuara
+                </Typography>
+                {newSupply.products.map((p, i) => (
+                  <Box key={i} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 0.3 }}>
+                    <Typography variant="body2">
+                      {p.name} · <Box component="span" sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.imei}</Box>
+                    </Typography>
+                    <IconButton size="small" color="error" onClick={() => handleRemoveProduct(i)}><Delete fontSize="small" /></IconButton>
+                  </Box>
+                ))}
+              </Box>
+            )}
+          </Box>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
+        <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>
           <Button onClick={() => setAddSupplyOpen(false)} color="inherit">Anulo</Button>
-          {formTabValue === 0
-            ? <Button variant="contained" onClick={() => setFormTabValue(1)}>Vazhdo</Button>
-            : <Button variant="contained" color="success" onClick={handleSubmitSupply}>Shto</Button>}
+          <Box sx={{ flex: 1 }} />
+          <FormControlLabel
+            control={<Switch checked={paidOnCreate} onChange={(e) => setPaidOnCreate(e.target.checked)} color="success" />}
+            label={<Typography variant="body2" fontWeight={500}>Paguar plotësisht</Typography>}
+          />
+          <Button variant="contained" color={paidOnCreate ? "success" : "primary"} onClick={handleSubmitSupply} disabled={!newSupply.supplierName.trim() || newSupply.products.length === 0}>
+            Shto Furnizimin ({newSupply.products.length} produkte)
+          </Button>
         </DialogActions>
       </Dialog>
 
