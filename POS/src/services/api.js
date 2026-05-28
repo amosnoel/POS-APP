@@ -317,6 +317,31 @@ export async function paySupplyAmount(supplierId, storeId, amount) {
   return data;
 }
 
+export async function returnSupplyProduct(imei, supplyId, price) {
+  // Fetch current supply record
+  const supply = throwOnError(
+    await supabase.from("supply").select("*").eq('"ID"', supplyId).single()
+  );
+
+  // Remove from active stock
+  const { error: delError } = await supabase.from("products").delete().eq('"IMEI"', imei);
+  if (delError) throw new Error(delError.message);
+
+  // Recalculate supply totals
+  const newValue = Math.max(0, parseFloat(supply.SupplyValue) - parseFloat(price));
+  const newAmountDue = Math.max(0, newValue - parseFloat(supply.AmountPaid || 0));
+  const newStat = newAmountDue <= 0 ? "Paid" : "unpaid";
+
+  const { error: supError } = await supabase.from("supply").update({
+    SupplyValue: newValue.toFixed(2),
+    AmountDue: newAmountDue.toFixed(2),
+    SupplyStat: newStat,
+  }).eq('"ID"', supplyId);
+  if (supError) throw new Error(supError.message);
+
+  logAudit("return_supply_product", "supply", supplyId, { imei, price });
+}
+
 export async function getTotalSupply() {
   const { data, error } = await supabase.from("supply").select('"SupplyValue"');
   if (error) throw new Error(error.message);

@@ -16,7 +16,7 @@ import * as XLSX from "xlsx";
 import dayjs from "dayjs";
 import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
-  addSupply, getSupplyProducts, paySupplyAmount,
+  addSupply, getSupplyProducts, paySupplyAmount, returnSupplyProduct,
   searchSupplyByImei, getOrders, getExpenses, getPhoneModels, getAccessoryModels,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
@@ -68,6 +68,7 @@ export default function SupplyPage() {
   const [supplierProductsModalOpen, setSupplierProductsModalOpen] = useState(false);
   const [supplierProducts, setSupplierProducts] = useState([]);
   const [selectedSupply, setSelectedSupply] = useState(null);
+  const [returnProduct, setReturnProduct] = useState(null); // product being confirmed for return
 
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
@@ -281,12 +282,28 @@ export default function SupplyPage() {
 
   const fetchSupplyProducts = async (supply) => {
     try {
-      const data = await getSupplyProducts(supply.ID);
-      setSupplierProducts(data);
+      const [data, { data: stockData }] = await Promise.all([
+        getSupplyProducts(supply.ID),
+        supabase.from("products").select('"IMEI"').eq('"SupplierID"', supply.ID),
+      ]);
+      const inStockImeis = new Set((stockData ?? []).map((p) => p.IMEI).filter(Boolean));
+      setSupplierProducts(data.map((p) => ({ ...p, inStock: inStockImeis.has(p.IMEI) })));
       setSelectedSupply(supply);
       setSupplierProductsModalOpen(true);
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleConfirmReturn = async () => {
+    if (!returnProduct || !selectedSupply) return;
+    try {
+      await returnSupplyProduct(returnProduct.IMEI, selectedSupply.ID, returnProduct.Price);
+      setSnackbar({ open: true, message: "Produkti u kthye dhe vlera u zbrit nga furnizimi.", severity: "success" });
+      setReturnProduct(null);
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (err) {
+      setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
     }
   };
 
@@ -909,8 +926,13 @@ export default function SupplyPage() {
 
           {/* Products table */}
           <Card variant="outlined" sx={{ overflow: "hidden" }}>
-            <Box sx={{ px: 2, py: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Box sx={{ px: 2, py: 1.5, borderBottom: "1px solid", borderColor: "divider", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <Typography fontWeight={600} fontSize={14}>Produktet ({supplierProducts.length})</Typography>
+              {supplierProducts.some((p) => p.inStock) && (
+                <Typography variant="caption" color="text.secondary">
+                  {supplierProducts.filter((p) => p.inStock).length} në stok · klik "Kthe" për produkt defektoz
+                </Typography>
+              )}
             </Box>
             {supplierProducts.length > 0 ? (
               <TableContainer>
@@ -922,16 +944,26 @@ export default function SupplyPage() {
                       <TableCell>Ngjyra</TableCell>
                       <TableCell>Memoria</TableCell>
                       <TableCell align="right">Çmimi blerjes</TableCell>
+                      <TableCell />
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {supplierProducts.map((p) => (
-                      <TableRow key={p.ID}>
+                      <TableRow key={p.ID} sx={p.inStock ? {} : { opacity: 0.5 }}>
                         <TableCell sx={{ fontWeight: 500 }}>{p.Name}</TableCell>
                         <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.IMEI || "—"}</TableCell>
                         <TableCell>{p.Color || "—"}</TableCell>
                         <TableCell>{p.Storage || "—"}</TableCell>
                         <TableCell align="right" sx={{ fontWeight: 600 }}>{parseFloat(p.Price || 0).toFixed(2)} {p.Currency}</TableCell>
+                        <TableCell align="right">
+                          {p.inStock && p.IMEI ? (
+                            <Button size="small" variant="outlined" color="error" onClick={() => setReturnProduct(p)}>
+                              Kthe
+                            </Button>
+                          ) : (
+                            <Chip label="Shitur" size="small" variant="outlined" sx={{ fontSize: 11, opacity: 0.6 }} />
+                          )}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -946,6 +978,32 @@ export default function SupplyPage() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setSupplierProductsModalOpen(false)} variant="outlined">Mbyll</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Return product confirmation dialog */}
+      <Dialog open={!!returnProduct} onClose={() => setReturnProduct(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 600, color: "error.main" }}>Konfirmo kthimin</DialogTitle>
+        <DialogContent>
+          {returnProduct && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <Typography variant="body2">
+                Produkti do të hiqet nga stoku dhe vlera e tij do të zbritet nga furnizimi.
+              </Typography>
+              <Box sx={{ p: 1.5, bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2 }}>
+                <Typography variant="caption" color="text.secondary" display="block">Produkt</Typography>
+                <Typography fontWeight={700}>{returnProduct.Name}</Typography>
+                <Typography variant="caption" sx={{ fontFamily: "monospace" }} color="text.secondary">{returnProduct.IMEI}</Typography>
+                <Typography variant="body2" fontWeight={600} color="error.main" mt={0.5}>
+                  − {parseFloat(returnProduct.Price || 0).toFixed(2)} {returnProduct.Currency}
+                </Typography>
+              </Box>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setReturnProduct(null)} color="inherit">Anulo</Button>
+          <Button variant="contained" color="error" onClick={handleConfirmReturn}>Konfirmo kthimin</Button>
         </DialogActions>
       </Dialog>
 
