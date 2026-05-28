@@ -598,11 +598,37 @@ export async function getOrOpenStoreTurn(storeId, userId) {
 }
 
 export async function closeStoreTurn(storeId) {
+  // Grab the open turn ID before the RPC closes it
+  const { data: openTurn } = await supabase
+    .from("sales_turns")
+    .select('"TurnID"')
+    .eq('"StoreID"', storeId)
+    .is('"ClosedAt"', null)
+    .limit(1)
+    .maybeSingle();
+
   const { data, error } = await supabase.rpc("close_store_turn", {
     p_store_id: parseInt(storeId),
   });
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
+
+  // Recalculate final balance including client services (which the RPC doesn't know about)
+  if (openTurn?.TurnID) {
+    const [{ data: orders }, { data: services }] = await Promise.all([
+      supabase.from("orders").select('"AmountPaid","Currency"').eq('"TurnID"', openTurn.TurnID).neq('"Status"', "Unpaid"),
+      supabase.from("client_service").select('"Price","Currency"').eq('"TurnID"', openTurn.TurnID).eq('"Status"', "paid"),
+    ]);
+    const sumCur = (arr, field, cur) =>
+      (arr ?? []).filter((r) => r.Currency === cur).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
+    const balEur = sumCur(orders, "AmountPaid", "EUR") + sumCur(services, "Price", "EUR");
+    const balAll = sumCur(orders, "AmountPaid", "ALL") + sumCur(services, "Price", "ALL");
+    await supabase.from("sales_turns").update({
+      Balance:     balEur.toFixed(2),
+      ALL_Balance: balAll.toFixed(2),
+    }).eq('"TurnID"', openTurn.TurnID);
+  }
+
   return data;
 }
 
