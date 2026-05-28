@@ -133,6 +133,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
 
   const handleZReport = () => {
     if (!details) return;
+    const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
     const doc = new jsPDF();
     const storeName = turn.stores?.StoreName ?? `Dyqani #${turn.StoreID}`;
     doc.setFontSize(18); doc.setFont("helvetica", "bold");
@@ -166,21 +167,26 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
     doc.text(`Shërbime (${services.length})`, 14, y); y += 4;
     autoTable(doc, {
       startY: y,
-      head: [["Klienti", "Pajisja", "IMEI", "Çmimi", "Kosto", "Fitim"]],
+      head: [isAdmin
+        ? ["Klienti", "Pajisja", "IMEI", "Çmimi", "Kosto", "Fitim"]
+        : ["Klienti", "Pajisja", "IMEI", "Çmimi"]],
       body: services.map((s) => {
         const price = parseFloat(s.Price) || 0;
         const cost  = parseFloat(s.Cost)  || 0;
         const priceEur = s.Currency     === "ALL" && rate ? price / rate : price;
         const costEur  = s.CostCurrency === "ALL" && rate ? cost  / rate : cost;
         const margin   = rate ? priceEur - costEur : null;
-        return [
+        const row = [
           s.ClientName || "—",
           s.DeviceName || "—",
           s.IMEI || "—",
           `${price.toFixed(2)} ${s.Currency}`,
-          `${cost.toFixed(2)} ${s.CostCurrency}`,
-          margin !== null ? `€${margin.toFixed(2)}` : "—",
         ];
+        if (isAdmin) {
+          row.push(`${cost.toFixed(2)} ${s.CostCurrency}`);
+          row.push(margin !== null ? `€${margin.toFixed(2)}` : "—");
+        }
+        return row;
       }),
       styles: { fontSize: 9 }, headStyles: { fillColor: [217, 119, 6] },
     });
