@@ -497,9 +497,21 @@ export async function payOrder(orderId, amount) {
 }
 
 export async function getOrderItems(orderId) {
-  return throwOnError(
+  const items = throwOnError(
     await supabase.from("order_item").select("*").eq('"OrderID"', orderId)
   );
+  const missing = items.filter((i) => !i.Storage && i.IMEI);
+  if (missing.length > 0) {
+    const { data: spData } = await supabase
+      .from("supply_products")
+      .select('"IMEI","Storage"')
+      .in('"IMEI"', missing.map((i) => i.IMEI));
+    if (spData?.length) {
+      const byImei = Object.fromEntries(spData.map((p) => [p.IMEI, p.Storage]));
+      return items.map((i) => ({ ...i, Storage: i.Storage || byImei[i.IMEI] || null }));
+    }
+  }
+  return items;
 }
 
 export async function getReturns() {
