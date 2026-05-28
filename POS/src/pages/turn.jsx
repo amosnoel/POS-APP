@@ -160,12 +160,42 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
       body: details.supplies.map((s) => [s.SupplierName || "—", (s.Products ?? []).join(", ") || "—", String(s.SupplyValue ?? ""), s.SupplyCurrency || ""]),
       styles: { fontSize: 9 }, headStyles: { fillColor: [220, 38, 38] },
     });
+    y = doc.lastAutoTable.finalY + 10;
+    const services = details.services ?? [];
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13);
+    doc.text(`Shërbime (${services.length})`, 14, y); y += 4;
+    autoTable(doc, {
+      startY: y,
+      head: [["Klienti", "Pajisja", "IMEI", "Çmimi", "Kosto", "Fitim"]],
+      body: services.map((s) => {
+        const price = parseFloat(s.Price) || 0;
+        const cost  = parseFloat(s.Cost)  || 0;
+        const priceEur = s.Currency     === "ALL" && rate ? price / rate : price;
+        const costEur  = s.CostCurrency === "ALL" && rate ? cost  / rate : cost;
+        const margin   = rate ? priceEur - costEur : null;
+        return [
+          s.ClientName || "—",
+          s.DeviceName || "—",
+          s.IMEI || "—",
+          `${price.toFixed(2)} ${s.Currency}`,
+          `${cost.toFixed(2)} ${s.CostCurrency}`,
+          margin !== null ? `€${margin.toFixed(2)}` : "—",
+        ];
+      }),
+      styles: { fontSize: 9 }, headStyles: { fillColor: [217, 119, 6] },
+    });
     y = doc.lastAutoTable.finalY + 12;
     const eur = details.orders.filter((o) => o.Currency === "EUR").reduce((s, o) => s + (parseFloat(o.AmountPaid) || 0), 0);
     const all = details.orders.filter((o) => o.Currency === "ALL").reduce((s, o) => s + (parseFloat(o.AmountPaid) || 0), 0);
+    const svcEur = services.filter((s) => s.Currency === "EUR").reduce((s, o) => s + (parseFloat(o.Price) || 0), 0);
+    const svcAll = services.filter((s) => s.Currency === "ALL").reduce((s, o) => s + (parseFloat(o.Price) || 0), 0);
     doc.setFont("helvetica", "bold"); doc.setFontSize(12);
-    doc.text(`Total EUR: € ${eur.toFixed(2)}`, 14, y);
-    doc.text(`Total ALL: ${all.toFixed(2)} L`, 14, y + 8);
+    doc.text(`Total Shitje EUR: € ${eur.toFixed(2)}`, 14, y);
+    doc.text(`Total Shitje ALL: ${all.toFixed(2)} L`, 14, y + 8);
+    if (svcEur > 0 || svcAll > 0) {
+      doc.text(`Total Shërbime EUR: € ${svcEur.toFixed(2)}`, 14, y + 18);
+      doc.text(`Total Shërbime ALL: ${svcAll.toFixed(2)} L`, 14, y + 26);
+    }
     doc.save(`raport_z_${storeName.replace(/\s/g, "_")}.pdf`);
   };
 
