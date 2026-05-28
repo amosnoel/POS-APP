@@ -146,7 +146,7 @@ export default function SupplyPage() {
       type: "Aksesor",
     }));
     setNewAccesoriesSupply((prev) => ({ ...prev, accesories: [...prev.accesories, ...newAccessories] }));
-    setNewAccessory({ name: "", price: 0, Currency: supplyCur, color: "", storage: "", salePrice: "", imei: "" });
+    setNewAccessory((prev) => ({ ...prev, imei: "" }));
     setAccessoryCount(1);
   };
 
@@ -730,47 +730,96 @@ export default function SupplyPage() {
       </Dialog>
 
       {/* Add Accessories Dialog */}
-      <Dialog open={addAccessoriesOpen} onClose={() => setAddAccessoriesOpen(false)} fullWidth maxWidth="sm">
+      <Dialog open={addAccessoriesOpen} onClose={() => { setAddAccessoriesOpen(false); setAccessoryCount(1); }} fullWidth maxWidth="md">
         <DialogTitle sx={{ fontWeight: 600 }}>Shto Furnizim Aksesorësh</DialogTitle>
         <DialogContent>
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 1 }}>
-            <TextField label="Emri i furnitorit" fullWidth value={newAccesoriesSupply.supplierName} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplierName: e.target.value })} />
-            <TextField select label="Monedha" fullWidth value={newAccesoriesSupply.supplyCurrency} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplyCurrency: e.target.value })}>
-              {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
-            </TextField>
-            <TextField select label="Dyqani" fullWidth value={newAccesoriesSupply.storeSupplied}
-              onChange={(e) => isAdmin && setNewAccesoriesSupply({ ...newAccesoriesSupply, storeSupplied: e.target.value })}
-              inputProps={{ readOnly: !isAdmin }}
-            >
-              {(isAdmin ? stores : stores.filter((st) => String(st.StoreID) === String(storeId))).map((st) => (
-                <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>
-              ))}
-            </TextField>
-            <Autocomplete
-              freeSolo
-              options={accModels}
-              groupBy={(opt) => opt.category}
-              getOptionLabel={(opt) => typeof opt === "string" ? opt : opt.name}
-              value={accModels.find((m) => m.name === newAccessory.name) || newAccessory.name}
-              onChange={(_, val) => setNewAccessory({ ...newAccessory, name: typeof val === "string" ? val : (val?.name ?? "") })}
-              onInputChange={(_, val) => setNewAccessory({ ...newAccessory, name: val })}
-              renderInput={(params) => <TextField {...params} label="Emri i aksesorit" fullWidth />}
-            />
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
+            {/* Supplier info */}
             <Grid container spacing={1.5}>
-              <Grid item xs={6}><TextField label="Çmimi blerjes" type="number" fullWidth value={newAccessory.price} onChange={(e) => setNewAccessory({ ...newAccessory, price: parseFloat(e.target.value) })} /></Grid>
-              <Grid item xs={6}><TextField label="Çmimi shitjes" type="number" fullWidth value={newAccessory.salePrice} onChange={(e) => setNewAccessory({ ...newAccessory, salePrice: e.target.value })} /></Grid>
-              <Grid item xs={6}><TextField label="Sasia" type="number" fullWidth value={accessoryCount} onChange={(e) => setAccessoryCount(Number(e.target.value))} /></Grid>
-              <Grid item xs={6}><TextField label="Specifikimet (opsionale)" fullWidth placeholder="p.sh. 25W, ANC..." value={newAccessory.storage} onChange={(e) => setNewAccessory({ ...newAccessory, storage: e.target.value })} /></Grid>
-              <Grid item xs={6}><TextField label="Ngjyra (opsionale)" fullWidth value={newAccessory.color} onChange={(e) => setNewAccessory({ ...newAccessory, color: e.target.value })} /></Grid>
-              <Grid item xs={6}><TextField label="IMEI (opsionale)" fullWidth value={newAccessory.imei} onChange={(e) => setNewAccessory({ ...newAccessory, imei: e.target.value })} /></Grid>
+              <Grid item xs={12} sm={5}>
+                <TextField label="Emri i furnitorit" fullWidth value={newAccesoriesSupply.supplierName} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplierName: e.target.value })} />
+              </Grid>
+              <Grid item xs={6} sm={3}>
+                <TextField select label="Monedha" fullWidth value={newAccesoriesSupply.supplyCurrency} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplyCurrency: e.target.value })}>
+                  {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                </TextField>
+              </Grid>
+              <Grid item xs={6} sm={4}>
+                <TextField select label="Dyqani" fullWidth value={newAccesoriesSupply.storeSupplied}
+                  onChange={(e) => isAdmin && setNewAccesoriesSupply({ ...newAccesoriesSupply, storeSupplied: e.target.value })}
+                  inputProps={{ readOnly: !isAdmin }}
+                >
+                  {(isAdmin ? stores : stores.filter((st) => String(st.StoreID) === String(storeId))).map((st) => (
+                    <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
             </Grid>
-            <Button variant="outlined" startIcon={<Add />} onClick={handleAddAccesories} sx={{ alignSelf: "flex-start" }}>
-              Shto Aksesorin
-            </Button>
+
+            {/* Accessory details */}
+            <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <Typography variant="subtitle2" fontWeight={600} color="text.secondary">Shto aksesor</Typography>
+              <Autocomplete
+                freeSolo
+                options={accModels}
+                groupBy={(opt) => opt.category}
+                getOptionLabel={(opt) => typeof opt === "string" ? opt : opt.name}
+                value={accModels.find((m) => m.name === newAccessory.name) || newAccessory.name}
+                onChange={(_, val) => setNewAccessory({ ...newAccessory, name: typeof val === "string" ? val : (val?.name ?? "") })}
+                onInputChange={(_, val) => setNewAccessory({ ...newAccessory, name: val })}
+                renderInput={(params) => <TextField {...params} label="Emri i aksesorit *" fullWidth />}
+              />
+              <Grid container spacing={1.5}>
+                <Grid item xs={6}><TextField label={`Çmimi blerjes (${newAccesoriesSupply.supplyCurrency})`} type="number" fullWidth value={newAccessory.price} onChange={(e) => setNewAccessory({ ...newAccessory, price: parseFloat(e.target.value) })} /></Grid>
+                <Grid item xs={6}><TextField label={`Çmimi shitjes (${newAccesoriesSupply.supplyCurrency})`} type="number" fullWidth value={newAccessory.salePrice} onChange={(e) => setNewAccessory({ ...newAccessory, salePrice: e.target.value })} /></Grid>
+                <Grid item xs={6}><TextField label="Ngjyra (opsionale)" fullWidth value={newAccessory.color} onChange={(e) => setNewAccessory({ ...newAccessory, color: e.target.value })} /></Grid>
+                <Grid item xs={6}><TextField label="Specifikimet (opsionale)" fullWidth placeholder="p.sh. 25W, ANC..." value={newAccessory.storage} onChange={(e) => setNewAccessory({ ...newAccessory, storage: e.target.value })} /></Grid>
+              </Grid>
+
+              {/* IMEI + quantity row — Enter or Shto adds instantly */}
+              <Box sx={{ display: "flex", gap: 1 }}>
+                <TextField
+                  label="IMEI (opsionale)" size="small" sx={{ flex: 2 }}
+                  value={newAccessory.imei}
+                  onChange={(e) => setNewAccessory({ ...newAccessory, imei: e.target.value })}
+                  onKeyDown={(e) => e.key === "Enter" && handleAddAccesories()}
+                  helperText="Shtyp Enter ose Shto për ta shtuar menjëherë"
+                />
+                <TextField
+                  label="Sasia" size="small" type="number" sx={{ flex: 1 }}
+                  value={accessoryCount}
+                  onChange={(e) => setAccessoryCount(Math.max(1, Number(e.target.value)))}
+                  inputProps={{ min: 1 }}
+                />
+                <Button
+                  variant="contained"
+                  onClick={handleAddAccesories}
+                  disabled={!newAccessory.name.trim()}
+                  sx={{ whiteSpace: "nowrap", alignSelf: "flex-start" }}
+                >
+                  Shto {accessoryCount > 1 ? `(${accessoryCount})` : ""}
+                </Button>
+              </Box>
+            </Box>
+
+            {/* Added accessories list */}
             {newAccesoriesSupply.accesories.length > 0 && (
-              <Box sx={{ bgcolor: "action.hover", borderRadius: 2, p: 2 }}>
+              <Box sx={{ bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, p: 2 }}>
+                <Typography variant="caption" fontWeight={700} color="#16a34a" display="block" mb={1}>
+                  {newAccesoriesSupply.accesories.length} aksesorë të shtuar
+                </Typography>
                 {newAccesoriesSupply.accesories.map((acc, i) => (
-                  <Typography key={i} variant="body2">{acc.name} — {acc.price} {acc.Currency}</Typography>
+                  <Box key={i} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 0.3 }}>
+                    <Typography variant="body2">
+                      {acc.name} · <Box component="span" sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{acc.imei}</Box>
+                    </Typography>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Typography variant="body2" color="text.secondary">{acc.price} {acc.Currency}</Typography>
+                      <IconButton size="small" color="error" onClick={() => setNewAccesoriesSupply((prev) => ({ ...prev, accesories: prev.accesories.filter((_, idx) => idx !== i) }))}>
+                        <Delete fontSize="small" />
+                      </IconButton>
+                    </Box>
+                  </Box>
                 ))}
               </Box>
             )}
@@ -778,7 +827,9 @@ export default function SupplyPage() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setAddAccessoriesOpen(false)} color="inherit">Anulo</Button>
-          <Button variant="contained" color="success" onClick={handleAddAccessory}>Shto Furnizim</Button>
+          <Button variant="contained" color="success" onClick={handleAddAccessory} disabled={!newAccesoriesSupply.supplierName.trim() || newAccesoriesSupply.accesories.length === 0}>
+            Shto Furnizimin ({newAccesoriesSupply.accesories.length} aksesorë)
+          </Button>
         </DialogActions>
       </Dialog>
 
