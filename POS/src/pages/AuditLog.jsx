@@ -11,19 +11,25 @@ import { lookupImei } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 const ACTION_LABEL = {
-  create_order:   "Porosi e re",
-  add_supply:     "Furnizim i ri",
-  update_request: "Kërkesë e përditësuar",
-  process_return: "Kthim produkti",
-  add_expense:    "Shpenzim i shtuar",
+  create_order:          "Porosi e re",
+  add_supply:            "Furnizim i ri",
+  update_request:        "Kërkesë e përditësuar",
+  process_return:        "Kthim produkti",
+  add_expense:           "Shpenzim i shtuar",
+  create_client_service: "Shërbim i ri",
+  pay_client_service:    "Shërbim i paguar",
+  return_supply_product: "Produkt i kthyer",
 };
 
 const ACTION_COLOR = {
-  create_order:   "success",
-  add_supply:     "primary",
-  update_request: "info",
-  process_return: "warning",
-  add_expense:    "error",
+  create_order:          "success",
+  add_supply:            "primary",
+  update_request:        "info",
+  process_return:        "warning",
+  add_expense:           "error",
+  create_client_service: "info",
+  pay_client_service:    "success",
+  return_supply_product: "warning",
 };
 
 function formatDetails(details) {
@@ -36,6 +42,10 @@ function formatDetails(details) {
   if (details.category)        parts.push(`Kategori: ${details.category}`);
   if (details.status)          parts.push(`Statusi: ${details.status}`);
   if (details.orderId != null) parts.push(`Porosi #${details.orderId}`);
+  if (details.deviceName)      parts.push(`Pajisja: ${details.deviceName}`);
+  if (details.price != null)   parts.push(`Çmimi: ${parseFloat(details.price).toFixed(2)}`);
+  if (details.turnId != null)  parts.push(`Turn #${details.turnId}`);
+  if (details.imei)            parts.push(`IMEI: ${details.imei}`);
   return parts.length ? parts.join(" · ") : JSON.stringify(details);
 }
 
