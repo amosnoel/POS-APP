@@ -19,8 +19,8 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
       return q;
     })(),
     (() => {
-      let q = supabase.from("supply").select('"SupplyValue","SupplyCurrency","Date","StoreID"')
-        .eq('"SupplyStat"', "Paid").gte('"Date"', range.startISO).lte('"Date"', range.endISO).range(0, 49999);
+      let q = supabase.from("supply").select('"AmountPaid","SupplyCurrency","Date","StoreID"')
+        .gte('"Date"', range.startISO).lte('"Date"', range.endISO).range(0, 49999);
       if (storeId) q = q.eq('"StoreID"', storeId);
       return q;
     })(),
@@ -60,8 +60,8 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
 
   const revEUR = sumBy(orders,   "AmountPaid",  "EUR");
   const revALL = sumBy(orders,   "AmountPaid",  "ALL");
-  const supEUR = sumBy(supplies, "SupplyValue", "EUR", "SupplyCurrency");
-  const supALL = sumBy(supplies, "SupplyValue", "ALL", "SupplyCurrency");
+  const supEUR = sumBy(supplies, "AmountPaid", "EUR", "SupplyCurrency");
+  const supALL = sumBy(supplies, "AmountPaid", "ALL", "SupplyCurrency");
   const expEUR = sumBy(expenses, "Amount",      "EUR");
   const expALL = sumBy(expenses, "Amount",      "ALL");
   const retEUR = sumBy(returns_, "RefundAmount","EUR");
@@ -88,7 +88,7 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
   setEurFormat(sumWs, 2); setAllFormat(sumWs, 3);
   addDataRows(sumWs, [
     ["Të ardhura (shitje)", revEUR, revALL],
-    ["Kosto furnizimi (paguar)", supEUR, supALL],
+    ["Kosto furnizimi (pagesa)", supEUR, supALL],
     ["Shpenzime", expEUR, expALL],
     ["Kthime (refund)", retEUR, retALL],
     ["Bonuse të paguara", bonEUR, bonALL],
@@ -108,8 +108,8 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
     const m = s.Date?.slice(0, 7);
     if (!m) continue;
     if (!byMonth[m]) byMonth[m] = { month: m, rev_eur: 0, rev_all: 0, cost_eur: 0, cost_all: 0 };
-    if (s.SupplyCurrency === "EUR") byMonth[m].cost_eur += parseFloat(s.SupplyValue) || 0;
-    else byMonth[m].cost_all += parseFloat(s.SupplyValue) || 0;
+    if (s.SupplyCurrency === "EUR") byMonth[m].cost_eur += parseFloat(s.AmountPaid) || 0;
+    else byMonth[m].cost_all += parseFloat(s.AmountPaid) || 0;
   }
   for (const e of expenses) {
     const m = e.Date?.slice(0, 7);
@@ -188,8 +188,8 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
   for (const s of supplies) {
     const sid = s.StoreID;
     if (!storeP[sid]) storeP[sid] = { name: storeMap[sid] ?? `Dyqan ${sid}`, rev_eur: 0, rev_all: 0, cost_eur: 0, cost_all: 0 };
-    if (s.SupplyCurrency === "EUR") storeP[sid].cost_eur += parseFloat(s.SupplyValue) || 0;
-    else storeP[sid].cost_all += parseFloat(s.SupplyValue) || 0;
+    if (s.SupplyCurrency === "EUR") storeP[sid].cost_eur += parseFloat(s.AmountPaid) || 0;
+    else storeP[sid].cost_all += parseFloat(s.AmountPaid) || 0;
   }
   for (const e of expenses) {
     const sid = e.StoreID;

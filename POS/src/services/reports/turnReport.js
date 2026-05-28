@@ -21,7 +21,7 @@ export async function downloadTurnReport({ range, storeId, storeName }) {
   if (turnIds.length) {
     const [{ data: ords }, { data: sups }] = await Promise.all([
       supabase.from("orders").select('"TurnID","AmountPaid","Currency","Status"').in('"TurnID"', turnIds).eq('"Status"', "Paid").range(0, 49999),
-      supabase.from("supply").select('"TurnID","SupplyValue","SupplyCurrency"').in('"TurnID"', turnIds).range(0, 49999),
+      supabase.from("supply").select('"TurnID","AmountPaid","SupplyCurrency"').in('"TurnID"', turnIds).range(0, 49999),
     ]);
     turnOrders   = ords ?? [];
     turnSupplies = sups ?? [];
@@ -36,8 +36,8 @@ export async function downloadTurnReport({ range, storeId, storeName }) {
   }
   for (const s of turnSupplies) {
     if (!supMap[s.TurnID]) supMap[s.TurnID] = { eur: 0, all: 0 };
-    if (s.SupplyCurrency === "EUR") supMap[s.TurnID].eur += parseFloat(s.SupplyValue) || 0;
-    else supMap[s.TurnID].all += parseFloat(s.SupplyValue) || 0;
+    if (s.SupplyCurrency === "EUR") supMap[s.TurnID].eur += parseFloat(s.AmountPaid) || 0;
+    else supMap[s.TurnID].all += parseFloat(s.AmountPaid) || 0;
   }
 
   const totalSalesEUR = Object.values(salesMap).reduce((s, m) => s + m.eur, 0);
