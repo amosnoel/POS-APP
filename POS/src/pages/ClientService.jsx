@@ -158,8 +158,9 @@ export default function ClientServicePage() {
                   <TableCell>#</TableCell>
                   <TableCell>Klienti</TableCell>
                   <TableCell>Pajisja</TableCell>
+                  <TableCell>IMEI</TableCell>
                   <TableCell>Problemi</TableCell>
-                  <TableCell>Kosto</TableCell>
+                  {isAdmin && <TableCell>Kosto</TableCell>}
                   <TableCell>Çmimi</TableCell>
                   <TableCell>Statusi</TableCell>
                   <TableCell>Data</TableCell>
@@ -169,7 +170,7 @@ export default function ClientServicePage() {
               <TableBody>
                 {visible.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={9} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                    <TableCell colSpan={isAdmin ? 10 : 9} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka shërbime.
                     </TableCell>
                   </TableRow>
@@ -183,27 +184,25 @@ export default function ClientServicePage() {
                     <TableRow key={o.ID}>
                       <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>#{o.ID}</TableCell>
                       <TableCell sx={{ fontWeight: 600 }}>{o.ClientName}</TableCell>
-                      <TableCell>
-                        <Typography variant="body2" fontWeight={500}>{o.DeviceName}</Typography>
-                        {o.IMEI && (
-                          <Typography variant="caption" sx={{ fontFamily: "monospace" }} color="text.secondary">
-                            {o.IMEI}
-                          </Typography>
-                        )}
+                      <TableCell sx={{ fontWeight: 500 }}>{o.DeviceName}</TableCell>
+                      <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>
+                        {o.IMEI || "—"}
                       </TableCell>
                       <TableCell sx={{ maxWidth: 180 }}>
                         <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                           {o.Problem || "—"}
                         </Typography>
                       </TableCell>
-                      <TableCell sx={{ color: "error.main", fontWeight: 500 }}>
-                        {parseFloat(o.Cost || 0).toFixed(2)} {o.CostCurrency}
-                      </TableCell>
+                      {isAdmin && (
+                        <TableCell sx={{ color: "error.main", fontWeight: 500 }}>
+                          {parseFloat(o.Cost || 0).toFixed(2)} {o.CostCurrency}
+                        </TableCell>
+                      )}
                       <TableCell>
                         <Typography fontWeight={700} color="success.main">
                           {parseFloat(o.Price || 0).toFixed(2)} {o.Currency}
                         </Typography>
-                        {margin !== null && (
+                        {isAdmin && margin !== null && (
                           <Typography variant="caption" color={margin >= 0 ? "success.main" : "error.main"}>
                             fitim: {margin >= 0 ? "+" : ""}{margin.toFixed(2)}
                           </Typography>
