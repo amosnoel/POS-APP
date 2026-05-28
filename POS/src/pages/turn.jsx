@@ -252,7 +252,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
                               <Typography variant="body2" fontWeight={500}>{svc.ClientName}</Typography>
                               <Typography variant="caption" color="text.secondary">{svc.DeviceName}</Typography>
                             </TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
+                            <TableCell align="right" sx={{ fontWeight: 600, color: "success.main", whiteSpace: "nowrap" }}>
                               {price.toFixed(2)} {svc.Currency}
                             </TableCell>
                             <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, color: margin !== null && margin >= 0 ? "success.main" : "error.main" }}>
@@ -432,7 +432,7 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
                               <Typography variant="body2" fontWeight={500}>{svc.ClientName}</Typography>
                               <Typography variant="caption" color="text.secondary">{svc.DeviceName}</Typography>
                             </TableCell>
-                            <TableCell align="right" sx={{ fontWeight: 600, color: "success.main" }}>
+                            <TableCell align="right" sx={{ fontWeight: 600, color: "success.main", whiteSpace: "nowrap" }}>
                               {price.toFixed(2)} {svc.Currency}
                             </TableCell>
                             <TableCell align="right" sx={{ fontWeight: 700, fontSize: 12, color: margin !== null && margin >= 0 ? "success.main" : "error.main" }}>
