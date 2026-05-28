@@ -101,6 +101,18 @@ function calcProfit(orders, rate) {
   return revenueEur + revenueAll / rate - totalCostEur - totalCostAll / rate;
 }
 
+function calcServiceProfit(services, rate) {
+  if (!services || services.length === 0) return null;
+  let profit = 0;
+  for (const s of services) {
+    const price = parseFloat(s.Price) || 0;
+    const cost  = parseFloat(s.Cost)  || 0;
+    profit += (s.Currency     === "ALL" ? price / rate : price)
+            - (s.CostCurrency === "ALL" ? cost  / rate : cost);
+  }
+  return profit;
+}
+
 // Shared row component for turn history (both agent and admin views)
 const TurnHistoryRow = ({ turn, index, rate }) => {
   const [open, setOpen] = useState(false);
@@ -245,13 +257,22 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
               </Box>
             </Box>
             {(() => {
-              const profit = rate ? calcProfit(details.orders, rate) : null;
-              return profit !== null && (
-                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, bgcolor: profit >= 0 ? "#f0fdf4" : "#fff7f7" }}>
+              const orderProfit   = rate ? calcProfit(details.orders, rate) : null;
+              const serviceProfit = rate ? calcServiceProfit(details.services ?? [], rate) : null;
+              const total = orderProfit !== null || serviceProfit !== null
+                ? (orderProfit ?? 0) + (serviceProfit ?? 0)
+                : null;
+              return total !== null && (
+                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap", bgcolor: total >= 0 ? "#f0fdf4" : "#fff7f7" }}>
                   <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">Marzhi i Fitimit</Typography>
-                  <Typography fontWeight={700} fontSize={15} color={profit >= 0 ? "success.main" : "error.main"}>
-                    {profit >= 0 ? "+" : ""}€ {profit.toFixed(2)}
+                  <Typography fontWeight={700} fontSize={15} color={total >= 0 ? "success.main" : "error.main"}>
+                    {total >= 0 ? "+" : ""}€ {total.toFixed(2)}
                   </Typography>
+                  {orderProfit !== null && serviceProfit !== null && (
+                    <Typography variant="caption" color="text.secondary">
+                      produkte €{orderProfit.toFixed(2)} · shërbime €{serviceProfit.toFixed(2)}
+                    </Typography>
+                  )}
                   <Typography variant="caption" color="text.secondary">
                     (kurs: {rate?.toFixed(0)} L/€)
                   </Typography>
@@ -406,13 +427,22 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
               </Box>
             </Box>
             {(() => {
-              const profit = rate ? calcProfit(details.orders, rate) : null;
-              return profit !== null && (
-                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, bgcolor: profit >= 0 ? "#f0fdf4" : "#fff7f7" }}>
+              const orderProfit   = rate ? calcProfit(details.orders, rate) : null;
+              const serviceProfit = rate ? calcServiceProfit(details.services ?? [], rate) : null;
+              const total = orderProfit !== null || serviceProfit !== null
+                ? (orderProfit ?? 0) + (serviceProfit ?? 0)
+                : null;
+              return total !== null && (
+                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap", bgcolor: total >= 0 ? "#f0fdf4" : "#fff7f7" }}>
                   <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">Marzhi i Fitimit</Typography>
-                  <Typography fontWeight={700} fontSize={15} color={profit >= 0 ? "success.main" : "error.main"}>
-                    {profit >= 0 ? "+" : ""}€ {profit.toFixed(2)}
+                  <Typography fontWeight={700} fontSize={15} color={total >= 0 ? "success.main" : "error.main"}>
+                    {total >= 0 ? "+" : ""}€ {total.toFixed(2)}
                   </Typography>
+                  {orderProfit !== null && serviceProfit !== null && (
+                    <Typography variant="caption" color="text.secondary">
+                      produkte €{orderProfit.toFixed(2)} · shërbime €{serviceProfit.toFixed(2)}
+                    </Typography>
+                  )}
                   <Typography variant="caption" color="text.secondary">
                     (kurs: {rate?.toFixed(0)} L/€)
                   </Typography>
