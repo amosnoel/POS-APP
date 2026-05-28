@@ -282,12 +282,18 @@ export default function SupplyPage() {
 
   const fetchSupplyProducts = async (supply) => {
     try {
-      const [data, { data: stockData }] = await Promise.all([
+      const [data, { data: stockData }, { data: soldData }] = await Promise.all([
         getSupplyProducts(supply.ID),
         supabase.from("products").select('"IMEI"').eq('"SupplierID"', supply.ID),
+        supabase.from("order_item").select('"IMEI"').eq('"SupplierID"', supply.ID),
       ]);
       const inStockImeis = new Set((stockData ?? []).map((p) => p.IMEI).filter(Boolean));
-      setSupplierProducts(data.map((p) => ({ ...p, inStock: inStockImeis.has(p.IMEI) })));
+      const soldImeis = new Set((soldData ?? []).map((p) => p.IMEI).filter(Boolean));
+      setSupplierProducts(data.map((p) => ({
+        ...p,
+        inStock: inStockImeis.has(p.IMEI),
+        sold: soldImeis.has(p.IMEI),
+      })));
       setSelectedSupply(supply);
       setSupplierProductsModalOpen(true);
     } catch (err) {
@@ -960,8 +966,10 @@ export default function SupplyPage() {
                             <Button size="small" variant="outlined" color="error" onClick={() => setReturnProduct(p)}>
                               Kthe
                             </Button>
-                          ) : (
+                          ) : p.sold ? (
                             <Chip label="Shitur" size="small" variant="outlined" sx={{ fontSize: 11, opacity: 0.6 }} />
+                          ) : (
+                            <Chip label="Kthyer" size="small" color="warning" variant="outlined" sx={{ fontSize: 11 }} />
                           )}
                         </TableCell>
                       </TableRow>
