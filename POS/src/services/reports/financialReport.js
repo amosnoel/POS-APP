@@ -11,7 +11,7 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
     return q;
   };
 
-  const [ordRes, supRes, expRes, retRes, bonRes, stores, users] = await Promise.all([
+  const [ordRes, supRes, expRes, retRes, bonRes, svcRes, stores, users] = await Promise.all([
     (() => {
       let q = supabase.from("orders").select('"AmountPaid","Currency","OrderDate","StoreID"')
         .eq('"Status"', "Paid").gte('"OrderDate"', range.startISO).lte('"OrderDate"', range.endISO).range(0, 49999);
@@ -42,6 +42,14 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
       if (storeId) q = q.eq('"StoreID"', storeId);
       return q;
     })(),
+    (() => {
+      let q = supabase.from("client_service")
+        .select('"Price","Cost","Currency","CostCurrency","PaidAt","StoreID","ClientName","DeviceName"')
+        .eq('"Status"', "paid")
+        .gte('"PaidAt"', range.startISO).lte('"PaidAt"', range.endISO).range(0, 49999);
+      if (storeId) q = q.eq('"StoreID"', storeId);
+      return q;
+    })(),
     getStores(),
     getUsers(),
   ]);
@@ -51,6 +59,7 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
   const expenses = expRes.data ?? [];
   const returns_ = retRes.data ?? [];
   const bonuses  = bonRes.data ?? [];
+  const services = svcRes.data ?? [];
 
   const storeMap = Object.fromEntries(stores.map((s) => [s.StoreID, s.StoreName]));
   const userMap  = Object.fromEntries(users.map((u) => [u.ID, u.Name]));
@@ -68,8 +77,12 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
   const retALL = sumBy(returns_, "RefundAmount","ALL");
   const bonEUR = sumBy(bonuses,  "BonusAmount", "EUR", "BonusCurrency");
   const bonALL = sumBy(bonuses,  "BonusAmount", "ALL", "BonusCurrency");
-  const netEUR = revEUR - supEUR - expEUR - retEUR - bonEUR;
-  const netALL = revALL - supALL - expALL - retALL - bonALL;
+  const svcRevEUR  = sumBy(services, "Price", "EUR");
+  const svcRevALL  = sumBy(services, "Price", "ALL");
+  const svcCostEUR = sumBy(services, "Cost",  "EUR", "CostCurrency");
+  const svcCostALL = sumBy(services, "Cost",  "ALL", "CostCurrency");
+  const netEUR = revEUR + svcRevEUR - svcCostEUR - supEUR - expEUR - retEUR - bonEUR;
+  const netALL = revALL + svcRevALL - svcCostALL - supALL - expALL - retALL - bonALL;
 
   const wb = await makeWorkbook();
 
@@ -88,6 +101,8 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
   setEurFormat(sumWs, 2); setAllFormat(sumWs, 3);
   addDataRows(sumWs, [
     ["Të ardhura (shitje)", revEUR, revALL],
+    ["Të ardhura (shërbime)", svcRevEUR, svcRevALL],
+    ["Kosto shërbimesh", svcCostEUR, svcCostALL],
     ["Kosto furnizimi (pagesa)", supEUR, supALL],
     ["Shpenzime", expEUR, expALL],
     ["Kthime (refund)", retEUR, retALL],
@@ -124,6 +139,15 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
     if (!byMonth[m]) byMonth[m] = { month: m, rev_eur: 0, rev_all: 0, cost_eur: 0, cost_all: 0 };
     if (b.BonusCurrency === "EUR") byMonth[m].cost_eur += parseFloat(b.BonusAmount) || 0;
     else byMonth[m].cost_all += parseFloat(b.BonusAmount) || 0;
+  }
+  for (const svc of services) {
+    const m = svc.PaidAt?.slice(0, 7);
+    if (!m) continue;
+    if (!byMonth[m]) byMonth[m] = { month: m, rev_eur: 0, rev_all: 0, cost_eur: 0, cost_all: 0 };
+    if (svc.Currency === "EUR") byMonth[m].rev_eur += parseFloat(svc.Price) || 0;
+    else byMonth[m].rev_all += parseFloat(svc.Price) || 0;
+    if (svc.CostCurrency === "EUR") byMonth[m].cost_eur += parseFloat(svc.Cost) || 0;
+    else byMonth[m].cost_all += parseFloat(svc.Cost) || 0;
   }
   const monthRows = Object.values(byMonth).sort((a, b) => a.month.localeCompare(b.month));
   const plWs = addSheet(wb, "P&L Mujore", ["Muaji", "Të ardhura EUR", "Të ardhura ALL", "Fitim neto EUR", "Fitim neto ALL"]);
@@ -196,6 +220,14 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
     if (!storeP[sid]) storeP[sid] = { name: storeMap[sid] ?? `Dyqan ${sid}`, rev_eur: 0, rev_all: 0, cost_eur: 0, cost_all: 0 };
     if (e.Currency === "EUR") storeP[sid].cost_eur += parseFloat(e.Amount) || 0;
     else storeP[sid].cost_all += parseFloat(e.Amount) || 0;
+  }
+  for (const svc of services) {
+    const sid = svc.StoreID;
+    if (!storeP[sid]) storeP[sid] = { name: storeMap[sid] ?? `Dyqan ${sid}`, rev_eur: 0, rev_all: 0, cost_eur: 0, cost_all: 0 };
+    if (svc.Currency === "EUR") storeP[sid].rev_eur += parseFloat(svc.Price) || 0;
+    else storeP[sid].rev_all += parseFloat(svc.Price) || 0;
+    if (svc.CostCurrency === "EUR") storeP[sid].cost_eur += parseFloat(svc.Cost) || 0;
+    else storeP[sid].cost_all += parseFloat(svc.Cost) || 0;
   }
   const spWs = addSheet(wb, "Sipas Dyqanit", ["Dyqani", "Të ardhura EUR", "Të ardhura ALL", "Kosto EUR", "Kosto ALL", "Fitim neto EUR", "Fitim neto ALL"]);
   setColumnWidths(spWs, [22, 16, 16, 14, 14, 16, 16]);
