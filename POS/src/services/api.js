@@ -730,31 +730,43 @@ export async function getTurnSupplies(turnId) {
 }
 
 export async function getPaidOrderMargins() {
-  const { data: paidOrders, error: oe } = await supabase
-    .from("orders")
-    .select('"ID","Currency"')
-    .eq('"Status"', "Paid");
+  const [{ data: paidOrders, error: oe }, { data: services, error: se }] = await Promise.all([
+    supabase.from("orders").select('"ID","Currency"').eq('"Status"', "Paid"),
+    supabase.from("client_service").select('"Price","Cost","Currency","CostCurrency"').eq('"Status"', "paid"),
+  ]);
   if (oe) throw new Error(oe.message);
-  if (!paidOrders.length) return { totalCost: 0, revenueEur: 0, revenueAll: 0 };
-  const ids = paidOrders.map((o) => o.ID);
-  const { data: items, error: ie } = await supabase
-    .from("order_item")
-    .select('"OrderID","Price","CostPrice","CostCurrency"')
-    .in('"OrderID"', ids);
-  if (ie) throw new Error(ie.message);
-
-  const currencyByOrder = {};
-  for (const o of paidOrders) currencyByOrder[o.ID] = o.Currency;
+  if (se) throw new Error(se.message);
 
   let totalCostEur = 0, totalCostAll = 0, revenueEur = 0, revenueAll = 0;
-  for (const item of items ?? []) {
-    const cost = parseFloat(item.CostPrice) || 0;
-    if ((item.CostCurrency || 'EUR') === 'ALL') totalCostAll += cost;
-    else totalCostEur += cost;
-    const sale = parseFloat(item.Price) || 0;
-    if (currencyByOrder[item.OrderID] === "EUR") revenueEur += sale;
-    else revenueAll += sale;
+
+  if (paidOrders?.length) {
+    const ids = paidOrders.map((o) => o.ID);
+    const { data: items, error: ie } = await supabase
+      .from("order_item")
+      .select('"OrderID","Price","CostPrice","CostCurrency"')
+      .in('"OrderID"', ids);
+    if (ie) throw new Error(ie.message);
+
+    const currencyByOrder = {};
+    for (const o of paidOrders) currencyByOrder[o.ID] = o.Currency;
+
+    for (const item of items ?? []) {
+      const cost = parseFloat(item.CostPrice) || 0;
+      if ((item.CostCurrency || 'EUR') === 'ALL') totalCostAll += cost;
+      else totalCostEur += cost;
+      const sale = parseFloat(item.Price) || 0;
+      if (currencyByOrder[item.OrderID] === "EUR") revenueEur += sale;
+      else revenueAll += sale;
+    }
   }
+
+  for (const svc of services ?? []) {
+    const price = parseFloat(svc.Price) || 0;
+    const cost  = parseFloat(svc.Cost)  || 0;
+    if (svc.Currency     === "ALL") revenueAll  += price; else revenueEur  += price;
+    if (svc.CostCurrency === "ALL") totalCostAll += cost;  else totalCostEur += cost;
+  }
+
   return { totalCostEur, totalCostAll, revenueEur, revenueAll };
 }
 
