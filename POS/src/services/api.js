@@ -66,12 +66,13 @@ export async function loginUser(username, password) {
 // ─── STORES ──────────────────────────────────────────────────────────────────
 
 export async function getStores() {
-  const [storesRes, { data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
+  const [storesRes, { data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
     supabase.from("stores").select("*").order('"StoreID"'),
     supabase.from("orders").select('"StoreID","AmountPaid","Currency"').neq('"Status"', "Unpaid"),
     supabase.from("supply").select('"StoreID","AmountPaid","SupplyCurrency"'),
     supabase.from("expenses").select('"StoreID","Amount","Currency"'),
     supabase.from("returns").select('"StoreID","RefundAmount","Currency"'),
+    supabase.from("client_service").select('"StoreID","Price","Currency"').eq('"Status"', "paid"),
   ]);
   const stores = throwOnError(storesRes);
 
@@ -80,6 +81,11 @@ export async function getStores() {
     if (!bal[o.StoreID]) bal[o.StoreID] = { eur: 0, all: 0 };
     o.Currency === "EUR" ? (bal[o.StoreID].eur += parseFloat(o.AmountPaid) || 0)
                          : (bal[o.StoreID].all += parseFloat(o.AmountPaid) || 0);
+  }
+  for (const svc of services ?? []) {
+    if (!bal[svc.StoreID]) bal[svc.StoreID] = { eur: 0, all: 0 };
+    svc.Currency === "EUR" ? (bal[svc.StoreID].eur += parseFloat(svc.Price) || 0)
+                           : (bal[svc.StoreID].all += parseFloat(svc.Price) || 0);
   }
   for (const s of supplies ?? []) {
     if (!bal[s.StoreID]) bal[s.StoreID] = { eur: 0, all: 0 };
@@ -120,25 +126,27 @@ export async function deleteStore(storeId) {
 }
 
 export async function getTotalBalance() {
-  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
     supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "EUR"),
     supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "EUR"),
     supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR"),
     supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "EUR"),
+    supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "EUR"),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 export async function getTotalALLBalance() {
-  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }] = await Promise.all([
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
     supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "ALL"),
     supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "ALL"),
     supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL"),
     supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "ALL"),
+    supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "ALL"),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 // ─── USERS ───────────────────────────────────────────────────────────────────
