@@ -11,7 +11,7 @@ import { getExpenses, addExpense, getStores } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 const CATEGORIES = ["Qira", "Paga", "Faturat", "Transport", "Tjetër"];
-const CURRENCIES = ["EUR", "ALL"];
+const CURRENCIES = ["ALL", "EUR"];
 
 const CATEGORY_COLOR = {
   Qira: "primary",

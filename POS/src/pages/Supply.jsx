@@ -22,7 +22,7 @@ import {
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
 
-const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "ALL"];
+const CURRENCIES = ["ALL", "EUR"];
 const STAT_COLOR = { unpaid: "warning", Paid: "success", paid: "success" };
 
 function generateIMEI() {

@@ -14,7 +14,7 @@ import {
 } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
-const CURRENCIES = ["EUR", "ALL", "USD", "CHF", "GBP"];
+const CURRENCIES = ["ALL", "EUR"];
 
 const STATUS_META = {
   pending:     { label: "Pritje",   color: "warning" },
@@ -278,18 +278,12 @@ export default function ClientServicePage() {
                   onChange={(e) => setForm({ ...form, cost: e.target.value })} />
               </Grid>
               <Grid item xs={6}>
-                <TextField select label="Monedha e kostos" fullWidth value={form.costCurrency}
-                  onChange={(e) => setForm({ ...form, costCurrency: e.target.value })}>
-                  {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
-                </TextField>
-              </Grid>
-              <Grid item xs={6}>
                 <TextField label="Çmimi i shërbimit *" fullWidth type="number" value={form.price}
                   onChange={(e) => setForm({ ...form, price: e.target.value })} />
               </Grid>
               <Grid item xs={6}>
                 <TextField select label="Monedha" fullWidth value={form.currency}
-                  onChange={(e) => setForm({ ...form, currency: e.target.value })}>
+                  onChange={(e) => setForm({ ...form, currency: e.target.value, costCurrency: e.target.value })}>
                   {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
                 </TextField>
               </Grid>
