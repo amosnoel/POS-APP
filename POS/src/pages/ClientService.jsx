@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  Alert, Box, Button, Card, CardContent, Chip, CircularProgress,
+  Alert, Autocomplete, Box, Button, Card, CardContent, Chip, CircularProgress,
   Dialog, DialogActions, DialogContent, DialogTitle, Grid,
   IconButton, MenuItem, Snackbar, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Typography,
@@ -11,6 +11,7 @@ import {
   getClientServiceOrders, createClientServiceOrder,
   updateClientServiceStatus, payClientServiceOrder,
   deleteClientServiceOrder, getStoreTurns, getOrOpenStoreTurn,
+  getServiceParts, getEurToAllRate,
 } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
@@ -51,6 +52,10 @@ export default function ClientServicePage() {
   const [paying,     setPaying]     = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [snackbar,   setSnackbar]   = useState({ open: false, message: "", severity: "success" });
+  const [availableParts, setAvailableParts] = useState([]);
+  const [selectedParts,  setSelectedParts]  = useState([]);
+  const [partSelectorKey, setPartSelectorKey] = useState(0);
+  const [eurRate, setEurRate] = useState(108);
 
   const load = () =>
     getClientServiceOrders(isAdmin ? null : storeId)
@@ -59,6 +64,58 @@ export default function ClientServicePage() {
       .finally(() => setLoading(false));
 
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    getServiceParts(isAdmin ? null : storeId)
+      .then((parts) => {
+        const seen = new Set();
+        setAvailableParts(parts.filter((p) => {
+          const key = `${p.Name}||${p.Currency}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }));
+      })
+      .catch(console.error);
+    getEurToAllRate().then(setEurRate).catch(console.error);
+  }, []);
+
+  const convertPrice = (price, from, to, rate) => {
+    const val = parseFloat(price) || 0;
+    if (from === to) return val;
+    if (from === "EUR" && to === "ALL") return val * rate;
+    if (from === "ALL" && to === "EUR") return val / rate;
+    return val;
+  };
+
+  const computePartsCost = (parts, toCurrency, rate) =>
+    parts.reduce((sum, p) => sum + convertPrice(p.Price, p.Currency, toCurrency, rate), 0);
+
+  const addSelectedPart = (part) => {
+    const newParts = [...selectedParts, part];
+    setSelectedParts(newParts);
+    setPartSelectorKey((k) => k + 1);
+    const total = computePartsCost(newParts, form.costCurrency, eurRate);
+    setForm((prev) => ({ ...prev, cost: total.toFixed(2) }));
+  };
+
+  const removeSelectedPart = (idx) => {
+    const newParts = selectedParts.filter((_, i) => i !== idx);
+    setSelectedParts(newParts);
+    if (newParts.length === 0) {
+      setForm((prev) => ({ ...prev, cost: "" }));
+    } else {
+      const total = computePartsCost(newParts, form.costCurrency, eurRate);
+      setForm((prev) => ({ ...prev, cost: total.toFixed(2) }));
+    }
+  };
+
+  // Recalculate cost whenever the currency changes and parts are selected
+  useEffect(() => {
+    if (selectedParts.length === 0) return;
+    const total = computePartsCost(selectedParts, form.costCurrency, eurRate);
+    setForm((prev) => ({ ...prev, cost: total.toFixed(2) }));
+  }, [form.costCurrency]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const show = (message, severity = "success") =>
     setSnackbar({ open: true, message, severity });
@@ -71,6 +128,7 @@ export default function ClientServicePage() {
       show("Shërbimi u shtua!");
       setCreateOpen(false);
       setForm(emptyForm);
+      setSelectedParts([]);
       load();
     } catch (err) {
       show("Gabim: " + err.message, "error");
@@ -251,7 +309,7 @@ export default function ClientServicePage() {
       </Card>
 
       {/* Create dialog */}
-      <Dialog open={createOpen} onClose={() => { setCreateOpen(false); setForm(emptyForm); }} fullWidth maxWidth="sm">
+      <Dialog open={createOpen} onClose={() => { setCreateOpen(false); setForm(emptyForm); setSelectedParts([]); }} fullWidth maxWidth="sm">
         <DialogTitle sx={{ fontWeight: 600 }}>Shërbim i ri</DialogTitle>
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 0.5 }}>
@@ -273,6 +331,47 @@ export default function ClientServicePage() {
                 <TextField label="Problemi / Përshkrimi" fullWidth multiline rows={2}
                   value={form.problem} onChange={(e) => setForm({ ...form, problem: e.target.value })} />
               </Grid>
+              {availableParts.length > 0 && (
+                <Grid item xs={12}>
+                  <Autocomplete
+                    key={partSelectorKey}
+                    options={availableParts}
+                    getOptionLabel={(opt) => `${opt.Name} — ${opt.Price} ${opt.Currency}`}
+                    onChange={(_, val) => { if (val) addSelectedPart(val); }}
+                    renderInput={(params) => (
+                      <TextField {...params} label="Shto pjesë nga furnizimi (opsionale)" size="small" fullWidth />
+                    )}
+                  />
+                  {selectedParts.length > 0 && (
+                    <Box sx={{ mt: 1, p: 1.5, bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2 }}>
+                      {selectedParts.map((p, i) => {
+                        const converted = convertPrice(p.Price, p.Currency, form.costCurrency, eurRate);
+                        const differs = p.Currency !== form.costCurrency;
+                        return (
+                          <Box key={i} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 0.25 }}>
+                            <Typography variant="body2">{p.Name}</Typography>
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                              <Box sx={{ textAlign: "right" }}>
+                                <Typography variant="body2" color="text.secondary">
+                                  {p.Price} {p.Currency}
+                                </Typography>
+                                {differs && (
+                                  <Typography variant="caption" color="warning.main">
+                                    ≈ {converted.toFixed(2)} {form.costCurrency}
+                                  </Typography>
+                                )}
+                              </Box>
+                              <IconButton size="small" color="error" onClick={() => removeSelectedPart(i)}>
+                                <Delete fontSize="small" />
+                              </IconButton>
+                            </Box>
+                          </Box>
+                        );
+                      })}
+                    </Box>
+                  )}
+                </Grid>
+              )}
               <Grid item xs={6}>
                 <TextField label="Kosto (pjesë, etj.)" fullWidth type="number" value={form.cost}
                   onChange={(e) => setForm({ ...form, cost: e.target.value })} />
@@ -295,7 +394,7 @@ export default function ClientServicePage() {
           </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => { setCreateOpen(false); setForm(emptyForm); }} color="inherit">Anulo</Button>
+          <Button onClick={() => { setCreateOpen(false); setForm(emptyForm); setSelectedParts([]); }} color="inherit">Anulo</Button>
           <Button
             variant="contained"
             onClick={handleCreate}

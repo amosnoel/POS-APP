@@ -1,5 +1,5 @@
 import {
-  Add, Delete, Download, DownloadForOffline, Inventory2, Payment, Search,
+  Add, Build, Delete, Download, DownloadForOffline, Inventory2, Payment, Search,
   FileUpload, TableChart,
 } from "@mui/icons-material";
 import { fmtDate } from "../lib/date";
@@ -60,6 +60,11 @@ export default function SupplyPage() {
   const [newAccesoriesSupply, setNewAccesoriesSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: storeId ?? 0, accesories: [] });
   const [newAccessory, setNewAccessory] = useState({ name: "", price: 0, Currency: "EUR", color: "", storage: "", salePrice: "", imei: "" });
   const [accessoryCount, setAccessoryCount] = useState(1);
+
+  const [addServicePartsOpen, setAddServicePartsOpen] = useState(false);
+  const [newServicePartsSupply, setNewServicePartsSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: storeId ?? 0, parts: [] });
+  const [newServicePart, setNewServicePart] = useState({ name: "", price: 0 });
+  const [servicePartCount, setServicePartCount] = useState(1);
 
   const [isPaySupplyOpen, setIsPaySupplyOpen] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
@@ -178,6 +183,43 @@ export default function SupplyPage() {
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
       setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
+    }
+  };
+
+  const handleAddServicePart = () => {
+    if (!newServicePart.name.trim()) return;
+    const toAdd = Array.from({ length: servicePartCount }, () => ({
+      name: newServicePart.name,
+      price: newServicePart.price,
+      currency: newServicePartsSupply.supplyCurrency,
+      type: "Pjesë Shërbimi",
+    }));
+    setNewServicePartsSupply((prev) => ({ ...prev, parts: [...prev.parts, ...toAdd] }));
+    setNewServicePart({ name: "", price: 0 });
+    setServicePartCount(1);
+  };
+
+  const handleSubmitServiceParts = async () => {
+    try {
+      await addSupply({
+        supplierName: newServicePartsSupply.supplierName,
+        supplyCurrency: newServicePartsSupply.supplyCurrency,
+        storeSupplied: newServicePartsSupply.storeSupplied,
+        products: newServicePartsSupply.parts.map((p) => ({
+          name: p.name,
+          price: p.price,
+          currency: p.currency,
+          color: "",
+          storage: "",
+          type: "Pjesë Shërbimi",
+        })),
+        turnId,
+        supplyType: "service_parts",
+      });
+      setSnackbar({ open: true, message: "Pjesët e shërbimit u shtuan!", severity: "success" });
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (err) {
+      setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
     }
   };
 
@@ -440,6 +482,9 @@ export default function SupplyPage() {
         </Button>
         <Button variant="contained" startIcon={<Inventory2 />} onClick={() => setAddAccessoriesOpen(true)}>
           Aksesorë
+        </Button>
+        <Button variant="contained" color="warning" startIcon={<Build />} onClick={() => setAddServicePartsOpen(true)}>
+          Pjesë Shërbimi
         </Button>
         <Button variant="contained" color="secondary" startIcon={<Add />} onClick={() => setAddSupplyOpen(true)}>
           Furnizim i ri
@@ -829,6 +874,90 @@ export default function SupplyPage() {
           <Button onClick={() => setAddAccessoriesOpen(false)} color="inherit">Anulo</Button>
           <Button variant="contained" color="success" onClick={handleAddAccessory} disabled={!newAccesoriesSupply.supplierName.trim() || newAccesoriesSupply.accesories.length === 0}>
             Shto Furnizimin ({newAccesoriesSupply.accesories.length} aksesorë)
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Add Service Parts Dialog */}
+      <Dialog open={addServicePartsOpen} onClose={() => { setAddServicePartsOpen(false); setServicePartCount(1); }} fullWidth maxWidth="md">
+        <DialogTitle sx={{ fontWeight: 600 }}>Shto Furnizim Pjesësh Shërbimi</DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
+            <Grid container spacing={1.5}>
+              <Grid item xs={12} sm={5}>
+                <TextField label="Emri i furnitorit" fullWidth value={newServicePartsSupply.supplierName}
+                  onChange={(e) => setNewServicePartsSupply({ ...newServicePartsSupply, supplierName: e.target.value })} />
+              </Grid>
+              <Grid item xs={6} sm={3}>
+                <TextField select label="Monedha" fullWidth value={newServicePartsSupply.supplyCurrency}
+                  onChange={(e) => setNewServicePartsSupply({ ...newServicePartsSupply, supplyCurrency: e.target.value })}>
+                  {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                </TextField>
+              </Grid>
+              <Grid item xs={6} sm={4}>
+                <TextField select label="Dyqani" fullWidth value={newServicePartsSupply.storeSupplied}
+                  onChange={(e) => isAdmin && setNewServicePartsSupply({ ...newServicePartsSupply, storeSupplied: e.target.value })}
+                  inputProps={{ readOnly: !isAdmin }}
+                >
+                  {(isAdmin ? stores : stores.filter((st) => String(st.StoreID) === String(storeId))).map((st) => (
+                    <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            </Grid>
+
+            <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <Typography variant="subtitle2" fontWeight={600} color="text.secondary">Shto pjesë</Typography>
+              <Grid container spacing={1.5}>
+                <Grid item xs={12} sm={6}>
+                  <TextField label="Emri i pjesës *" fullWidth value={newServicePart.name}
+                    onChange={(e) => setNewServicePart({ ...newServicePart, name: e.target.value })}
+                    onKeyDown={(e) => e.key === "Enter" && handleAddServicePart()}
+                    placeholder="p.sh. Ekran iPhone 13, Bateri Samsung S21" />
+                </Grid>
+                <Grid item xs={6} sm={3}>
+                  <TextField label={`Çmimi (${newServicePartsSupply.supplyCurrency})`} fullWidth type="number"
+                    value={newServicePart.price}
+                    onChange={(e) => setNewServicePart({ ...newServicePart, price: parseFloat(e.target.value) || 0 })} />
+                </Grid>
+                <Grid item xs={6} sm={3}>
+                  <TextField label="Sasia" fullWidth type="number" value={servicePartCount}
+                    onChange={(e) => setServicePartCount(Math.max(1, Number(e.target.value)))}
+                    inputProps={{ min: 1 }} />
+                </Grid>
+              </Grid>
+              <Button variant="contained" color="warning" onClick={handleAddServicePart}
+                disabled={!newServicePart.name.trim()} sx={{ alignSelf: "flex-start" }}>
+                Shto {servicePartCount > 1 ? `(${servicePartCount})` : ""}
+              </Button>
+            </Box>
+
+            {newServicePartsSupply.parts.length > 0 && (
+              <Box sx={{ bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2, p: 2 }}>
+                <Typography variant="caption" fontWeight={700} color="#d97706" display="block" mb={1}>
+                  {newServicePartsSupply.parts.length} pjesë të shtuara
+                </Typography>
+                {newServicePartsSupply.parts.map((p, i) => (
+                  <Box key={i} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 0.3 }}>
+                    <Typography variant="body2">{p.name}</Typography>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Typography variant="body2" color="text.secondary">{p.price} {p.currency}</Typography>
+                      <IconButton size="small" color="error"
+                        onClick={() => setNewServicePartsSupply((prev) => ({ ...prev, parts: prev.parts.filter((_, idx) => idx !== i) }))}>
+                        <Delete fontSize="small" />
+                      </IconButton>
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            )}
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setAddServicePartsOpen(false)} color="inherit">Anulo</Button>
+          <Button variant="contained" color="warning" onClick={handleSubmitServiceParts}
+            disabled={!newServicePartsSupply.supplierName.trim() || newServicePartsSupply.parts.length === 0}>
+            Shto Furnizimin ({newServicePartsSupply.parts.length} pjesë)
           </Button>
         </DialogActions>
       </Dialog>

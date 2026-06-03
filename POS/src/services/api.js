@@ -195,8 +195,9 @@ export async function getSupply() {
 }
 
 export async function addSupply(formData) {
-  const { supplierName, supplyCurrency, storeSupplied, products, turnId, paid } = formData;
+  const { supplierName, supplyCurrency, storeSupplied, products, turnId, paid, supplyType } = formData;
   const total = products.reduce((s, p) => s + (parseFloat(p.price) || 0), 0);
+  const isServiceParts = supplyType === "service_parts";
 
   // Insert supply record
   const supply = throwOnError(
@@ -212,47 +213,61 @@ export async function addSupply(formData) {
         AmountPaid: paid ? total.toFixed(2) : 0,
         SupplyStat: paid ? "Paid" : "unpaid",
         TurnID: turnId ? parseInt(turnId) : null,
+        Type: supplyType ?? null,
       })
       .select()
       .single()
   );
 
-  // Insert products
-  const productRows = products.map((p) => ({
-    Name: p.name,
-    Price: p.price,
-    Currency: p.currency ?? p.Currency,
-    Color: p.color,
-    Storage: p.storage,
-    IMEI: p.imei ?? null,
-    StoreID: storeSupplied,
-    SupplierID: supply.ID,
-    SalePrice: p.sale_price ?? p.salePrice ?? 0,
-    Condition: p.condition ?? "I ri",
-    Type: p.type ?? p.Type ?? "Telefon",
-  }));
+  const resolvedType = isServiceParts ? "Pjesë Shërbimi" : null;
 
   const supplyProductRows = products.map((p) => ({
     Name: p.name,
     Price: p.price,
     Currency: p.currency ?? p.Currency,
-    Color: p.color,
-    Storage: p.storage,
+    Color: p.color ?? "",
+    Storage: p.storage ?? "",
     IMEI: p.imei ?? null,
     StoreID: storeSupplied,
     SupplierID: supply.ID,
     Condition: p.condition ?? "I ri",
-    Type: p.type ?? p.Type ?? "Telefon",
+    Type: resolvedType ?? p.type ?? p.Type ?? "Telefon",
   }));
 
-  const { error: pe } = await supabase.from("products").insert(productRows);
-  if (pe) throw new Error(pe.message);
+  // Service parts go only in supply_products, not in live inventory
+  if (!isServiceParts) {
+    const productRows = products.map((p) => ({
+      Name: p.name,
+      Price: p.price,
+      Currency: p.currency ?? p.Currency,
+      Color: p.color,
+      Storage: p.storage,
+      IMEI: p.imei ?? null,
+      StoreID: storeSupplied,
+      SupplierID: supply.ID,
+      SalePrice: p.sale_price ?? p.salePrice ?? 0,
+      Condition: p.condition ?? "I ri",
+      Type: p.type ?? p.Type ?? "Telefon",
+    }));
+    const { error: pe } = await supabase.from("products").insert(productRows);
+    if (pe) throw new Error(pe.message);
+  }
 
   const { error: spe } = await supabase.from("supply_products").insert(supplyProductRows);
   if (spe) throw new Error(spe.message);
 
   logAudit("add_supply", "supply", supply.ID, { supplierName, total });
   return supply;
+}
+
+export async function getServiceParts(storeId) {
+  let query = supabase
+    .from("supply_products")
+    .select("*")
+    .eq('"Type"', "Pjesë Shërbimi")
+    .order('"Name"', { ascending: true });
+  if (storeId) query = query.eq('"StoreID"', storeId);
+  return throwOnError(await query);
 }
 
 export async function getSupplyProducts(supplierId) {
