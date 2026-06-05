@@ -28,6 +28,7 @@ import OrderDetail from "./pages/orders/OrderDetail";
 import BonusesPage from "./pages/Bonuses";
 import ReturnsPage from "./pages/Returns";
 import ReportsPage from "./pages/Reports";
+import SuperAdminPage from "./pages/SuperAdminPage";
 
 export const ColorModeContext = createContext({ toggleColorMode: () => {} });
 
@@ -42,15 +43,22 @@ const ProtectedRoute = ({ children }) => {
 
 const AdminRoute = ({ children }) => {
   const isLoggedIn = localStorage.getItem("ID");
-  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
-  return isLoggedIn && isAdmin ? children : <Navigate to="/login" replace />;
+  const role = localStorage.getItem("role")?.toLowerCase();
+  return isLoggedIn && role === "admin" ? children : <Navigate to="/login" replace />;
+};
+
+const SuperAdminRoute = ({ children }) => {
+  const isLoggedIn = localStorage.getItem("ID");
+  const role = localStorage.getItem("role")?.toLowerCase();
+  return isLoggedIn && role === "superadmin" ? children : <Navigate to="/login" replace />;
 };
 
 const HomeRoute = () => {
   const isLoggedIn = localStorage.getItem("ID");
-  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
+  const role = localStorage.getItem("role")?.toLowerCase();
   if (!isLoggedIn) return <Navigate to="/login" replace />;
-  return isAdmin ? <AdminHome /> : <AgentHome />;
+  if (role === "superadmin") return <SuperAdminPage />;
+  return role === "admin" ? <AdminHome /> : <AgentHome />;
 };
 
 function buildTheme(mode) {
@@ -267,6 +275,7 @@ function App() {
             <Route path="/order/:orderId" element={<ProtectedRoute><OrderDetail /></ProtectedRoute>} />
             <Route path="/bonuses" element={<ProtectedRoute><BonusesPage /></ProtectedRoute>} />
             <Route path="/returns" element={<ProtectedRoute><ReturnsPage /></ProtectedRoute>} />
+            <Route path="/superadmin" element={<SuperAdminRoute><SuperAdminPage /></SuperAdminRoute>} />
           </Routes>
         </Layout>
       </ThemeProvider>

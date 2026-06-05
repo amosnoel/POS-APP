@@ -35,6 +35,9 @@ export default function Navbar() {
       localStorage.removeItem("StoreID");
       localStorage.removeItem("role");
       localStorage.removeItem("Turn");
+      localStorage.removeItem("BusinessID");
+      localStorage.removeItem("ChainID");
+      localStorage.removeItem("storeIds");
       setDialog(false);
       navigate("/login");
     }

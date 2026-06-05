@@ -36,6 +36,25 @@ export async function getEurToAllRate() {
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
+// Returns the array of StoreIDs the current user can see, or null for superadmin (no filter).
+function getMyStoreIds() {
+  const role = localStorage.getItem("role")?.toLowerCase();
+  if (role === "superadmin") return null;
+  const raw = localStorage.getItem("storeIds");
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+// Returns the BusinessID of the current user, or null for superadmin.
+function getMyBusinessId() {
+  const role = localStorage.getItem("role")?.toLowerCase();
+  if (role === "superadmin") return null;
+  const raw = localStorage.getItem("BusinessID");
+  if (!raw) return null;
+  const id = parseInt(raw);
+  return isNaN(id) ? null : id;
+}
+
 function throwOnError({ data, error }) {
   if (error) throw new Error(error.message);
   return data;
@@ -66,13 +85,21 @@ export async function loginUser(username, password) {
 // ─── STORES ──────────────────────────────────────────────────────────────────
 
 export async function getStores() {
+  const businessId = getMyBusinessId();
+  const storeIds   = getMyStoreIds();
+
+  let storesQuery = supabase.from("stores").select("*").order('"StoreID"');
+  if (businessId) storesQuery = storesQuery.eq('"BusinessID"', businessId);
+
+  const applyStoreFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
+
   const [storesRes, { data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
-    supabase.from("stores").select("*").order('"StoreID"'),
-    supabase.from("orders").select('"StoreID","AmountPaid","Currency"').neq('"Status"', "Unpaid"),
-    supabase.from("supply").select('"StoreID","AmountPaid","SupplyCurrency"'),
-    supabase.from("expenses").select('"StoreID","Amount","Currency"'),
-    supabase.from("returns").select('"StoreID","RefundAmount","Currency"'),
-    supabase.from("client_service").select('"StoreID","Price","Currency"').eq('"Status"', "paid"),
+    storesQuery,
+    applyStoreFilter(supabase.from("orders").select('"StoreID","AmountPaid","Currency"').neq('"Status"', "Unpaid")),
+    applyStoreFilter(supabase.from("supply").select('"StoreID","AmountPaid","SupplyCurrency"')),
+    applyStoreFilter(supabase.from("expenses").select('"StoreID","Amount","Currency"')),
+    applyStoreFilter(supabase.from("returns").select('"StoreID","RefundAmount","Currency"')),
+    applyStoreFilter(supabase.from("client_service").select('"StoreID","Price","Currency"').eq('"Status"', "paid")),
   ]);
   const stores = throwOnError(storesRes);
 
@@ -110,11 +137,12 @@ export async function getStores() {
   }));
 }
 
-export async function addStore({ storeName, location }) {
+export async function addStore({ storeName, location, businessId }) {
+  const bizId = businessId ?? getMyBusinessId();
   return throwOnError(
     await supabase
       .from("stores")
-      .insert({ StoreName: storeName, Location: location, Balance: 0, ALL_Balance: 0 })
+      .insert({ StoreName: storeName, Location: location, Balance: 0, ALL_Balance: 0, BusinessID: bizId })
       .select()
       .single()
   );
@@ -126,24 +154,28 @@ export async function deleteStore(storeId) {
 }
 
 export async function getTotalBalance() {
+  const storeIds = getMyStoreIds();
+  const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
   const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
-    supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "EUR"),
-    supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "EUR"),
-    supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR"),
-    supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "EUR"),
-    supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "EUR"),
+    applyFilter(supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "EUR")),
+    applyFilter(supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "EUR")),
+    applyFilter(supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR")),
+    applyFilter(supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "EUR")),
+    applyFilter(supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "EUR")),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
   return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 export async function getTotalALLBalance() {
+  const storeIds = getMyStoreIds();
+  const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
   const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
-    supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "ALL"),
-    supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "ALL"),
-    supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL"),
-    supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "ALL"),
-    supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "ALL"),
+    applyFilter(supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "ALL")),
+    applyFilter(supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "ALL")),
+    applyFilter(supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL")),
+    applyFilter(supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "ALL")),
+    applyFilter(supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "ALL")),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
   return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
@@ -152,12 +184,11 @@ export async function getTotalALLBalance() {
 // ─── USERS ───────────────────────────────────────────────────────────────────
 
 export async function getUsers() {
-  const { data, error } = await supabase
-    .from("users")
-    .select('*, stores("StoreName", "Location")')
-    .order('"ID"');
+  const businessId = getMyBusinessId();
+  let q = supabase.from("users").select('*, stores("StoreName", "Location")').order('"ID"');
+  if (businessId) q = q.eq('"BusinessID"', businessId);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
-  // Flatten stores join to match original shape: { ..., StoreName, Location }
   return data.map(({ stores: s, ...u }) => ({
     ...u,
     StoreName: s?.StoreName ?? null,
@@ -166,18 +197,20 @@ export async function getUsers() {
 }
 
 export async function getUsersCount() {
-  const { count, error } = await supabase
-    .from("users")
-    .select("*", { count: "exact", head: true });
+  const businessId = getMyBusinessId();
+  let q = supabase.from("users").select("*", { count: "exact", head: true });
+  if (businessId) q = q.eq('"BusinessID"', businessId);
+  const { count, error } = await q;
   if (error) throw new Error(error.message);
   return count;
 }
 
-export async function addUser({ name, phone, email, role, password, StoreID }) {
+export async function addUser({ name, phone, email, role, password, StoreID, businessId }) {
+  const bizId = businessId ?? getMyBusinessId();
   return throwOnError(
     await supabase
       .from("users")
-      .insert({ Name: name, Phone: phone, Email: email, Role: role, Password: password, StoreID })
+      .insert({ Name: name, Phone: phone, Email: email, Role: role, Password: password, StoreID: StoreID || null, BusinessID: bizId })
       .select()
       .single()
   );
@@ -191,7 +224,10 @@ export async function deleteUser(userId) {
 // ─── SUPPLY ───────────────────────────────────────────────────────────────────
 
 export async function getSupply() {
-  return throwOnError(await supabase.from("supply").select("*").order('"Date"', { ascending: false }).range(0, 49999));
+  const storeIds = getMyStoreIds();
+  let q = supabase.from("supply").select("*").order('"Date"', { ascending: false }).range(0, 49999);
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  return throwOnError(await q);
 }
 
 export async function addSupply(formData) {
@@ -374,14 +410,47 @@ export async function getTotalSupply() {
 // ─── PRODUCTS ─────────────────────────────────────────────────────────────────
 
 export async function getProducts() {
-  return throwOnError(await supabase.from("products").select("*").order('"ID"').range(0, 49999));
+  const storeIds = getMyStoreIds();
+  let q = supabase.from("products").select("*").order('"ID"').range(0, 49999);
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  return throwOnError(await q);
+}
+
+// Returns products from ALL stores in the same chain (for the cross-business swap picker).
+export async function getChainProducts() {
+  const chainId = localStorage.getItem("ChainID");
+  const role    = localStorage.getItem("role")?.toLowerCase();
+  if (role === "superadmin" || !chainId) return getProducts();
+
+  const { data: businesses } = await supabase
+    .from("businesses")
+    .select('"BusinessID"')
+    .eq('"ChainID"', parseInt(chainId));
+
+  if (!businesses?.length) return getProducts();
+
+  const bizIds = businesses.map((b) => b.BusinessID);
+  const { data: stores } = await supabase
+    .from("stores")
+    .select('"StoreID"')
+    .in('"BusinessID"', bizIds);
+
+  const chainStoreIds = (stores ?? []).map((s) => s.StoreID);
+  if (!chainStoreIds.length) return getProducts();
+
+  return throwOnError(
+    await supabase.from("products").select("*").in('"StoreID"', chainStoreIds).order('"ID"').range(0, 49999)
+  );
 }
 
 export async function searchProducts(query) {
-  const { data, error } = await supabase
+  const storeIds = getMyStoreIds();
+  let q = supabase
     .from("products")
     .select('*, stores("StoreName"), supply("SupplierName")')
     .or(`"Name".ilike.%${query}%,"IMEI".ilike.%${query}%`);
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
   return data.map(({ stores: s, supply: sup, ...p }) => ({
     ...p,
@@ -473,14 +542,15 @@ export async function updateRequest(requestId, status) {
 // ─── ORDERS ───────────────────────────────────────────────────────────────────
 
 export async function getOrders() {
-  return throwOnError(
-    await supabase
-      .from("orders")
-      .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID"')
-      .neq('"Status"', "Returned")
-      .order('"OrderDate"', { ascending: false })
-      .range(0, 49999)
-  );
+  const storeIds = getMyStoreIds();
+  let q = supabase
+    .from("orders")
+    .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID"')
+    .neq('"Status"', "Returned")
+    .order('"OrderDate"', { ascending: false })
+    .range(0, 49999);
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  return throwOnError(await q);
 }
 
 export async function getOrder(orderId) {
@@ -538,9 +608,10 @@ export async function getOrderItems(orderId) {
 }
 
 export async function getReturns() {
-  return throwOnError(
-    await supabase.from("returns").select("*").order('"ID"', { ascending: false }).range(0, 49999)
-  );
+  const storeIds = getMyStoreIds();
+  let q = supabase.from("returns").select("*").order('"ID"', { ascending: false }).range(0, 49999);
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  return throwOnError(await q);
 }
 
 export async function processReturn(returnData) {
@@ -745,9 +816,11 @@ export async function getTurnSupplies(turnId) {
 }
 
 export async function getPaidOrderMargins() {
+  const storeIds = getMyStoreIds();
+  const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
   const [{ data: paidOrders, error: oe }, { data: services, error: se }] = await Promise.all([
-    supabase.from("orders").select('"ID","Currency"').eq('"Status"', "Paid"),
-    supabase.from("client_service").select('"Price","Cost","Currency","CostCurrency"').eq('"Status"', "paid"),
+    applyFilter(supabase.from("orders").select('"ID","Currency"').eq('"Status"', "Paid")),
+    applyFilter(supabase.from("client_service").select('"Price","Cost","Currency","CostCurrency"').eq('"Status"', "paid")),
   ]);
   if (oe) throw new Error(oe.message);
   if (se) throw new Error(se.message);
@@ -788,9 +861,10 @@ export async function getPaidOrderMargins() {
 // ─── ANALYTICS ────────────────────────────────────────────────────────────────
 
 export async function getDailySales() {
-  const { data, error } = await supabase
-    .from("sales_turns")
-    .select('"OpenedAt","Balance","ALL_Balance"');
+  const storeIds = getMyStoreIds();
+  let q = supabase.from("sales_turns").select('"OpenedAt","Balance","ALL_Balance"');
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
 
   const byDay = {};
@@ -805,9 +879,10 @@ export async function getDailySales() {
 }
 
 export async function getDailySalesByStore() {
-  const { data, error } = await supabase
-    .from("sales_turns")
-    .select('"OpenedAt","Balance","ALL_Balance","StoreID"');
+  const myStoreIds = getMyStoreIds();
+  let q = supabase.from("sales_turns").select('"OpenedAt","Balance","ALL_Balance","StoreID"');
+  if (myStoreIds) q = q.in('"StoreID"', myStoreIds);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
 
   const byDayStore = {};
@@ -838,9 +913,10 @@ export async function getDailySalesByStore() {
 }
 
 export async function getWeeklySales() {
-  const { data, error } = await supabase
-    .from("sales_turns")
-    .select('"OpenedAt","Balance","ALL_Balance"');
+  const storeIds = getMyStoreIds();
+  let q = supabase.from("sales_turns").select('"OpenedAt","Balance","ALL_Balance"');
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
 
   const byWeek = {};
@@ -861,13 +937,14 @@ export async function getWeeklySales() {
 // ─── EXPENSES ─────────────────────────────────────────────────────────────────
 
 export async function getExpenses() {
-  return throwOnError(
-    await supabase
-      .from("expenses")
-      .select('*, stores("StoreName"), users("Name")')
-      .order('"Date"', { ascending: false })
-      .range(0, 49999)
-  );
+  const storeIds = getMyStoreIds();
+  let q = supabase
+    .from("expenses")
+    .select('*, stores("StoreName"), users("Name")')
+    .order('"Date"', { ascending: false })
+    .range(0, 49999);
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  return throwOnError(await q);
 }
 
 export async function addExpense({ category, description, amount, currency, storeId }) {
@@ -1051,9 +1128,10 @@ export async function deleteClientServiceOrder(id) {
 // ─── PHONE MODELS ─────────────────────────────────────────────────────────────
 
 export async function getStoresList() {
-  return throwOnError(
-    await supabase.from("stores").select('"StoreID","StoreName"').order('"StoreID"')
-  );
+  const businessId = getMyBusinessId();
+  let q = supabase.from("stores").select('"StoreID","StoreName"').order('"StoreID"');
+  if (businessId) q = q.eq('"BusinessID"', businessId);
+  return throwOnError(await q);
 }
 
 export async function getPhoneModels() {
@@ -1323,12 +1401,14 @@ export async function getTurnBonusCount(turnId) {
 }
 
 export async function getBonuses(agentId) {
+  const storeIds = getMyStoreIds();
   let query = supabase
     .from("bonuses")
     .select("*")
     .order('"ID"', { ascending: false })
     .range(0, 49999);
   if (agentId) query = query.eq('"AgentID"', agentId);
+  if (!agentId && storeIds) query = query.in('"StoreID"', storeIds);
   return throwOnError(await query);
 }
 
@@ -1350,4 +1430,76 @@ export async function payBonus(bonusId, storeId) {
     currency: bonus.BonusCurrency,
     storeId: storeId || bonus.StoreID,
   });
+}
+
+// ─── CHAINS (superadmin) ──────────────────────────────────────────────────────
+
+export async function getChains() {
+  return throwOnError(
+    await supabase.from("chains").select("*").order('"ChainID"')
+  );
+}
+
+export async function addChain({ chainName }) {
+  return throwOnError(
+    await supabase
+      .from("chains")
+      .insert({ ChainName: chainName, CreatedAt: new Date().toISOString() })
+      .select()
+      .single()
+  );
+}
+
+export async function deleteChain(chainId) {
+  const { error } = await supabase.from("chains").delete().eq('"ChainID"', chainId);
+  if (error) throw new Error(error.message);
+}
+
+// ─── BUSINESSES (superadmin) ──────────────────────────────────────────────────
+
+export async function getBusinesses() {
+  return throwOnError(
+    await supabase
+      .from("businesses")
+      .select('*, chains("ChainName")')
+      .order('"BusinessID"')
+  );
+}
+
+export async function addBusiness({ businessName, chainId }) {
+  return throwOnError(
+    await supabase
+      .from("businesses")
+      .insert({
+        BusinessName: businessName,
+        ChainID: chainId ? parseInt(chainId) : null,
+        CreatedAt: new Date().toISOString(),
+      })
+      .select()
+      .single()
+  );
+}
+
+export async function deleteBusiness(businessId) {
+  const { error } = await supabase.from("businesses").delete().eq('"BusinessID"', businessId);
+  if (error) throw new Error(error.message);
+}
+
+export async function getBusinessStores(businessId) {
+  return throwOnError(
+    await supabase.from("stores").select("*").eq('"BusinessID"', businessId).order('"StoreID"')
+  );
+}
+
+export async function getBusinessUsers(businessId) {
+  const { data, error } = await supabase
+    .from("users")
+    .select('*, stores("StoreName")')
+    .eq('"BusinessID"', businessId)
+    .order('"ID"');
+  if (error) throw new Error(error.message);
+  return data.map(({ stores: s, ...u }) => ({
+    ...u,
+    StoreName: s?.StoreName ?? null,
+  }));
 }

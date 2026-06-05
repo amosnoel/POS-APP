@@ -11,7 +11,7 @@ import {
   LockClock, CurrencyExchange, People, Store, PhoneAndroid,
   Logout, Menu as MenuIcon, Receipt, Build, NotificationsActive, NotificationsOff,
   DarkMode, LightMode, Search, Inventory2Outlined, LocalMall, MiscellaneousServices,
-  BarChart, History, EmojiEvents, Description, Undo,
+  BarChart, History, EmojiEvents, Description, Undo, AccountTree,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAdminNotifications } from "../hooks/useAdminNotifications";
@@ -42,6 +42,10 @@ const ADMIN_NAV_ITEMS = [
   { label: "Raporte", path: "/reports", icon: <Description fontSize="small" /> },
   { label: "Klientët", path: "/customers", icon: <People fontSize="small" /> },
   { label: "Regjistri", path: "/audit", icon: <History fontSize="small" /> },
+];
+
+const SUPERADMIN_NAV_ITEMS = [
+  { label: "Platforma", path: "/superadmin", icon: <AccountTree fontSize="small" /> },
 ];
 
 function IMEISearchDialog({ open, onClose }) {
@@ -221,7 +225,8 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
   const location = useLocation();
   const name = localStorage.getItem("name");
   const role = localStorage.getItem("role");
-  const isAdmin = role?.toLowerCase() === "admin";
+  const isAdmin      = role?.toLowerCase() === "admin";
+  const isSuperAdmin = role?.toLowerCase() === "superadmin";
   const { mode, toggleColorMode } = useColorMode();
   const isDark = mode === "dark";
 
@@ -306,16 +311,28 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
 
       {/* Main nav */}
       <List sx={{ flex: 1, py: 2, overflowY: "auto" }}>
-        <NavGroup items={NAV_ITEMS} />
-
-        {isAdmin && (
+        {isSuperAdmin ? (
           <>
-            <Box sx={{ px: 3, pt: 2, pb: 1 }}>
+            <Box sx={{ px: 3, pt: 1, pb: 1 }}>
               <Typography variant="caption" color={sb.textMuted} fontWeight={600} textTransform="uppercase" letterSpacing={1}>
-                Admin
+                Super Admin
               </Typography>
             </Box>
-            <NavGroup items={ADMIN_NAV_ITEMS} />
+            <NavGroup items={SUPERADMIN_NAV_ITEMS} />
+          </>
+        ) : (
+          <>
+            <NavGroup items={NAV_ITEMS} />
+            {isAdmin && (
+              <>
+                <Box sx={{ px: 3, pt: 2, pb: 1 }}>
+                  <Typography variant="caption" color={sb.textMuted} fontWeight={600} textTransform="uppercase" letterSpacing={1}>
+                    Admin
+                  </Typography>
+                </Box>
+                <NavGroup items={ADMIN_NAV_ITEMS} />
+              </>
+            )}
           </>
         )}
       </List>
@@ -420,6 +437,9 @@ export default function Layout({ children }) {
       localStorage.removeItem("StoreID");
       localStorage.removeItem("role");
       localStorage.removeItem("Turn");
+      localStorage.removeItem("BusinessID");
+      localStorage.removeItem("ChainID");
+      localStorage.removeItem("storeIds");
       navigate("/login");
     };
 
@@ -455,15 +475,16 @@ export default function Layout({ children }) {
   };
 
   const handleLogout = async () => {
-    {
-      localStorage.removeItem("name");
-      localStorage.removeItem("ID");
-      localStorage.removeItem("StoreID");
-      localStorage.removeItem("role");
-      localStorage.removeItem("Turn");
-      setLogoutDialog(false);
-      navigate("/login");
-    }
+    localStorage.removeItem("name");
+    localStorage.removeItem("ID");
+    localStorage.removeItem("StoreID");
+    localStorage.removeItem("role");
+    localStorage.removeItem("Turn");
+    localStorage.removeItem("BusinessID");
+    localStorage.removeItem("ChainID");
+    localStorage.removeItem("storeIds");
+    setLogoutDialog(false);
+    navigate("/login");
   };
 
   if (location.pathname === "/login") return children;

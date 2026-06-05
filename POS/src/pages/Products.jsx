@@ -9,7 +9,7 @@ import { ChangeCircle, Download, PictureAsPdf } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { fmtDate } from "../lib/date";
-import { getProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels } from "../services/api";
+import { getProducts, getChainProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 export default function ProductsPage() {
@@ -23,6 +23,7 @@ export default function ProductsPage() {
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [targetProductId, setTargetProductId] = useState("");
+  const [chainProducts, setChainProducts] = useState([]);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   // Filters
@@ -42,10 +43,17 @@ export default function ProductsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleOpenDialog = (product) => {
+  const handleOpenDialog = async (product) => {
     setSelectedProduct(product);
     setTargetProductId("");
     setOpenDialog(true);
+    // Load chain-wide products (includes sibling businesses in the same chain)
+    try {
+      const cp = await getChainProducts();
+      setChainProducts(cp);
+    } catch {
+      setChainProducts(products); // fallback to own-business products
+    }
   };
 
   const handleCloseDialog = () => {
@@ -57,7 +65,7 @@ export default function ProductsPage() {
   const handleSubmitRequest = async () => {
     if (!targetProductId || !selectedProduct) return;
     const userId = parseInt(localStorage.getItem("ID"));
-    const product2 = products.find((p) => p.ID === parseInt(targetProductId));
+    const product2 = chainProducts.find((p) => p.ID === parseInt(targetProductId));
     try {
       await createRequest({
         admin_id: userId,
@@ -325,11 +333,11 @@ export default function ProductsPage() {
               onChange={(e) => setTargetProductId(e.target.value)}
             >
               <MenuItem value=""><em>— Zgjidh —</em></MenuItem>
-              {products
+              {chainProducts
                 .filter((p) => p.StoreID !== selectedProduct?.StoreID && p.ID !== selectedProduct?.ID)
                 .map((product) => (
                   <MenuItem key={product.ID} value={product.ID}>
-                    {product.Name} — {product.Price} {product.Currency} ({stores.find((s) => s.StoreID === product.StoreID)?.StoreName}){product.IMEI ? ` · …${product.IMEI.slice(-6)}` : ""}
+                    {product.Name} — {product.Price} {product.Currency} ({stores.find((s) => s.StoreID === product.StoreID)?.StoreName ?? `Dyqan #${product.StoreID}`}){product.IMEI ? ` · …${product.IMEI.slice(-6)}` : ""}
                   </MenuItem>
                 ))}
             </Select>

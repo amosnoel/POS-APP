@@ -30,7 +30,33 @@ export default function LoginPage() {
       localStorage.setItem("name", user.Name);
       localStorage.setItem("ID", user.ID);
       localStorage.setItem("StoreID", user.StoreID ?? "");
-      if (user.Role?.toLowerCase() === "admin") {
+      localStorage.setItem("BusinessID", user.BusinessID ?? "");
+      localStorage.setItem("ChainID", user.ChainID ?? "");
+
+      const role = user.Role?.toLowerCase();
+
+      // Cache the store IDs for this user's business so API queries can filter
+      if (role === "superadmin") {
+        localStorage.removeItem("storeIds");
+      } else if (user.BusinessID) {
+        try {
+          const { data: bizStores } = await supabase
+            .from("stores")
+            .select('"StoreID"')
+            .eq('"BusinessID"', user.BusinessID);
+          localStorage.setItem("storeIds", JSON.stringify((bizStores ?? []).map((s) => s.StoreID)));
+        } catch {
+          if (user.StoreID) localStorage.setItem("storeIds", JSON.stringify([user.StoreID]));
+        }
+      } else if (user.StoreID) {
+        localStorage.setItem("storeIds", JSON.stringify([user.StoreID]));
+      } else {
+        localStorage.removeItem("storeIds");
+      }
+
+      if (role === "superadmin") {
+        localStorage.removeItem("Turn");
+      } else if (role === "admin") {
         // Delete any turn the login RPC auto-created for admin — admin opens turns manually
         if (user.TurnID) {
           try { await supabase.from("sales_turns").delete().eq('"TurnID"', user.TurnID); } catch {}
