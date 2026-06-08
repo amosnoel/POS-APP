@@ -22,7 +22,7 @@ BEGIN
   SELECT "ID", "Name", "Role", "StoreID"
   INTO   v_user
   FROM   users
-  WHERE  "Name" = p_username AND "Password" = p_password;
+  WHERE  "Username" = p_username AND "Password" = p_password;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('authenticated', false, 'message', 'Invalid credentials');

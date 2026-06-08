@@ -133,13 +133,14 @@ export default function LoginPage() {
           )}
 
           <TextField
-            label="Emri"
+            label="Username"
             fullWidth
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleLogin()}
             sx={{ mb: 2 }}
             autoComplete="username"
+            inputProps={{ style: { fontFamily: "monospace" } }}
           />
 
           <TextField
