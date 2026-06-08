@@ -1,15 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
-  Table, TableHead, TableRow, TableCell, TableBody, Typography, IconButton,
-  Paper, TableContainer, CircularProgress, Button, Dialog, DialogTitle,
-  DialogContent, FormControl, InputLabel, Select, MenuItem, DialogActions,
-  Box, Card, CardContent, Chip, Snackbar, Alert, TextField,
+  Table, TableHead, TableRow, TableCell, TableBody, Typography,
+  TableContainer, CircularProgress, Button, Dialog, DialogTitle,
+  DialogContent, DialogActions, MenuItem,
+  Box, Card, CardContent, Chip, Snackbar, Alert, TextField, InputAdornment, List,
 } from "@mui/material";
-import { ChangeCircle, Download, PictureAsPdf } from "@mui/icons-material";
+import { ChangeCircle, Download, PictureAsPdf, Search } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { fmtDate } from "../lib/date";
-import { getProducts, getChainProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels } from "../services/api";
+import { getProducts, getChainProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels, getUsers } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 export default function ProductsPage() {
@@ -24,6 +24,8 @@ export default function ProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [targetProductId, setTargetProductId] = useState("");
   const [chainProducts, setChainProducts] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [dialogSearch, setDialogSearch] = useState("");
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   // Filters
@@ -32,12 +34,13 @@ export default function ProductsPage() {
   const [imeiFilter, setImeiFilter] = useState("");
 
   useEffect(() => {
-    Promise.all([getProducts(), getStores(), getSupply(), getPhoneModels()])
-      .then(([p, s, sup, models]) => {
+    Promise.all([getProducts(), getStores(), getSupply(), getPhoneModels(), getUsers()])
+      .then(([p, s, sup, models, u]) => {
         setProducts(p);
         setStores(s);
         setSupplies(sup);
         setPhoneModels(models);
+        setUsers(u);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -60,6 +63,7 @@ export default function ProductsPage() {
     setOpenDialog(false);
     setSelectedProduct(null);
     setTargetProductId("");
+    setDialogSearch("");
   };
 
   const handleSubmitRequest = async () => {
@@ -319,29 +323,103 @@ export default function ProductsPage() {
       )}
 
       {/* Swap request dialog */}
-      <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="xs" fullWidth>
+      <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ fontWeight: 600 }}>Ndrysho Produkt</DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ pb: 1 }}>
           <Typography variant="body2" color="text.secondary" mb={2}>
-            Zgjidhni produktin me të cilin doni të ndërroni <strong>{selectedProduct?.Name}</strong>:
+            Zgjidhni produktin me të cilin doni të ndërroni <strong>{selectedProduct?.Name}</strong>
+            {selectedProduct?.Storage ? ` · ${selectedProduct.Storage}` : ""}
+            {selectedProduct?.Color ? ` · ${selectedProduct.Color}` : ""}:
           </Typography>
-          <FormControl fullWidth>
-            <InputLabel>Zgjidh produktin</InputLabel>
-            <Select
-              value={targetProductId}
-              label="Zgjidh produktin"
-              onChange={(e) => setTargetProductId(e.target.value)}
-            >
-              <MenuItem value=""><em>— Zgjidh —</em></MenuItem>
-              {chainProducts
-                .filter((p) => p.StoreID !== selectedProduct?.StoreID && p.ID !== selectedProduct?.ID)
-                .map((product) => (
-                  <MenuItem key={product.ID} value={product.ID}>
-                    {product.Name} — {product.Price} {product.Currency} ({stores.find((s) => s.StoreID === product.StoreID)?.StoreName ?? `Dyqan #${product.StoreID}`}){product.IMEI ? ` · …${product.IMEI.slice(-6)}` : ""}
-                  </MenuItem>
-                ))}
-            </Select>
-          </FormControl>
+
+          <TextField
+            fullWidth
+            size="small"
+            placeholder="Kërko sipas modelit, kapacitetit, ngjyrës ose IMEI..."
+            value={dialogSearch}
+            onChange={(e) => setDialogSearch(e.target.value)}
+            sx={{ mb: 1.5 }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search fontSize="small" />
+                </InputAdornment>
+              ),
+            }}
+          />
+
+          <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1, maxHeight: 340, overflowY: "auto" }}>
+            {(() => {
+              const q = dialogSearch.trim().toLowerCase();
+              const candidates = chainProducts.filter(
+                (p) => p.StoreID !== selectedProduct?.StoreID && p.ID !== selectedProduct?.ID
+              );
+              const filtered = q
+                ? candidates.filter(
+                    (p) =>
+                      (p.Name ?? "").toLowerCase().includes(q) ||
+                      (p.Storage ?? "").toLowerCase().includes(q) ||
+                      (p.Color ?? "").toLowerCase().includes(q) ||
+                      (p.IMEI ?? "").toLowerCase().includes(q)
+                  )
+                : candidates;
+
+              if (filtered.length === 0) {
+                return (
+                  <Typography color="text.secondary" textAlign="center" py={3} fontSize={13}>
+                    Nuk u gjet asnjë produkt.
+                  </Typography>
+                );
+              }
+
+              return (
+                <List dense disablePadding>
+                  {filtered.map((p, i) => {
+                    const storeName = stores.find((s) => s.StoreID === p.StoreID)?.StoreName ?? `Dyqan #${p.StoreID}`;
+                    const agentName = users.find((u) => String(u.StoreID) === String(p.StoreID))?.Name ?? null;
+                    const selected = parseInt(targetProductId) === p.ID;
+                    return (
+                      <Box
+                        key={p.ID}
+                        onClick={() => setTargetProductId(p.ID)}
+                        sx={{
+                          px: 2, py: 1.25,
+                          cursor: "pointer",
+                          bgcolor: selected ? "primary.50" : "transparent",
+                          borderLeft: selected ? "3px solid" : "3px solid transparent",
+                          borderLeftColor: selected ? "primary.main" : "transparent",
+                          borderBottom: i < filtered.length - 1 ? "1px solid" : "none",
+                          borderBottomColor: "divider",
+                          "&:hover": { bgcolor: selected ? "primary.50" : "action.hover" },
+                        }}
+                      >
+                        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                          <Box>
+                            <Typography variant="body2" fontWeight={600}>{p.Name || "—"}</Typography>
+                            <Box sx={{ display: "flex", gap: 0.75, mt: 0.4, flexWrap: "wrap" }}>
+                              {p.Storage && <Chip label={p.Storage} size="small" variant="outlined" sx={{ fontSize: 10, height: 18 }} />}
+                              {p.Color && <Chip label={p.Color} size="small" variant="outlined" color="secondary" sx={{ fontSize: 10, height: 18 }} />}
+                            </Box>
+                            {p.IMEI && (
+                              <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace", display: "block", mt: 0.3 }}>
+                                {p.IMEI}
+                              </Typography>
+                            )}
+                            <Typography variant="caption" color="primary.main" display="block" mt={0.2}>
+                              {storeName}{agentName ? ` · ${agentName}` : ""}
+                            </Typography>
+                          </Box>
+                          <Typography variant="body2" fontWeight={500} color="text.secondary" sx={{ whiteSpace: "nowrap", ml: 1 }}>
+                            {p.Price} {p.Currency}
+                          </Typography>
+                        </Box>
+                      </Box>
+                    );
+                  })}
+                </List>
+              );
+            })()}
+          </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={handleCloseDialog} color="inherit">Anulo</Button>

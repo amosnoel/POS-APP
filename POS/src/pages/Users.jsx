@@ -15,7 +15,7 @@ export default function UsersPage() {
   const [stores, setStores] = useState([]);
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
-  const [newUser, setNewUser] = useState({ name: "", phone: "", email: "", role: "", password: "", StoreID: "" });
+  const [newUser, setNewUser] = useState({ name: "", username: "", phone: "", email: "", role: "", password: "", StoreID: "" });
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [selectedUser, setSelectedUser] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -36,7 +36,7 @@ export default function UsersPage() {
       ]);
       setSnackbar({ open: true, message: "Përdoruesi u shtua!", severity: "success" });
       setAddOpen(false);
-      setNewUser({ name: "", phone: "", email: "", role: "", password: "", StoreID: "" });
+      setNewUser({ name: "", username: "", phone: "", email: "", role: "", password: "", StoreID: "" });
     } catch (err) {
       setSnackbar({ open: true, message: err.message || "Gabim gjatë shtimit.", severity: "error" });
     }
@@ -77,6 +77,7 @@ export default function UsersPage() {
                 <TableHead>
                   <TableRow>
                     <TableCell>Emri</TableCell>
+                    <TableCell>Emri i Përdoruesit</TableCell>
                     <TableCell>Email</TableCell>
                     <TableCell>Dyqani</TableCell>
                     <TableCell>Vendndodhja</TableCell>
@@ -88,6 +89,7 @@ export default function UsersPage() {
                   {users.map((user) => (
                     <TableRow key={user.ID}>
                       <TableCell sx={{ fontWeight: 500 }}>{user.Name}</TableCell>
+                      <TableCell sx={{ fontFamily: "monospace", color: "text.secondary" }}>{user.Username || "—"}</TableCell>
                       <TableCell sx={{ color: "text.secondary" }}>{user.Email || "—"}</TableCell>
                       <TableCell>{user.StoreName || "—"}</TableCell>
                       <TableCell sx={{ color: "text.secondary" }}>{user.Location || "—"}</TableCell>
@@ -112,7 +114,7 @@ export default function UsersPage() {
                   ))}
                   {users.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                      <TableCell colSpan={7} align="center" sx={{ py: 4, color: "text.secondary" }}>
                         Nuk u gjet asnjë përdorues.
                       </TableCell>
                     </TableRow>
@@ -129,6 +131,7 @@ export default function UsersPage() {
         <DialogTitle sx={{ fontWeight: 600 }}>Shto Përdorues të Ri</DialogTitle>
         <DialogContent>
           <TextField label="Emri i Plotë" fullWidth margin="dense" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} />
+          <TextField label="Emri i Përdoruesit (Username)" fullWidth margin="dense" value={newUser.username} onChange={(e) => setNewUser({ ...newUser, username: e.target.value })} inputProps={{ style: { fontFamily: "monospace" } }} />
           <TextField label="Telefoni" fullWidth margin="dense" value={newUser.phone} onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })} />
           <TextField label="Email" type="email" fullWidth margin="dense" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} />
           <TextField label="Fjalëkalimi" type="password" fullWidth margin="dense" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} />

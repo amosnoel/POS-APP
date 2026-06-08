@@ -110,7 +110,7 @@ export default function AnalyticsPage() {
       {/* Top agents chart */}
       <Card sx={{ mb: 3 }}>
         <CardContent>
-          <SectionTitle>Agjentët me më shumë shitje (EUR)</SectionTitle>
+          <SectionTitle>Agjentët me më shumë shitje</SectionTitle>
           {agentSales.length === 0 ? (
             <Typography color="text.secondary" textAlign="center" py={4}>
               Nuk ka të dhëna.
@@ -121,6 +121,7 @@ export default function AnalyticsPage() {
                 xAxis={[{ scaleType: "band", data: agentSales.map((a) => a.name), tickLabelStyle: { fontSize: 12 } }]}
                 series={[
                   { data: agentSales.map((a) => parseFloat(a.eur.toFixed(2))), label: "EUR", color: "#2563eb" },
+                  { data: agentSales.map((a) => parseFloat(a.all.toFixed(0))), label: "ALL", color: "#7c3aed" },
                 ]}
                 height={280}
                 margin={{ left: 60, right: 20, top: 20, bottom: 50 }}

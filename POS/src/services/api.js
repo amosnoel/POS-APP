@@ -205,12 +205,12 @@ export async function getUsersCount() {
   return count;
 }
 
-export async function addUser({ name, phone, email, role, password, StoreID, businessId }) {
+export async function addUser({ name, username, phone, email, role, password, StoreID, businessId }) {
   const bizId = businessId ?? getMyBusinessId();
   return throwOnError(
     await supabase
       .from("users")
-      .insert({ Name: name, Phone: phone, Email: email, Role: role, Password: password, StoreID: StoreID || null, BusinessID: bizId })
+      .insert({ Name: name, Username: username || null, Phone: phone, Email: email, Role: role, Password: password, StoreID: StoreID || null, BusinessID: bizId })
       .select()
       .single()
   );

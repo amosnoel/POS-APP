@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { fmtDate } from "../lib/date";
 import {
-  Table, TableHead, TableRow, TableCell, TableBody, IconButton,
+  Table, TableHead, TableRow, TableCell, TableBody,
   TableContainer, CircularProgress, Button, Snackbar, Alert,
-  Chip, Box, Card, CardContent, Typography,
+  Chip, Box, Card, CardContent, Typography, TextField, InputAdornment,
 } from "@mui/material";
-import { Block, CheckCircle } from "@mui/icons-material";
+import { Block, CheckCircle, Search } from "@mui/icons-material";
 import { getRequests, getUsers, getStores, updateRequest } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
@@ -15,26 +15,35 @@ const STATUS_LABEL = { Approved: "Aprovuar", Rejected: "Refuzuar", Pending: "Në
 
 function ProductCell({ product }) {
   if (!product) return <Typography variant="body2" color="text.secondary">—</Typography>;
-  const imeiSuffix = product.IMEI ? product.IMEI.slice(-4) : null;
   const store = product.storeName ?? null;
   return (
     <Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-        <Typography variant="body2" fontWeight={500}>{product.Name || "—"}</Typography>
+        <Typography variant="body2" fontWeight={600}>{product.Name || "—"}</Typography>
         {product.sold && (
           <Chip label="I shitur" size="small" color="warning" variant="outlined" sx={{ fontSize: 10, height: 18 }} />
         )}
       </Box>
-      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 0.25 }}>
-        {imeiSuffix && (
-          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
-            ···{imeiSuffix}
-          </Typography>
+      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 0.4 }}>
+        {product.Storage && (
+          <Chip label={product.Storage} size="small" variant="outlined" sx={{ fontSize: 10, height: 18 }} />
         )}
-        {store && (
-          <Typography variant="caption" color="primary.main">{store}</Typography>
+        {product.Color && (
+          <Chip label={product.Color} size="small" variant="outlined" color="secondary" sx={{ fontSize: 10, height: 18 }} />
         )}
       </Box>
+      <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 0.3 }}>
+        {product.IMEI && (
+          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
+            {product.IMEI}
+          </Typography>
+        )}
+      </Box>
+      {store && (
+        <Typography variant="caption" color="primary.main" display="block" mt={0.2}>
+          {store}
+        </Typography>
+      )}
     </Box>
   );
 }
@@ -45,6 +54,7 @@ export default function Requests() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     Promise.all([getRequests(), getUsers(), getStores()])
@@ -57,7 +67,7 @@ export default function Requests() {
         if (ids.length > 0) {
           const { data: prods } = await supabase
             .from("products")
-            .select('"ID","Name","IMEI","StoreID"')
+            .select('"ID","Name","IMEI","Color","Storage","StoreID"')
             .in('"ID"', ids);
           const storeMap = Object.fromEntries(s.map((st) => [st.StoreID, st.StoreName]));
           for (const p of prods ?? []) {
@@ -87,11 +97,43 @@ export default function Requests() {
 
   const userName = (id) => users.find((u) => u.ID === id)?.Name ?? "—";
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return requests;
+    const matches = (p) => {
+      if (!p) return false;
+      return (
+        (p.Name ?? "").toLowerCase().includes(q) ||
+        (p.Storage ?? "").toLowerCase().includes(q) ||
+        (p.Color ?? "").toLowerCase().includes(q) ||
+        (p.IMEI ?? "").toLowerCase().includes(q)
+      );
+    };
+    return requests.filter((r) => matches(r.product1) || matches(r.product2));
+  }, [requests, search]);
+
   return (
     <Box>
       <PageHeader title="Kërkesat" subtitle="Kërkesat për ndërrimin e produkteve" />
 
       <Card>
+        <CardContent sx={{ pb: 0 }}>
+          <TextField
+            fullWidth
+            size="small"
+            placeholder="Kërko sipas modelit, kapacitetit, ngjyrës ose IMEI..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            sx={{ mb: 2 }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search fontSize="small" />
+                </InputAdornment>
+              ),
+            }}
+          />
+        </CardContent>
         <CardContent sx={{ p: 0 }}>
           {loading ? (
             <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
@@ -113,7 +155,7 @@ export default function Requests() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {requests.map((req) => (
+                  {filtered.map((req) => (
                     <TableRow key={req.RequestID}>
                       <TableCell sx={{ color: "text.secondary" }}>#{req.RequestID}</TableCell>
                       <TableCell sx={{ fontWeight: 500 }}>{userName(req.AdminID)}</TableCell>
@@ -159,7 +201,7 @@ export default function Requests() {
                       )}
                     </TableRow>
                   ))}
-                  {requests.length === 0 && (
+                  {filtered.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={isAdmin ? 8 : 7} align="center" sx={{ py: 4, color: "text.secondary" }}>
                         Nuk ka kërkesa.
