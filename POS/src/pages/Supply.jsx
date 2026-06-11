@@ -87,6 +87,7 @@ export default function SupplyPage() {
   const [importSupplierName, setImportSupplierName] = useState("");
   const [importStore, setImportStore] = useState(storeId ?? 0);
   const [importCurrency, setImportCurrency] = useState("EUR");
+  const [importType, setImportType] = useState("phone");
   const [importLoading, setImportLoading] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -259,7 +260,8 @@ export default function SupplyPage() {
 
   const handleConfirmImport = async () => {
     if (!importSupplierName.trim() || importRows.length === 0) return;
-    const validRows = importRows.filter((r) => r.Name && r.IMEI);
+    const isAccessory = importType === "accessory";
+    const validRows = importRows.filter((r) => r.Name && (isAccessory || r.IMEI));
     if (validRows.length === 0) return;
     setImportLoading(true);
     try {
@@ -274,7 +276,8 @@ export default function SupplyPage() {
           currency: r.Currency || importCurrency,
           color: r.Color,
           storage: r.Storage,
-          imei: r.IMEI,
+          imei: r.IMEI || (isAccessory ? generateIMEI() : undefined),
+          type: isAccessory ? "Aksesor" : "Telefon",
         })),
         turnId,
       });
@@ -1196,7 +1199,7 @@ export default function SupplyPage() {
       </Dialog>
 
       {/* Import CSV Dialog */}
-      <Dialog open={importOpen} onClose={() => { setImportOpen(false); setImportRows([]); }} fullWidth maxWidth="lg">
+      <Dialog open={importOpen} onClose={() => { setImportOpen(false); setImportRows([]); setImportType("phone"); }} fullWidth maxWidth="lg">
         <DialogTitle sx={{ fontWeight: 600 }}>Import CSV / Excel</DialogTitle>
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 1 }}>
@@ -1207,6 +1210,16 @@ export default function SupplyPage() {
                 onChange={(e) => setImportSupplierName(e.target.value)}
                 sx={{ flex: "1 1 200px" }}
               />
+              <TextField
+                select
+                label="Lloji"
+                value={importType}
+                onChange={(e) => setImportType(e.target.value)}
+                sx={{ flex: "0 0 140px" }}
+              >
+                <MenuItem value="phone">Telefon</MenuItem>
+                <MenuItem value="accessory">Aksesor</MenuItem>
+              </TextField>
               <TextField
                 select
                 label="Monedha"
@@ -1238,7 +1251,9 @@ export default function SupplyPage() {
               </Button>
             </Box>
             <Typography variant="caption" color="text.secondary">
-              Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, IMEI (një rresht për produkt/IMEI)
+              {importType === "accessory"
+                ? "Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage (IMEI opsionale — gjenerohet automatikisht nëse mungon)"
+                : "Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, IMEI (një rresht për produkt/IMEI)"}
             </Typography>
             {importRows.length > 0 && (
               <TableContainer sx={{ maxHeight: 400, border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
@@ -1247,7 +1262,7 @@ export default function SupplyPage() {
                     <TableRow>
                       <TableCell>#</TableCell>
                       <TableCell>Emri</TableCell>
-                      <TableCell>IMEI</TableCell>
+                      {importType === "phone" && <TableCell>IMEI</TableCell>}
                       <TableCell>Çmimi</TableCell>
                       <TableCell>Shitja</TableCell>
                       <TableCell>Monedha</TableCell>
@@ -1257,16 +1272,18 @@ export default function SupplyPage() {
                   </TableHead>
                   <TableBody>
                     {importRows.map((row, i) => {
-                      const invalid = !row.Name || !row.IMEI;
+                      const invalid = !row.Name || (importType === "phone" && !row.IMEI);
                       return (
                         <TableRow key={i} sx={invalid ? { bgcolor: "#fff7ed" } : {}}>
                           <TableCell sx={{ color: "text.secondary" }}>{i + 1}</TableCell>
                           <TableCell sx={{ fontWeight: 500, color: !row.Name ? "error.main" : "inherit" }}>
                             {row.Name || "—"}
                           </TableCell>
-                          <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: !row.IMEI ? "error.main" : "text.secondary" }}>
-                            {row.IMEI || "Mungon"}
-                          </TableCell>
+                          {importType === "phone" && (
+                            <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: !row.IMEI ? "error.main" : "text.secondary" }}>
+                              {row.IMEI || "Mungon"}
+                            </TableCell>
+                          )}
                           <TableCell>{row.Price}</TableCell>
                           <TableCell>{row.SalePrice}</TableCell>
                           <TableCell>{row.Currency}</TableCell>
@@ -1279,31 +1296,32 @@ export default function SupplyPage() {
                 </Table>
               </TableContainer>
             )}
-            {importRows.length > 0 && (
-              <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
-                <Chip label={`${importRows.length} rreshta total`} size="small" />
-                <Chip
-                  label={`${importRows.filter((r) => r.Name && r.IMEI).length} të vlefshëm`}
-                  size="small"
-                  color="success"
-                />
-                {importRows.some((r) => !r.Name || !r.IMEI) && (
-                  <Chip label={`${importRows.filter((r) => !r.Name || !r.IMEI).length} me gabime (do të kalohen)`} size="small" color="warning" />
-                )}
-              </Box>
-            )}
+            {importRows.length > 0 && (() => {
+              const isAcc = importType === "accessory";
+              const valid = importRows.filter((r) => r.Name && (isAcc || r.IMEI));
+              const invalid = importRows.filter((r) => !r.Name || (!isAcc && !r.IMEI));
+              return (
+                <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
+                  <Chip label={`${importRows.length} rreshta total`} size="small" />
+                  <Chip label={`${valid.length} të vlefshëm`} size="small" color="success" />
+                  {invalid.length > 0 && (
+                    <Chip label={`${invalid.length} me gabime (do të kalohen)`} size="small" color="warning" />
+                  )}
+                </Box>
+              );
+            })()}
           </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => { setImportOpen(false); setImportRows([]); }} color="inherit">Anulo</Button>
+          <Button onClick={() => { setImportOpen(false); setImportRows([]); setImportType("phone"); }} color="inherit">Anulo</Button>
           <Button
             variant="contained"
             color="success"
             onClick={handleConfirmImport}
-            disabled={importLoading || importRows.filter((r) => r.Name && r.IMEI).length === 0 || !importSupplierName.trim()}
+            disabled={importLoading || importRows.filter((r) => r.Name && (importType === "accessory" || r.IMEI)).length === 0 || !importSupplierName.trim()}
             startIcon={importLoading ? <CircularProgress size={14} /> : undefined}
           >
-            Konfirmo Importin ({importRows.filter((r) => r.Name && r.IMEI).length} produkte)
+            Konfirmo Importin ({importRows.filter((r) => r.Name && (importType === "accessory" || r.IMEI)).length} produkte)
           </Button>
         </DialogActions>
       </Dialog>

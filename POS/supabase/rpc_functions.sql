@@ -15,11 +15,13 @@ RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
 AS $$
 DECLARE
-  v_user   RECORD;
-  v_turn   RECORD;
-  v_turn_id INT;
+  v_user     RECORD;
+  v_turn     RECORD;
+  v_turn_id  INT;
+  v_biz_id   INT;
+  v_chain_id INT;
 BEGIN
-  SELECT "ID", "Name", "Role", "StoreID"
+  SELECT "ID", "Name", "Role", "StoreID", "BusinessID"
   INTO   v_user
   FROM   users
   WHERE  "Username" = p_username AND "Password" = p_password;
@@ -28,7 +30,20 @@ BEGIN
     RETURN jsonb_build_object('authenticated', false, 'message', 'Invalid credentials');
   END IF;
 
-  -- Re-use existing open turn if any
+  -- BusinessID: use the one on the user row, or derive from their store
+  v_biz_id := v_user."BusinessID";
+  IF v_biz_id IS NULL AND v_user."StoreID" IS NOT NULL THEN
+    SELECT "BusinessID" INTO v_biz_id
+    FROM stores WHERE "StoreID" = v_user."StoreID";
+  END IF;
+
+  -- ChainID: look up through the business
+  IF v_biz_id IS NOT NULL THEN
+    SELECT "ChainID" INTO v_chain_id
+    FROM businesses WHERE "BusinessID" = v_biz_id;
+  END IF;
+
+  -- Re-use existing open turn, or open a new one
   SELECT "TurnID"
   INTO   v_turn
   FROM   sales_turns
@@ -49,6 +64,8 @@ BEGIN
     'Name',          v_user."Name",
     'ID',            v_user."ID",
     'StoreID',       v_user."StoreID",
+    'BusinessID',    v_biz_id,
+    'ChainID',       v_chain_id,
     'TurnID',        v_turn_id
   );
 END;
