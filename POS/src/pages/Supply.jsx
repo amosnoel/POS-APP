@@ -251,6 +251,7 @@ export default function SupplyPage() {
         Color: String(r["Color"] ?? r["Ngjyra"] ?? ""),
         Storage: String(r["Storage"] ?? r["Memoria"] ?? ""),
         IMEI: String(r["IMEI"] ?? ""),
+        Condition: String(r["Condition"] ?? r["Gjendja"] ?? "I ri"),
       }));
       setImportRows(rows);
     };
@@ -277,6 +278,7 @@ export default function SupplyPage() {
           color: r.Color,
           storage: r.Storage,
           imei: r.IMEI || (isAccessory ? generateIMEI() : undefined),
+          condition: r.Condition || "I ri",
           type: isAccessory ? "Aksesor" : "Telefon",
         })),
         turnId,
@@ -1252,8 +1254,8 @@ export default function SupplyPage() {
             </Box>
             <Typography variant="caption" color="text.secondary">
               {importType === "accessory"
-                ? "Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage (IMEI opsionale — gjenerohet automatikisht nëse mungon)"
-                : "Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, IMEI (një rresht për produkt/IMEI)"}
+                ? "Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, Condition (IMEI opsionale — gjenerohet automatikisht nëse mungon)"
+                : "Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, IMEI, Condition (një rresht për produkt/IMEI)"}
             </Typography>
             {importRows.length > 0 && (
               <TableContainer sx={{ maxHeight: 400, border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
@@ -1268,6 +1270,7 @@ export default function SupplyPage() {
                       <TableCell>Monedha</TableCell>
                       <TableCell>Ngjyra</TableCell>
                       <TableCell>Memoria</TableCell>
+                      <TableCell>Gjendja</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -1289,6 +1292,7 @@ export default function SupplyPage() {
                           <TableCell>{row.Currency}</TableCell>
                           <TableCell>{row.Color}</TableCell>
                           <TableCell>{row.Storage}</TableCell>
+                          <TableCell>{row.Condition || "I ri"}</TableCell>
                         </TableRow>
                       );
                     })}
