@@ -334,25 +334,58 @@ export default function CreateOrder() {
 
     doc.addPage();
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.text("Kushtet e Garancisë", 105, 20, { align: "center" });
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(11);
-    const warrantyTexts = [
-      "Përpara përdorimit të produktit që keni blerë, lexoni me kujdes manualin/udhëzimet e prodhuesit dhe më pas veproni në përputhje me rregullat e përcaktuara për të përfituar rezultatet maksimale te pajisjes tuaj si dhe përdorim te sigurt.",
-      `Periudha e Garancisë është ${warrantyMonths || "—"} muaj nga data e blerjes.`,
-      "Garancia hyn ne fuqi vetëm per produktet qe shiten nga dyqani, duke paraqitur fletën e garancisë.",
-      "Garancia mbulohet sipas kushteve me poshtë:",
-      "Garancia mbulon riparimin ( kthimin në gjendje pune) falas të produkteve të shitura nga 3V Fejzo Mobile Shop.",
-      "Produkti dorëzohet pranë dyqanit brenda periudhës së Garancisë. Sherbimi i garancise kryhet vetëm kur klienti paraqet fletën e garancise dhe produktin.",
-      "Per cdo produkt telefon apo pajisje elektronike, malli nuk kthehet mbrapsht.",
-      "Sigurohuni që të keni bërë backup të të dhënave. 3V Fejzo Mobile Shop nuk mban përgjegjësi për humbjen e të dhënave tuaja.",
-    ];
-    let yPos = 40;
-    warrantyTexts.forEach((p) => { doc.text(p, 10, yPos, { maxWidth: 190 }); yPos += 10; });
+    doc.setFontSize(15);
+    doc.text("Kushtet e Garancise", 105, 15, { align: "center" });
+    doc.setLineWidth(0.3);
+    doc.line(10, 19, 200, 19);
+
+    const wLineH = 4.5;
+    const wGap = 2.5;
+    let yPos = 26;
+
+    const wPrint = (text, bold = false, size = 8.5) => {
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(size);
+      const lines = doc.splitTextToSize(text, 190);
+      doc.text(lines, 10, yPos);
+      yPos += lines.length * wLineH + wGap;
+    };
+
+    wPrint("Perpara perdorimit te produktit qe keni blere, lexoni me kujdes manualin/udhëzimet e prodhuesit dhe me pas veproni ne perputhje me rregullat e percaktuara per te perfituar rezultate maksimale te pajisjes tuaj si dhe perdorim te sigurt.");
+    wPrint(`Periudha e Garancise eshte ${warrantyMonths || "—"} muaj nga data e blerjes dhe perfundon ne afatin e shprehur ne Fleten e Garancise.`);
+    wPrint("Garancia hyn ne fuqi vetem per produktet qe shiten nga dyqani, duke paraqitur fleten e garancise. Ruani paketimin origjinal derisa te siguroheni qe pajisja qe keni blere funksionon ne rregull.");
+    wPrint("Garancia mbulohet sipas kushteve me poshte:", true);
+    wPrint("• Garancia mbulon riparimin (kthimin ne gjendje pune) falas te produkteve te shitura nga 3V Fejzo Mobile Shop (brenda 1-7 dite pune nga momenti i blerjes, ne rast se konstatohen probleme me origjine fabrike/prodhimi).");
+    wPrint("• Produkti dorezohet prane dyqanit brenda periudhes se Garancise. Sherbimi i garancise kryhet vetem kur klienti paraqet fleten e garancise dhe produktin.");
+    wPrint("• Klienti njoftohet per problemin pasi diagnostifikohet nga servisi per 1 deri ne 2 dite pune (sherbimi kryhet brenda afatit kohor 1 deri ne 21 dite pune).");
+    wPrint("• Per cdo produkt telefon apo pajisje elektronike, malli nuk kthehet mbrapsht (ne rast defekti me origjine fabrike/prodhimi vetem nderrohet brenda 7 diteve).");
+    wPrint("• Sigurohuni qe te keni bere backup te te dhenave ne kompjuterin tuaj. 3V Fejzo Mobile Shop nuk mban pergjegjesi per humbjen e te dhenave tuaja. Hiqni fjalekalimin ose pajisni punonjesin e qendres se servisit me fjalekalimin perkates.");
+
+    yPos += 1;
+    wPrint("CFFARE NUK MBULON KJO GARANCI?", true, 9);
+
+    wPrint("• Pajisjet/produktet te cilave u eshte demtuar/hequr/fshire Numri Serial. Nderhyrje ne sistem (IOS, Android).");
+    wPrint("• Pjeset e konsumueshme te produkteve: Bateri, Karikues, Baze Karikimi, etj. 3V Fejzo Mobile Shop nuk mban pergjegjesi per baterine e telefonit pas 30 diteve perdorimi.");
+    wPrint("• Demtime fizike (te jashtme dhe te brendshme) nga keqeperdorimi, perplasjet, goditjet, shtypjet, tronditjet e forta ose transporti i papershtatshem.");
+    wPrint("• 3V Fejzo Mobile Shop nuk mban pergjegjesi per Ekranin ne rast se shfaq probleme si pasoje e demtimeve fizike, te brendshme dhe te jashtme.");
+    wPrint("• Demet nga viruset. Tjetersimi i funksionalitetit apo keqperdorimi i kapaciteteve te produktit. Demtimet e shkaktuara ne sistemin software nga keqeperdorimi.");
+    wPrint("• Perdorimi i produktit ne ambiente te papershtatshme (pluhur, lageshtire, dridhje, nxehtesi, fusha magnetike, etj). Materiale te lengshme (uje, etj), zjarri, shkaqe natyrore apo vjedhje.");
+    wPrint("• 3V Fejzo Mobile Shop nuk mund te mbaje garanci nese telefoni demtohet nga kontakti me ujin.");
+    wPrint("• Ne rast se telefoni eshte hapur ne servis tjeter garancia bie automatikisht. Nese produktit i jane kryer sherbime nga persona te pa autorizuar me shkrim nga 3V Fejzo Mobile Shop.");
+    wPrint("• Defektet e shkaktuara per shkak te lidhjes se tij me produkte te tjera jo te blera ose jo kompatibel me produktin.");
+    wPrint("• Demtimet per shkak te mbitensionit elektrik. Instalimi ne nje rrjet elektrik jo te tokezuar, perdorimi ne ambjente te papershtatshme. Fusha te fuqishme Magnetike, Viruse apo Malware.");
+    wPrint("• 3V Fejzo Mobile Shop nuk mban asnje pergjegjesi per demtimet eventuale te softeve aplikative dhe te informacioneve qe klienti ka te rezervuara ne paisje.");
+
+    yPos = Math.max(yPos + 4, 248);
+    doc.setLineWidth(0.2);
+    doc.line(10, yPos, 85, yPos);
+    doc.line(125, yPos, 200, yPos);
+    yPos += 5;
     doc.setFont("helvetica", "bold");
-    doc.text("3V Fejzo Mobile Shop", 10, 280);
-    doc.text("Klienti", 190, 280, { align: "right" });
+    doc.setFontSize(8.5);
+    doc.text("3V Fejzo Mobile Shop", 10, yPos);
+    doc.text("3vfejzo_muhametgjollesha  |  069 66 444 33", 47, yPos);
+    doc.text("Klienti", 200, yPos, { align: "right" });
 
     doc.autoPrint();
     window.open(doc.output("bloburl"), "_blank");
