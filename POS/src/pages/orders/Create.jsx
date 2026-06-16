@@ -602,7 +602,7 @@ export default function CreateOrder() {
             </TextField>
             <TextField fullWidth select label="Garancia (muaj)" value={warrantyMonths}
               onChange={(e) => setWarrantyMonths(e.target.value)} sx={{ mb: 2 }}>
-              {["3", "6", "12", "18", "24"].map((m) => (
+              {["3", "6", "12", "18", "24", "36"].map((m) => (
                 <MenuItem key={m} value={m}>{m} muaj</MenuItem>
               ))}
               <MenuItem value="">Pa garanci</MenuItem>
