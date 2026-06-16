@@ -177,18 +177,20 @@ export default function CreateOrder() {
           const disc = parseFloat(discounts[p.ID]) || 0;
           const finalPrice = basePrice * (1 - disc / 100);
           return {
-            ProductID:   p.ID,
-            Price:       finalPrice.toFixed(2),
-            ProductName: p.Name,
-            Color:       p.Color,
-            Storage:     p.Storage,
-            IMEI:        p.IMEI ?? null,
-            Currency:    p.Currency,
-            SalePrice:   p.SalePrice,
-            CostPrice:    parseFloat(p.Price) || 0,
-            CostCurrency: p.Currency || 'EUR',
-            SupplierID:  p.SupplierID ?? null,
+            ProductID:      p.ID,
+            Price:          finalPrice.toFixed(2),
+            ProductName:    p.Name,
+            Color:          p.Color,
+            Storage:        p.Storage,
+            IMEI:           p.IMEI ?? null,
+            Currency:       p.Currency,
+            SalePrice:      p.SalePrice,
+            CostPrice:      parseFloat(p.Price) || 0,
+            CostCurrency:   p.Currency || 'EUR',
+            SupplierID:     p.SupplierID ?? null,
             DiscountPercent: disc,
+            Condition:      p.Condition || "I ri",
+            WarrantyMonths: warrantyMonths || null,
           };
         }),
         ExchangedProducts: exchangedProducts.map((p) => ({

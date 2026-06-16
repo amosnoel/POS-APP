@@ -79,8 +79,8 @@ export default function OrderDetail() {
       [
         item.ProductName || "-",
         item.IMEI || "-",
-        item.Color || "-",
-        "-",
+        item.Condition || "I ri",
+        item.WarrantyMonths ? `${item.WarrantyMonths} muaj` : "-",
         "1",
         `${price.toFixed(2)} ${order.Currency}`,
         `${price.toFixed(2)} ${order.Currency}`,

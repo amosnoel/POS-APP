@@ -222,13 +222,16 @@ BEGIN
 
   -- Insert order items and remove from live inventory
   FOR v_item IN SELECT * FROM jsonb_array_elements(p_order_items) LOOP
-    INSERT INTO order_item ("OrderID", "Price", "ProductName", "Color", "ProductSpec")
+    INSERT INTO order_item ("OrderID", "Price", "ProductName", "Color", "ProductSpec", "IMEI", "Condition", "WarrantyMonths")
     VALUES (
       v_order_id,
       (v_item->>'Price')::NUMERIC,
       v_item->>'ProductName',
       v_item->>'Color',
-      v_item->>'Storage'
+      v_item->>'Storage',
+      NULLIF(v_item->>'IMEI', ''),
+      COALESCE(NULLIF(v_item->>'Condition', ''), 'I ri'),
+      NULLIF(v_item->>'WarrantyMonths', '')
     );
     DELETE FROM products WHERE "ID" = (v_item->>'ProductID')::INT;
   END LOOP;
