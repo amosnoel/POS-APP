@@ -221,6 +221,46 @@ export async function deleteUser(userId) {
   if (error) throw new Error(error.message);
 }
 
+// ─── SUPPLIERS ────────────────────────────────────────────────────────────────
+
+export async function getSuppliers() {
+  const businessId = getMyBusinessId();
+  let q = supabase.from("suppliers").select("*").order('"Name"', { ascending: true });
+  if (businessId) q = q.eq('"BusinessID"', businessId);
+  return throwOnError(await q);
+}
+
+export async function addSupplier({ name, phone, email, notes }) {
+  const businessId = getMyBusinessId();
+  const data = throwOnError(
+    await supabase.from("suppliers").insert({
+      Name: name.trim(),
+      Phone: phone?.trim() || null,
+      Email: email?.trim() || null,
+      Notes: notes?.trim() || null,
+      BusinessID: businessId,
+    }).select().single()
+  );
+  logAudit("add_supplier", "suppliers", data.SupplierID, { name });
+  return data;
+}
+
+export async function deleteSupplier(id) {
+  logAudit("delete_supplier", "suppliers", id, {});
+  return throwOnError(
+    await supabase.from("suppliers").delete().eq('"SupplierID"', id)
+  );
+}
+
+export async function getSupplierSupplyRecords(supplierRefId) {
+  return throwOnError(
+    await supabase.from("supply")
+      .select('*, stores("StoreName")')
+      .eq('"SupplierRefID"', supplierRefId)
+      .order('"Date"', { ascending: true })
+  );
+}
+
 // ─── SUPPLY ───────────────────────────────────────────────────────────────────
 
 export async function getSupply() {
@@ -231,7 +271,7 @@ export async function getSupply() {
 }
 
 export async function addSupply(formData) {
-  const { supplierName, supplyCurrency, storeSupplied, products, turnId, paid, supplyType } = formData;
+  const { supplierName, supplyCurrency, storeSupplied, products, turnId, paid, supplyType, supplierRefId } = formData;
   const total = products.reduce((s, p) => s + (parseFloat(p.price) || 0), 0);
   const isServiceParts = supplyType === "service_parts";
 
@@ -241,6 +281,7 @@ export async function addSupply(formData) {
       .from("supply")
       .insert({
         SupplierName: supplierName,
+        SupplierRefID: supplierRefId ?? null,
         SupplyValue: total.toFixed(2),
         SupplyCurrency: supplyCurrency,
         StoreID: storeSupplied,

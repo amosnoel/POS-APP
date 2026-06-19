@@ -11,7 +11,7 @@ import {
   LockClock, CurrencyExchange, People, Store, PhoneAndroid,
   Logout, Menu as MenuIcon, Receipt, Build, NotificationsActive, NotificationsOff,
   DarkMode, LightMode, Search, Inventory2Outlined, LocalMall, MiscellaneousServices,
-  BarChart, History, EmojiEvents, Description, Undo, AccountTree,
+  BarChart, History, EmojiEvents, Description, Undo, AccountTree, Handshake,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAdminNotifications } from "../hooks/useAdminNotifications";
@@ -36,6 +36,7 @@ const NAV_ITEMS = [
 const ADMIN_NAV_ITEMS = [
   { label: "Dyqanet", path: "/stores", icon: <Store fontSize="small" /> },
   { label: "Përdoruesit", path: "/users", icon: <People fontSize="small" /> },
+  { label: "Furnitorët", path: "/suppliers", icon: <Handshake fontSize="small" /> },
   { label: "Shpenzime", path: "/expenses", icon: <Receipt fontSize="small" /> },
   { label: "Modelet", path: "/models", icon: <PhoneAndroid fontSize="small" /> },
   { label: "Analitika", path: "/analytics", icon: <BarChart fontSize="small" /> },

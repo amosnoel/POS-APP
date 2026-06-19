@@ -18,6 +18,7 @@ import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
   addSupply, getSupplyProducts, paySupplyAmount, returnSupplyProduct,
   searchSupplyByImei, getOrders, getExpenses, getPhoneModels, getAccessoryModels,
+  getSuppliers,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
@@ -38,6 +39,39 @@ function generateIMEI() {
   return d.join("");
 }
 
+function SupplierSelect({ value, onNameChange, onRefIdChange, suppliers, listId }) {
+  const handleChange = (e) => {
+    const val = e.target.value;
+    onNameChange(val);
+    const match = suppliers.find((s) => s.Name === val);
+    onRefIdChange(match ? match.SupplierID : null);
+  };
+
+  return (
+    <>
+      <TextField
+        label={suppliers.length > 0 ? "Furnitori *" : "Emri i furnitorit"}
+        fullWidth
+        value={value}
+        onChange={handleChange}
+        inputProps={suppliers.length > 0 ? { list: listId } : undefined}
+        helperText={
+          suppliers.length === 0
+            ? "Rekomandohet shtimi i furnitorëve nga Admin → Furnitorët."
+            : undefined
+        }
+      />
+      {suppliers.length > 0 && (
+        <datalist id={listId} style={{ display: "none" }}>
+          {suppliers.map((s) => (
+            <option key={s.SupplierID} value={s.Name} />
+          ))}
+        </datalist>
+      )}
+    </>
+  );
+}
+
 export default function SupplyPage() {
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const storeId = localStorage.getItem("StoreID");
@@ -52,17 +86,18 @@ export default function SupplyPage() {
 
   const [addSupplyOpen, setAddSupplyOpen] = useState(false);
   const [paidOnCreate, setPaidOnCreate] = useState(false);
-  const [newSupply, setNewSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: storeId ?? 0, products: [] });
+  const [suppliers, setSuppliers] = useState([]);
+  const [newSupply, setNewSupply] = useState({ supplierName: "", supplierRefId: null, supplyCurrency: "EUR", storeSupplied: storeId ?? 0, products: [] });
   const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "", condition: "I ri" });
   const [currentImei, setCurrentImei] = useState("");
 
   const [addAccessoriesOpen, setAddAccessoriesOpen] = useState(false);
-  const [newAccesoriesSupply, setNewAccesoriesSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: storeId ?? 0, accesories: [] });
+  const [newAccesoriesSupply, setNewAccesoriesSupply] = useState({ supplierName: "", supplierRefId: null, supplyCurrency: "EUR", storeSupplied: storeId ?? 0, accesories: [] });
   const [newAccessory, setNewAccessory] = useState({ name: "", price: 0, Currency: "EUR", color: "", storage: "", salePrice: "", imei: "" });
   const [accessoryCount, setAccessoryCount] = useState(1);
 
   const [addServicePartsOpen, setAddServicePartsOpen] = useState(false);
-  const [newServicePartsSupply, setNewServicePartsSupply] = useState({ supplierName: "", supplyCurrency: "EUR", storeSupplied: storeId ?? 0, parts: [] });
+  const [newServicePartsSupply, setNewServicePartsSupply] = useState({ supplierName: "", supplierRefId: null, supplyCurrency: "EUR", storeSupplied: storeId ?? 0, parts: [] });
   const [newServicePart, setNewServicePart] = useState({ name: "", price: 0 });
   const [servicePartCount, setServicePartCount] = useState(1);
 
@@ -85,6 +120,7 @@ export default function SupplyPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [importRows, setImportRows] = useState([]);
   const [importSupplierName, setImportSupplierName] = useState("");
+  const [importSupplierRefId, setImportSupplierRefId] = useState(null);
   const [importStore, setImportStore] = useState(storeId ?? 0);
   const [importCurrency, setImportCurrency] = useState("EUR");
   const [importType, setImportType] = useState("phone");
@@ -111,11 +147,12 @@ export default function SupplyPage() {
   };
 
   useEffect(() => {
-    Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance(), getPhoneModels(), getAccessoryModels()])
-      .then(([s, sup, bal, allBal, models, accM]) => {
+    Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance(), getPhoneModels(), getAccessoryModels(), getSuppliers()])
+      .then(([s, sup, bal, allBal, models, accM, sups]) => {
         setStores(s); setSupply(sup); setBalance(bal); setALL_Balance(allBal);
         setPhoneModels(models.sort((a, b) => a.brand.localeCompare(b.brand)));
         setAccModels(accM);
+        setSuppliers(sups);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -158,7 +195,7 @@ export default function SupplyPage() {
 
   const handleSubmitSupply = async () => {
     try {
-      await addSupply({ supplierName: newSupply.supplierName, supplyCurrency: newSupply.supplyCurrency, storeSupplied: newSupply.storeSupplied, products: newSupply.products, turnId, paid: paidOnCreate });
+      await addSupply({ supplierName: newSupply.supplierName, supplierRefId: newSupply.supplierRefId, supplyCurrency: newSupply.supplyCurrency, storeSupplied: newSupply.storeSupplied, products: newSupply.products, turnId, paid: paidOnCreate });
       setSnackbar({ open: true, message: "Furnizimi u shtua me sukses!", severity: "success" });
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
@@ -170,6 +207,7 @@ export default function SupplyPage() {
     try {
       await addSupply({
         supplierName: newAccesoriesSupply.supplierName,
+        supplierRefId: newAccesoriesSupply.supplierRefId,
         supplyCurrency: newAccesoriesSupply.supplyCurrency,
         storeSupplied: newAccesoriesSupply.storeSupplied,
         products: newAccesoriesSupply.accesories.map((a) => ({
@@ -204,6 +242,7 @@ export default function SupplyPage() {
     try {
       await addSupply({
         supplierName: newServicePartsSupply.supplierName,
+        supplierRefId: newServicePartsSupply.supplierRefId,
         supplyCurrency: newServicePartsSupply.supplyCurrency,
         storeSupplied: newServicePartsSupply.storeSupplied,
         products: newServicePartsSupply.parts.map((p) => ({
@@ -268,6 +307,7 @@ export default function SupplyPage() {
     try {
       await addSupply({
         supplierName: importSupplierName,
+        supplierRefId: importSupplierRefId,
         supplyCurrency: importCurrency,
         storeSupplied: importStore,
         products: validRows.map((r) => ({
@@ -287,6 +327,7 @@ export default function SupplyPage() {
       setImportOpen(false);
       setImportRows([]);
       setImportSupplierName("");
+      setImportSupplierRefId(null);
       setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
       setSnackbar({ open: true, message: "Gabim gjatë importimit: " + err.message, severity: "error" });
@@ -665,7 +706,13 @@ export default function SupplyPage() {
             {/* Supplier info */}
             <Grid container spacing={1.5}>
               <Grid item xs={12} sm={5}>
-                <TextField label="Emri i furnitorit" fullWidth value={newSupply.supplierName} onChange={(e) => setNewSupply({ ...newSupply, supplierName: e.target.value })} />
+                <SupplierSelect
+                  listId="supplier-list-phone"
+                  value={newSupply.supplierName}
+                  suppliers={suppliers}
+                  onNameChange={(v) => setNewSupply((p) => ({ ...p, supplierName: v }))}
+                  onRefIdChange={(id) => setNewSupply((p) => ({ ...p, supplierRefId: id }))}
+                />
               </Grid>
               <Grid item xs={6} sm={3}>
                 <TextField label="Monedha" fullWidth select value={newSupply.supplyCurrency}
@@ -787,7 +834,13 @@ export default function SupplyPage() {
             {/* Supplier info */}
             <Grid container spacing={1.5}>
               <Grid item xs={12} sm={5}>
-                <TextField label="Emri i furnitorit" fullWidth value={newAccesoriesSupply.supplierName} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplierName: e.target.value })} />
+                <SupplierSelect
+                  listId="supplier-list-acc"
+                  value={newAccesoriesSupply.supplierName}
+                  suppliers={suppliers}
+                  onNameChange={(v) => setNewAccesoriesSupply((p) => ({ ...p, supplierName: v }))}
+                  onRefIdChange={(id) => setNewAccesoriesSupply((p) => ({ ...p, supplierRefId: id }))}
+                />
               </Grid>
               <Grid item xs={6} sm={3}>
                 <TextField select label="Monedha" fullWidth value={newAccesoriesSupply.supplyCurrency} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplyCurrency: e.target.value })}>
@@ -890,8 +943,13 @@ export default function SupplyPage() {
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
             <Grid container spacing={1.5}>
               <Grid item xs={12} sm={5}>
-                <TextField label="Emri i furnitorit" fullWidth value={newServicePartsSupply.supplierName}
-                  onChange={(e) => setNewServicePartsSupply({ ...newServicePartsSupply, supplierName: e.target.value })} />
+                <SupplierSelect
+                  listId="supplier-list-svc"
+                  value={newServicePartsSupply.supplierName}
+                  suppliers={suppliers}
+                  onNameChange={(v) => setNewServicePartsSupply((p) => ({ ...p, supplierName: v }))}
+                  onRefIdChange={(id) => setNewServicePartsSupply((p) => ({ ...p, supplierRefId: id }))}
+                />
               </Grid>
               <Grid item xs={6} sm={3}>
                 <TextField select label="Monedha" fullWidth value={newServicePartsSupply.supplyCurrency}
@@ -1206,12 +1264,15 @@ export default function SupplyPage() {
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 1 }}>
             <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
-              <TextField
-                label="Emri i furnitorit *"
-                value={importSupplierName}
-                onChange={(e) => setImportSupplierName(e.target.value)}
-                sx={{ flex: "1 1 200px" }}
-              />
+              <Box sx={{ flex: "1 1 200px" }}>
+                <SupplierSelect
+                  listId="supplier-list-import"
+                  value={importSupplierName}
+                  suppliers={suppliers}
+                  onNameChange={(v) => setImportSupplierName(v)}
+                  onRefIdChange={(id) => setImportSupplierRefId(id)}
+                />
+              </Box>
               <TextField
                 select
                 label="Lloji"
