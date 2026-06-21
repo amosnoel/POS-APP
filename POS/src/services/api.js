@@ -366,27 +366,50 @@ export async function searchOrderByImei(imei) {
 }
 
 export async function searchSupplyByImei(imei) {
-  const { data, error } = await supabase
+  const { data: products, error } = await supabase
     .from("supply_products")
-    .select('*, supply("ID","SupplierName","Date","SupplyCurrency","SupplyValue","SupplyStat")')
+    .select("*")
     .ilike('"IMEI"', `%${imei.trim()}%`);
   if (error) throw error;
-  return data ?? [];
+  if (!products?.length) return [];
+
+  const supplyIds = [...new Set(products.map((p) => p.SupplierID).filter(Boolean))];
+  const { data: supplies } = await supabase
+    .from("supply")
+    .select('"ID","SupplierName","Date","SupplyCurrency","SupplyValue","SupplyStat"')
+    .in('"ID"', supplyIds);
+
+  const supplyMap = Object.fromEntries((supplies ?? []).map((s) => [s.ID, s]));
+  return products.map((p) => ({ ...p, supply: supplyMap[p.SupplierID] ?? null }));
 }
 
 export async function lookupImei(imei) {
   const q = `%${imei.trim()}%`;
   const [
     { data: inStock },
-    { data: supplyRows },
+    { data: rawSupplyRows },
     { data: orderItems },
   ] = await Promise.all([
     supabase.from("products").select("*").ilike('"IMEI"', q),
-    supabase.from("supply_products")
-      .select('*, supply("ID","SupplierName","Date","SupplyCurrency"), stores("StoreName")')
-      .ilike('"IMEI"', q),
+    supabase.from("supply_products").select("*").ilike('"IMEI"', q),
     supabase.from("order_item").select("*").ilike('"IMEI"', q),
   ]);
+
+  let supplyRows = rawSupplyRows ?? [];
+  if (supplyRows.length) {
+    const supplyIds = [...new Set(supplyRows.map((p) => p.SupplierID).filter(Boolean))];
+    const [{ data: supplies }, { data: storeData }] = await Promise.all([
+      supabase.from("supply").select('"ID","SupplierName","Date","SupplyCurrency"').in('"ID"', supplyIds),
+      supabase.from("stores").select('"StoreID","StoreName"'),
+    ]);
+    const supplyMap = Object.fromEntries((supplies ?? []).map((s) => [s.ID, s]));
+    const storeMap = Object.fromEntries((storeData ?? []).map((s) => [s.StoreID, s]));
+    supplyRows = supplyRows.map((p) => ({
+      ...p,
+      supply: supplyMap[p.SupplierID] ?? null,
+      stores: storeMap[p.StoreID] ?? null,
+    }));
+  }
 
   let orders = [];
   if (orderItems?.length) {
@@ -452,9 +475,19 @@ export async function getTotalSupply() {
 
 export async function getProducts() {
   const storeIds = getMyStoreIds();
-  let q = supabase.from("products").select("*").order('"ID"').range(0, 49999);
-  if (storeIds) q = q.in('"StoreID"', storeIds);
-  return throwOnError(await q);
+  const PAGE = 1000;
+  let all = [];
+  let from = 0;
+  while (true) {
+    let q = supabase.from("products").select("*").order('"ID"').range(from, from + PAGE - 1);
+    if (storeIds) q = q.in('"StoreID"', storeIds);
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    all = all.concat(data ?? []);
+    if (!data || data.length < PAGE) break;
+    from += PAGE;
+  }
+  return all;
 }
 
 // Returns products from ALL stores in the same chain (for the cross-business swap picker).
@@ -479,9 +512,17 @@ export async function getChainProducts() {
   const chainStoreIds = (stores ?? []).map((s) => s.StoreID);
   if (!chainStoreIds.length) return getProducts();
 
-  return throwOnError(
-    await supabase.from("products").select("*").in('"StoreID"', chainStoreIds).order('"ID"').range(0, 49999)
-  );
+  const PAGE = 1000;
+  let all = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase.from("products").select("*").in('"StoreID"', chainStoreIds).order('"ID"').range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    all = all.concat(data ?? []);
+    if (!data || data.length < PAGE) break;
+    from += PAGE;
+  }
+  return all;
 }
 
 export async function searchProducts(query) {

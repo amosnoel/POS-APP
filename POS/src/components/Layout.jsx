@@ -60,18 +60,30 @@ function IMEISearchDialog({ open, onClose }) {
     setLoading(true);
     setResults(null);
     try {
-      const [stock, sold, service, supply, clientSvc] = await Promise.all([
+      const [stock, sold, service, rawSupply, clientSvc] = await Promise.all([
         supabase.from("products").select("*").ilike('"IMEI"', `%${q}%`),
         supabase.from("order_item").select('*, orders("ID","ClientName","OrderDate","Status")').ilike('"IMEI"', `%${q}%`),
         supabase.from("service").select("*").ilike('"IMEI"', `%${q}%`),
-        supabase.from("supply_products").select('*, supply("ID","SupplierName","Date")').ilike('"IMEI"', `%${q}%`),
+        supabase.from("supply_products").select("*").ilike('"IMEI"', `%${q}%`),
         supabase.from("client_service").select("*").ilike('"IMEI"', `%${q}%`),
       ]);
+
+      let supplyRows = rawSupply.data ?? [];
+      if (supplyRows.length) {
+        const supplyIds = [...new Set(supplyRows.map((p) => p.SupplierID).filter(Boolean))];
+        const { data: supplies } = await supabase
+          .from("supply")
+          .select('"ID","SupplierName","Date"')
+          .in('"ID"', supplyIds);
+        const supplyMap = Object.fromEntries((supplies ?? []).map((s) => [s.ID, s]));
+        supplyRows = supplyRows.map((p) => ({ ...p, supply: supplyMap[p.SupplierID] ?? null }));
+      }
+
       setResults({
         stock: stock.data ?? [],
         sold: sold.data ?? [],
         service: service.data ?? [],
-        supply: supply.data ?? [],
+        supply: supplyRows,
         clientSvc: clientSvc.data ?? [],
       });
     } catch (e) {

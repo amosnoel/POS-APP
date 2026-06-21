@@ -110,6 +110,7 @@ export default function SupplyPage() {
   const [selectedSupply, setSelectedSupply] = useState(null);
   const [returnProduct, setReturnProduct] = useState(null); // product being confirmed for return
 
+  const [submitting, setSubmitting] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   const [imeiSearch, setImeiSearch] = useState("");
@@ -138,7 +139,8 @@ export default function SupplyPage() {
     try {
       const result = await searchSupplyByImei(imeiSearch);
       setImeiResult(result);
-    } catch {
+    } catch (err) {
+      setSnackbar({ open: true, message: "Gabim kërkimi: " + err.message, severity: "error" });
       setImeiResult([]);
     } finally {
       setImeiSearched(true);
@@ -194,16 +196,21 @@ export default function SupplyPage() {
   };
 
   const handleSubmitSupply = async () => {
+    if (submitting) return;
+    setSubmitting(true);
     try {
       await addSupply({ supplierName: newSupply.supplierName, supplierRefId: newSupply.supplierRefId, supplyCurrency: newSupply.supplyCurrency, storeSupplied: newSupply.storeSupplied, products: newSupply.products, turnId, paid: paidOnCreate });
       setSnackbar({ open: true, message: "Furnizimi u shtua me sukses!", severity: "success" });
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
       setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
+      setSubmitting(false);
     }
   };
 
   const handleAddAccessory = async () => {
+    if (submitting) return;
+    setSubmitting(true);
     try {
       await addSupply({
         supplierName: newAccesoriesSupply.supplierName,
@@ -222,6 +229,7 @@ export default function SupplyPage() {
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
       setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
+      setSubmitting(false);
     }
   };
 
@@ -239,6 +247,8 @@ export default function SupplyPage() {
   };
 
   const handleSubmitServiceParts = async () => {
+    if (submitting) return;
+    setSubmitting(true);
     try {
       await addSupply({
         supplierName: newServicePartsSupply.supplierName,
@@ -260,6 +270,7 @@ export default function SupplyPage() {
       setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
       setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
+      setSubmitting(false);
     }
   };
 
@@ -820,7 +831,7 @@ export default function SupplyPage() {
             control={<Switch checked={paidOnCreate} onChange={(e) => setPaidOnCreate(e.target.checked)} color="success" />}
             label={<Typography variant="body2" fontWeight={500}>Paguar plotësisht</Typography>}
           />
-          <Button variant="contained" color={paidOnCreate ? "success" : "primary"} onClick={handleSubmitSupply} disabled={!newSupply.supplierName.trim() || newSupply.products.length === 0}>
+          <Button variant="contained" color={paidOnCreate ? "success" : "primary"} onClick={handleSubmitSupply} disabled={submitting || !newSupply.supplierName.trim() || newSupply.products.length === 0} startIcon={submitting ? <CircularProgress size={14} color="inherit" /> : undefined}>
             Shto Furnizimin ({newSupply.products.length} produkte)
           </Button>
         </DialogActions>
@@ -930,7 +941,7 @@ export default function SupplyPage() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setAddAccessoriesOpen(false)} color="inherit">Anulo</Button>
-          <Button variant="contained" color="success" onClick={handleAddAccessory} disabled={!newAccesoriesSupply.supplierName.trim() || newAccesoriesSupply.accesories.length === 0}>
+          <Button variant="contained" color="success" onClick={handleAddAccessory} disabled={submitting || !newAccesoriesSupply.supplierName.trim() || newAccesoriesSupply.accesories.length === 0} startIcon={submitting ? <CircularProgress size={14} color="inherit" /> : undefined}>
             Shto Furnizimin ({newAccesoriesSupply.accesories.length} aksesorë)
           </Button>
         </DialogActions>
@@ -1019,7 +1030,8 @@ export default function SupplyPage() {
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setAddServicePartsOpen(false)} color="inherit">Anulo</Button>
           <Button variant="contained" color="warning" onClick={handleSubmitServiceParts}
-            disabled={!newServicePartsSupply.supplierName.trim() || newServicePartsSupply.parts.length === 0}>
+            disabled={submitting || !newServicePartsSupply.supplierName.trim() || newServicePartsSupply.parts.length === 0}
+            startIcon={submitting ? <CircularProgress size={14} color="inherit" /> : undefined}>
             Shto Furnizimin ({newServicePartsSupply.parts.length} pjesë)
           </Button>
         </DialogActions>
