@@ -11,6 +11,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
 import { getOrders, getUsers, getStores, searchOrderByImei } from "../../services/api";
+import { fmtDateTime } from "../../lib/date";
 import PageHeader from "../../components/PageHeader";
 
 const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
@@ -152,6 +153,7 @@ export default function Orders() {
                 <TableRow>
                   <TableCell>Nr</TableCell>
                   <TableCell>Klienti</TableCell>
+                  <TableCell>Data</TableCell>
                   <TableCell>Vlera</TableCell>
                   <TableCell>Paguar</TableCell>
                   <TableCell>Shitësi</TableCell>
@@ -164,6 +166,9 @@ export default function Orders() {
                 {filteredOrders.map((order) => (
                   <TableRow key={order.ID}>
                     <TableCell sx={{ color: "text.secondary" }}>#{order.ID}</TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontSize: 12, whiteSpace: "nowrap" }}>
+                      {fmtDateTime(order.OrderDate)}
+                    </TableCell>
                     <TableCell sx={{ fontWeight: 500 }}>{order.ClientName}</TableCell>
                     <TableCell>{order.TotalValue} {order.Currency}</TableCell>
                     <TableCell>{order.AmountPaid} {order.Currency}</TableCell>
@@ -200,7 +205,7 @@ export default function Orders() {
                 ))}
                 {filteredOrders.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                    <TableCell colSpan={9} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka porosi.
                     </TableCell>
                   </TableRow>

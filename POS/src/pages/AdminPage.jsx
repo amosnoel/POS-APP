@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fmtDate } from "../lib/date";
+import { fmtDate, fmtDateTime } from "../lib/date";
 import {
   Box, Card, CardContent, Typography, CircularProgress,
   Table, TableHead, TableRow, TableCell, TableBody, TableContainer,
@@ -284,8 +284,8 @@ export default function AdminHome() {
                       <TableCell fontWeight={500}>{order.ClientName}</TableCell>
                       <TableCell>{order.TotalValue} {order.Currency}</TableCell>
                       <TableCell>{order.AmountPaid} {order.Currency}</TableCell>
-                      <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                        {fmtDate(order.OrderDate)}
+                      <TableCell sx={{ color: "text.secondary", fontSize: 13, whiteSpace: "nowrap" }}>
+                        {fmtDateTime(order.OrderDate)}
                       </TableCell>
                       <TableCell>
                         <Chip
@@ -392,7 +392,7 @@ export default function AdminHome() {
                     <Box>
                       <Typography fontWeight={600} fontSize={14}>{order.ClientName}</Typography>
                       <Typography variant="caption" color="text.secondary">
-                        Porosi #{order.ID} · {fmtDate(order.OrderDate)} · {days} ditë më parë
+                        Porosi #{order.ID} · {fmtDateTime(order.OrderDate)} · {days} ditë më parë
                       </Typography>
                     </Box>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
