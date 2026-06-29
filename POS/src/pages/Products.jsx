@@ -5,11 +5,11 @@ import {
   DialogContent, DialogActions, MenuItem,
   Box, Card, CardContent, Chip, Snackbar, Alert, TextField, InputAdornment, List,
 } from "@mui/material";
-import { ChangeCircle, Download, PictureAsPdf, Search } from "@mui/icons-material";
+import { ChangeCircle, Download, MoveDown, PictureAsPdf, Search } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { fmtDate } from "../lib/date";
-import { getProducts, getChainProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels, getUsers } from "../services/api";
+import { getProducts, getChainProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels, getUsers, transferProduct } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 export default function ProductsPage() {
@@ -27,6 +27,7 @@ export default function ProductsPage() {
   const [users, setUsers] = useState([]);
   const [dialogSearch, setDialogSearch] = useState("");
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
+  const [transferDialog, setTransferDialog] = useState({ open: false, product: null, targetStoreId: "", submitting: false });
 
   // Filters
   const [brandFilter, setBrandFilter] = useState("");
@@ -85,6 +86,22 @@ export default function ProductsPage() {
       handleCloseDialog();
     } catch (err) {
       setSnackbar({ open: true, message: "Dështoi kërkesa: " + err.message, severity: "error" });
+    }
+  };
+
+  const handleConfirmTransfer = async () => {
+    const { product, targetStoreId } = transferDialog;
+    if (!product || !targetStoreId) return;
+    setTransferDialog((d) => ({ ...d, submitting: true }));
+    try {
+      await transferProduct(product.ID, parseInt(targetStoreId));
+      setSnackbar({ open: true, message: "Produkti u transferua me sukses!", severity: "success" });
+      setTransferDialog({ open: false, product: null, targetStoreId: "", submitting: false });
+      const updated = await getProducts();
+      setProducts(updated);
+    } catch (err) {
+      setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
+      setTransferDialog((d) => ({ ...d, submitting: false }));
     }
   };
 
@@ -294,14 +311,27 @@ export default function ProductsPage() {
                               {supplies.find((s) => s.ID === product.SupplierID)?.SupplierName ?? "—"}
                             </TableCell>
                             <TableCell align="right">
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                startIcon={<ChangeCircle fontSize="small" />}
-                                onClick={() => handleOpenDialog(product)}
-                              >
-                                Ndrysho
-                              </Button>
+                              <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  startIcon={<ChangeCircle fontSize="small" />}
+                                  onClick={() => handleOpenDialog(product)}
+                                >
+                                  Ndrysho
+                                </Button>
+                                {isAdmin && stores.length > 1 && (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="secondary"
+                                    startIcon={<MoveDown fontSize="small" />}
+                                    onClick={() => setTransferDialog({ open: true, product, targetStoreId: "", submitting: false })}
+                                  >
+                                    Transfero
+                                  </Button>
+                                )}
+                              </Box>
                             </TableCell>
                           </TableRow>
                         ))}
@@ -425,6 +455,55 @@ export default function ProductsPage() {
           <Button onClick={handleCloseDialog} color="inherit">Anulo</Button>
           <Button variant="contained" onClick={handleSubmitRequest} disabled={!targetProductId}>
             Dërgo Kërkesën
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Transfer product to another store */}
+      <Dialog open={transferDialog.open} onClose={() => setTransferDialog({ open: false, product: null, targetStoreId: "", submitting: false })} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 600 }}>Transfero Produktin</DialogTitle>
+        <DialogContent>
+          {transferDialog.product && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
+              <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2 }}>
+                <Typography variant="caption" color="text.secondary" display="block">Produkti</Typography>
+                <Typography fontWeight={700}>{transferDialog.product.Name}</Typography>
+                {transferDialog.product.Storage && <Typography variant="body2">{transferDialog.product.Storage} · {transferDialog.product.Color}</Typography>}
+                {transferDialog.product.IMEI && (
+                  <Typography variant="caption" sx={{ fontFamily: "monospace", color: "text.secondary" }}>
+                    {transferDialog.product.IMEI}
+                  </Typography>
+                )}
+                <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+                  Dyqani aktual: {stores.find((s) => s.StoreID === transferDialog.product.StoreID)?.StoreName ?? `#${transferDialog.product.StoreID}`}
+                </Typography>
+              </Box>
+              <TextField
+                select
+                label="Dërgo në dyqanin"
+                value={transferDialog.targetStoreId}
+                onChange={(e) => setTransferDialog((d) => ({ ...d, targetStoreId: e.target.value }))}
+                fullWidth
+              >
+                {stores
+                  .filter((s) => s.StoreID !== transferDialog.product.StoreID)
+                  .map((s) => (
+                    <MenuItem key={s.StoreID} value={s.StoreID}>{s.StoreName}</MenuItem>
+                  ))}
+              </TextField>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setTransferDialog({ open: false, product: null, targetStoreId: "", submitting: false })} color="inherit">Anulo</Button>
+          <Button
+            variant="contained"
+            color="secondary"
+            startIcon={transferDialog.submitting ? <CircularProgress size={14} color="inherit" /> : <MoveDown />}
+            onClick={handleConfirmTransfer}
+            disabled={!transferDialog.targetStoreId || transferDialog.submitting}
+          >
+            Transfero
           </Button>
         </DialogActions>
       </Dialog>

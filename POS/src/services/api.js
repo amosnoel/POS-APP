@@ -467,6 +467,12 @@ export async function returnSupplyProduct(imei, supplyId, price) {
   logAudit("return_supply_product", "supply", supplyId, { imei, price });
 }
 
+export async function transferProduct(productId, targetStoreId) {
+  const { error } = await supabase.from("products").update({ StoreID: targetStoreId }).eq('"ID"', productId);
+  if (error) throw new Error(error.message);
+  logAudit("transfer_product", "products", productId, { targetStoreId });
+}
+
 export async function deleteSupply(supplyId) {
   // Remove from live inventory
   const { error: pe } = await supabase.from("products").delete().eq('"SupplierID"', supplyId);
