@@ -467,6 +467,16 @@ export async function returnSupplyProduct(imei, supplyId, price) {
   logAudit("return_supply_product", "supply", supplyId, { imei, price });
 }
 
+export async function checkImeiExists(imei) {
+  const { data, error } = await supabase
+    .from("products")
+    .select('"ID","Name","StoreID"')
+    .eq('"IMEI"', imei.trim())
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data; // null = not found, object = duplicate exists
+}
+
 export async function transferProduct(productId, targetStoreId) {
   const { error } = await supabase.from("products").update({ StoreID: targetStoreId }).eq('"ID"', productId);
   if (error) throw new Error(error.message);

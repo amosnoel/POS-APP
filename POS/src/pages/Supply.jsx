@@ -18,7 +18,7 @@ import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
   addSupply, getSupplyProducts, paySupplyAmount, returnSupplyProduct, deleteSupply,
   searchSupplyByImei, getOrders, getExpenses, getPhoneModels, getAccessoryModels,
-  getSuppliers,
+  getSuppliers, checkImeiExists,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
@@ -90,6 +90,8 @@ export default function SupplyPage() {
   const [newSupply, setNewSupply] = useState({ supplierName: "", supplierRefId: null, supplyCurrency: "EUR", storeSupplied: storeId ?? 0, products: [] });
   const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "", condition: "I ri" });
   const [currentImei, setCurrentImei] = useState("");
+  const [imeiError, setImeiError] = useState(""); // non-empty = duplicate found
+  const [imeiChecking, setImeiChecking] = useState(false);
 
   const [addAccessoriesOpen, setAddAccessoriesOpen] = useState(false);
   const [newAccesoriesSupply, setNewAccesoriesSupply] = useState({ supplierName: "", supplierRefId: null, supplyCurrency: "EUR", storeSupplied: storeId ?? 0, accesories: [] });
@@ -166,9 +168,33 @@ export default function SupplyPage() {
     setNewProduct((prev) => ({ ...prev, currency }));
   }, [currency]);
 
-  const handleAddImei = () => {
+  const handleAddImei = async () => {
     const imei = currentImei.trim();
     if (!imei || !newProduct.name.trim()) return;
+
+    // Check within the current batch
+    const inBatch = newSupply.products.find((p) => p.imei === imei);
+    if (inBatch) {
+      setImeiError(`IMEI ekziston tashmë në këtë furnizim (${inBatch.name})`);
+      return;
+    }
+
+    // Check against live stock
+    setImeiChecking(true);
+    try {
+      const existing = await checkImeiExists(imei);
+      if (existing) {
+        setImeiError(`IMEI gjendet tashmë në stok — ${existing.Name}`);
+        return;
+      }
+    } catch {
+      // network failure — warn but don't block
+      setSnackbar({ open: true, message: "Paralajmërim: kontrolli i IMEI dështoi. Vazhdo me kujdes.", severity: "warning" });
+    } finally {
+      setImeiChecking(false);
+    }
+
+    setImeiError("");
     setNewSupply((prev) => ({ ...prev, products: [...prev.products, { ...newProduct, imei, type: "Telefon" }] }));
     setCurrentImei("");
   };
@@ -800,16 +826,19 @@ export default function SupplyPage() {
                 <TextField
                   label="IMEI *" size="small" fullWidth
                   value={currentImei}
-                  onChange={(e) => setCurrentImei(e.target.value)}
+                  onChange={(e) => { setCurrentImei(e.target.value); setImeiError(""); }}
                   onKeyDown={(e) => e.key === "Enter" && handleAddImei()}
                   inputProps={{ maxLength: 15 }}
                   placeholder="p.sh. 356938035643809"
-                  helperText="Shkruaj IMEI + Enter për ta shtuar menjëherë"
+                  error={!!imeiError}
+                  helperText={imeiError || "Shkruaj IMEI + Enter për ta shtuar menjëherë"}
+                  FormHelperTextProps={{ sx: imeiError ? { color: "error.main", fontWeight: 600 } : {} }}
                 />
                 <Button
                   variant="contained"
                   onClick={handleAddImei}
-                  disabled={!currentImei.trim() || !newProduct.name.trim()}
+                  disabled={!currentImei.trim() || !newProduct.name.trim() || imeiChecking}
+                  startIcon={imeiChecking ? <CircularProgress size={14} color="inherit" /> : undefined}
                   sx={{ whiteSpace: "nowrap", alignSelf: "flex-start" }}
                 >
                   Shto
