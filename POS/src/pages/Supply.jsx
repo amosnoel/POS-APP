@@ -408,11 +408,16 @@ export default function SupplyPage() {
 
   const fetchSupplyProducts = async (supply) => {
     try {
-      const [data, { data: stockData }, { data: soldData }] = await Promise.all([
-        getSupplyProducts(supply.ID),
-        supabase.from("products").select('"IMEI"').eq('"SupplierID"', supply.ID),
-        supabase.from("order_item").select('"IMEI"').eq('"SupplierID"', supply.ID),
-      ]);
+      const data = await getSupplyProducts(supply.ID);
+      const imeis = data.map((p) => p.IMEI).filter(Boolean);
+
+      const [{ data: stockData }, { data: soldData }] = imeis.length
+        ? await Promise.all([
+            supabase.from("products").select('"IMEI"').in('"IMEI"', imeis),
+            supabase.from("order_item").select('"IMEI"').in('"IMEI"', imeis),
+          ])
+        : [{ data: [] }, { data: [] }];
+
       const inStockImeis = new Set((stockData ?? []).map((p) => p.IMEI).filter(Boolean));
       const soldImeis = new Set((soldData ?? []).map((p) => p.IMEI).filter(Boolean));
       setSupplierProducts(data.map((p) => ({
