@@ -449,6 +449,7 @@ export default function CreateOrder() {
                   <TableHead>
                     <TableRow>
                       <TableCell>Emri</TableCell>
+                      <TableCell sx={{ fontFamily: "monospace" }}>IMEI</TableCell>
                       <TableCell>Memoria</TableCell>
                       <TableCell>Çmimi ({currency})</TableCell>
                       <TableCell>Zbritje %</TableCell>
@@ -470,6 +471,9 @@ export default function CreateOrder() {
                                 Lista: {product.SalePrice} {product.Currency}
                               </Typography>
                             )}
+                          </TableCell>
+                          <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary", whiteSpace: "nowrap" }}>
+                            {product.IMEI || "—"}
                           </TableCell>
                           <TableCell>{product.Storage}</TableCell>
                           <TableCell>
