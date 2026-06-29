@@ -1,5 +1,5 @@
 import {
-  Add, Build, Delete, Download, DownloadForOffline, Inventory2, Payment, Search,
+  Add, Build, Delete, DeleteForever, Download, DownloadForOffline, Inventory2, Payment, Search,
   FileUpload, TableChart,
 } from "@mui/icons-material";
 import { fmtDate } from "../lib/date";
@@ -16,7 +16,7 @@ import * as XLSX from "xlsx";
 import dayjs from "dayjs";
 import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
-  addSupply, getSupplyProducts, paySupplyAmount, returnSupplyProduct,
+  addSupply, getSupplyProducts, paySupplyAmount, returnSupplyProduct, deleteSupply,
   searchSupplyByImei, getOrders, getExpenses, getPhoneModels, getAccessoryModels,
   getSuppliers,
 } from "../services/api";
@@ -108,7 +108,8 @@ export default function SupplyPage() {
   const [supplierProductsModalOpen, setSupplierProductsModalOpen] = useState(false);
   const [supplierProducts, setSupplierProducts] = useState([]);
   const [selectedSupply, setSelectedSupply] = useState(null);
-  const [returnProduct, setReturnProduct] = useState(null); // product being confirmed for return
+  const [returnProduct, setReturnProduct] = useState(null);
+  const [deleteSupplyTarget, setDeleteSupplyTarget] = useState(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
@@ -412,6 +413,19 @@ export default function SupplyPage() {
     }
   };
 
+  const handleConfirmDeleteSupply = async () => {
+    if (!deleteSupplyTarget) return;
+    try {
+      await deleteSupply(deleteSupplyTarget.ID);
+      setSnackbar({ open: true, message: "Furnizimi u fshi!", severity: "success" });
+      setDeleteSupplyTarget(null);
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (err) {
+      setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
+      setDeleteSupplyTarget(null);
+    }
+  };
+
   const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
 
   const renderInvoicePage = (doc, s, products, isFirst) => {
@@ -694,6 +708,12 @@ export default function SupplyPage() {
                           onClick={() => handleDownloadInvoice(s)}>
                           Faturë
                         </Button>
+                        {isAdmin && (
+                          <Button size="small" variant="outlined" color="error" startIcon={<DeleteForever fontSize="small" />}
+                            onClick={() => setDeleteSupplyTarget(s)}>
+                            Fshi
+                          </Button>
+                        )}
                       </Box>
                     </TableCell>
                   </TableRow>
@@ -1399,6 +1419,33 @@ export default function SupplyPage() {
             startIcon={importLoading ? <CircularProgress size={14} /> : undefined}
           >
             Konfirmo Importin ({importRows.filter((r) => r.Name && (importType === "accessory" || r.IMEI)).length} produkte)
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete Supply Confirmation */}
+      <Dialog open={!!deleteSupplyTarget} onClose={() => setDeleteSupplyTarget(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 600, color: "error.main" }}>Fshi furnizimin</DialogTitle>
+        <DialogContent>
+          {deleteSupplyTarget && (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <Typography variant="body2">
+                Ky veprim do të fshijë furnizimin dhe të gjitha produktet e tij nga stoku. Ky veprim nuk mund të kthehet.
+              </Typography>
+              <Box sx={{ p: 1.5, bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2 }}>
+                <Typography variant="caption" color="text.secondary" display="block">Furnizimi</Typography>
+                <Typography fontWeight={700}>#{deleteSupplyTarget.ID} · {deleteSupplyTarget.SupplierName}</Typography>
+                <Typography variant="body2" color="error.main" fontWeight={600} mt={0.5}>
+                  {deleteSupplyTarget.SupplyValue} {deleteSupplyTarget.SupplyCurrency}
+                </Typography>
+              </Box>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDeleteSupplyTarget(null)} color="inherit">Anulo</Button>
+          <Button variant="contained" color="error" startIcon={<DeleteForever />} onClick={handleConfirmDeleteSupply}>
+            Fshi Furnizimin
           </Button>
         </DialogActions>
       </Dialog>
