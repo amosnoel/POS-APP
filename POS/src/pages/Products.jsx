@@ -115,9 +115,9 @@ export default function ProductsPage() {
 
   const buildStockGrouped = () => {
     const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
-    const allProducts = isAdmin
-      ? products
-      : products.filter((p) => String(p.StoreID) === String(myStoreId));
+    const allProducts = myStoreId
+      ? products.filter((p) => String(p.StoreID) === String(myStoreId))
+      : products;
 
     const groupBy = (list, keyFn, rowFn) => {
       const map = {};
