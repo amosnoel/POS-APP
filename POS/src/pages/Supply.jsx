@@ -817,7 +817,14 @@ export default function SupplyPage() {
                 <Grid item xs={6}><TextField label={`Çmimi blerjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: parseFloat(e.target.value) })} /></Grid>
                 <Grid item xs={6}><TextField label={`Çmimi shitjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.sale_price} onChange={(e) => setNewProduct({ ...newProduct, sale_price: parseFloat(e.target.value) })} /></Grid>
                 <Grid item xs={6}><TextField label="Ngjyra" fullWidth value={newProduct.color} onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })} /></Grid>
-                <Grid item xs={6}><TextField label="Memoria" fullWidth value={newProduct.storage} onChange={(e) => setNewProduct({ ...newProduct, storage: e.target.value })} /></Grid>
+                <Grid item xs={6}>
+                  <TextField select label="Memoria" fullWidth value={newProduct.storage} onChange={(e) => setNewProduct({ ...newProduct, storage: e.target.value })}>
+                    <MenuItem value="">— Pa memorie —</MenuItem>
+                    {["32GB","64GB","128GB","256GB","512GB","1TB"].map((s) => (
+                      <MenuItem key={s} value={s}>{s}</MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
                 <Grid item xs={6}>
                   <TextField select label="Gjendja" fullWidth value={newProduct.condition} onChange={(e) => setNewProduct({ ...newProduct, condition: e.target.value })}>
                     <MenuItem value="I ri">I ri</MenuItem>
