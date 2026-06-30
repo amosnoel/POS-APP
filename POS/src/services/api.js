@@ -1357,10 +1357,10 @@ export async function downloadUnpaidSuppliesExcel() {
 }
 
 export async function downloadStockExcel() {
-  const { data, error } = await supabase
-    .from("products")
-    .select('*, stores("StoreName"), supply("SupplierName")')
-    .order('"Name"');
+  const storeId = localStorage.getItem("StoreID");
+  let q = supabase.from("products").select('*, stores("StoreName"), supply("SupplierName")').order('"Name"');
+  if (storeId) q = q.eq('"StoreID"', storeId);
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
 
   const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
