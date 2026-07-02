@@ -181,6 +181,40 @@ export async function getTotalALLBalance() {
   return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
+export async function getTodayBalance() {
+  const storeIds = getMyStoreIds();
+  const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
+  const todayStr = new Date().toISOString().split("T")[0];
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = tomorrow.toISOString().split("T")[0];
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
+    applyFilter(supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "EUR").gte('"OrderDate"', todayStr).lt('"OrderDate"', tomorrowStr)),
+    applyFilter(supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "EUR").gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
+    applyFilter(supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR").gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
+    applyFilter(supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "EUR").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
+    applyFilter(supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "EUR").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
+  ]);
+  const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
+  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+}
+
+export async function getTodayALLBalance() {
+  const storeIds = getMyStoreIds();
+  const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
+  const todayStr = new Date().toISOString().split("T")[0];
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = tomorrow.toISOString().split("T")[0];
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
+    applyFilter(supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "ALL").gte('"OrderDate"', todayStr).lt('"OrderDate"', tomorrowStr)),
+    applyFilter(supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "ALL").gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
+    applyFilter(supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL").gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
+    applyFilter(supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "ALL").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
+    applyFilter(supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "ALL").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
+  ]);
+  const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
+  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+}
+
 // ─── USERS ───────────────────────────────────────────────────────────────────
 
 export async function getUsers() {
@@ -934,6 +968,53 @@ export async function getPaidOrderMargins() {
   const [{ data: paidOrders, error: oe }, { data: services, error: se }] = await Promise.all([
     applyFilter(supabase.from("orders").select('"ID","Currency"').eq('"Status"', "Paid")),
     applyFilter(supabase.from("client_service").select('"Price","Cost","Currency","CostCurrency"').eq('"Status"', "paid")),
+  ]);
+  if (oe) throw new Error(oe.message);
+  if (se) throw new Error(se.message);
+
+  let totalCostEur = 0, totalCostAll = 0, revenueEur = 0, revenueAll = 0;
+
+  if (paidOrders?.length) {
+    const ids = paidOrders.map((o) => o.ID);
+    const { data: items, error: ie } = await supabase
+      .from("order_item")
+      .select('"OrderID","Price","CostPrice","CostCurrency"')
+      .in('"OrderID"', ids);
+    if (ie) throw new Error(ie.message);
+
+    const currencyByOrder = {};
+    for (const o of paidOrders) currencyByOrder[o.ID] = o.Currency;
+
+    for (const item of items ?? []) {
+      const cost = parseFloat(item.CostPrice) || 0;
+      if ((item.CostCurrency || 'EUR') === 'ALL') totalCostAll += cost;
+      else totalCostEur += cost;
+      const sale = parseFloat(item.Price) || 0;
+      if (currencyByOrder[item.OrderID] === "EUR") revenueEur += sale;
+      else revenueAll += sale;
+    }
+  }
+
+  for (const svc of services ?? []) {
+    const price = parseFloat(svc.Price) || 0;
+    const cost  = parseFloat(svc.Cost)  || 0;
+    if (svc.Currency     === "ALL") revenueAll  += price; else revenueEur  += price;
+    if (svc.CostCurrency === "ALL") totalCostAll += cost;  else totalCostEur += cost;
+  }
+
+  return { totalCostEur, totalCostAll, revenueEur, revenueAll };
+}
+
+export async function getTodayOrderMargins() {
+  const storeIds = getMyStoreIds();
+  const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
+  const todayStr = new Date().toISOString().split("T")[0];
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = tomorrow.toISOString().split("T")[0];
+
+  const [{ data: paidOrders, error: oe }, { data: services, error: se }] = await Promise.all([
+    applyFilter(supabase.from("orders").select('"ID","Currency"').eq('"Status"', "Paid").gte('"OrderDate"', todayStr).lt('"OrderDate"', tomorrowStr)),
+    applyFilter(supabase.from("client_service").select('"Price","Cost","Currency","CostCurrency"').eq('"Status"', "paid").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
   ]);
   if (oe) throw new Error(oe.message);
   if (se) throw new Error(se.message);

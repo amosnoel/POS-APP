@@ -136,13 +136,13 @@ export default function ProductsPage() {
 
     const phoneRows = groupBy(
       phones,
-      (p) => `${p.Name}||${p.Storage || ""}`,
-      (g) => [g.Name || "—", g.Storage || "—", g.count, [...g.colors].join(", ") || "—", parseFloat(g.SalePrice || g.Price || 0).toFixed(2), g.Currency || "EUR", [...g.stores].join(", ") || "—"]
+      (p) => `${p.Name}||${p.Storage || ""}||${p.Condition || "I ri"}`,
+      (g) => [g.Name || "—", g.Storage || "—", g.count, g.Condition || "I ri"]
     );
     const accRows = groupBy(
       accs,
-      (p) => `${p.Name}||${p.Color || ""}`,
-      (g) => [g.Name || "—", g.Color || "—", g.count, parseFloat(g.SalePrice || g.Price || 0).toFixed(2), g.Currency || "EUR", [...g.stores].join(", ") || "—"]
+      (p) => `${p.Name}||${p.Condition || "I ri"}`,
+      (g) => [g.Name || "—", g.count, g.Condition || "I ri"]
     );
 
     return { phoneRows, accRows, phoneCount: phones.length, accCount: accs.length };
@@ -159,7 +159,7 @@ export default function ProductsPage() {
     doc.text(`Data: ${fmtDate(new Date().toISOString())}   Gjithsej: ${phoneCount} telefona`, 14, 26);
     autoTable(doc, {
       startY: 32,
-      head: [["Modeli", "Kapaciteti", "Sasia", "Ngjyrat", "Çmimi Shitje", "Monedha", "Dyqani"]],
+      head: [["Modeli", "Kapaciteti", "Sasia", "Gjendja"]],
       body: phoneRows,
       styles: { fontSize: 8 },
       headStyles: { fillColor: [37, 99, 235] },
@@ -177,7 +177,7 @@ export default function ProductsPage() {
     doc.text(`Data: ${fmtDate(new Date().toISOString())}   Gjithsej: ${accCount} aksesorë`, 14, 26);
     autoTable(doc, {
       startY: 32,
-      head: [["Emri", "Ngjyra", "Sasia", "Çmimi Shitje", "Monedha", "Dyqani"]],
+      head: [["Emri", "Sasia", "Gjendja"]],
       body: accRows,
       styles: { fontSize: 8 },
       headStyles: { fillColor: [16, 150, 72] },
@@ -320,7 +320,7 @@ export default function ProductsPage() {
                                 >
                                   Ndrysho
                                 </Button>
-                                {isAdmin && stores.length > 1 && (
+                                {stores.length > 1 && (
                                   <Button
                                     size="small"
                                     variant="outlined"

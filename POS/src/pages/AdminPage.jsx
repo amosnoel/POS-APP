@@ -9,7 +9,7 @@ import {
   EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart,
   ExpandMore, ExpandLess, Warning, WhatsApp, CheckCircle, TrendingUp,
 } from "@mui/icons-material";
-import { getTotalBalance, getTotalALLBalance, getProducts, getOrders, getStores, getPaidOrderMargins, getEurToAllRate } from "../services/api";
+import { getTodayBalance, getTodayALLBalance, getProducts, getOrders, getStores, getTodayOrderMargins, getEurToAllRate } from "../services/api";
 
 function StatCard({ icon, label, value, color, loading }) {
   return (
@@ -103,7 +103,7 @@ function FinancialBriefing({ stats, financials, lowStockItems }) {
     {
       icon: <EuroSymbol sx={{ fontSize: 17 }} />,
       tone: netEur >= 0 ? "good" : "warn",
-      text: `Bilanci neto: €${parseFloat(stats.eur).toLocaleString("en", { minimumFractionDigits: 2 })} · ${parseFloat(stats.all).toLocaleString("en")} L`,
+      text: `Bilanci i sotëm: €${parseFloat(stats.eur).toLocaleString("en", { minimumFractionDigits: 2 })} · ${parseFloat(stats.all).toLocaleString("en")} L`,
       sub: null,
     },
   ];
@@ -144,12 +144,12 @@ export default function AdminHome() {
 
   useEffect(() => {
     Promise.all([
-      getTotalBalance(),
-      getTotalALLBalance(),
+      getTodayBalance(),
+      getTodayALLBalance(),
       getProducts(),
       getOrders(),
       getStores(),
-      getPaidOrderMargins(),
+      getTodayOrderMargins(),
       getEurToAllRate(),
     ])
       .then(([eur, all, products, orders, stores, margins, eurAllRate]) => {
@@ -220,10 +220,10 @@ export default function AdminHome() {
 
       <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap", mb: 3 }}>
         <Box sx={{ flex: "1 1 200px" }}>
-          <StatCard icon={<EuroSymbol />} label="Gjendja EUR" value={`€ ${stats.eur}`} color="#2563eb" loading={loading} />
+          <StatCard icon={<EuroSymbol />} label="Sot EUR" value={`€ ${stats.eur}`} color="#2563eb" loading={loading} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
-          <StatCard icon={<AccountBalance />} label="Gjendja ALL" value={`${stats.all} L`} color="#7c3aed" loading={loading} />
+          <StatCard icon={<AccountBalance />} label="Sot ALL" value={`${stats.all} L`} color="#7c3aed" loading={loading} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
           <StatCard icon={<Inventory2Outlined />} label="Produktet" value={stats.products} color="#0891b2" loading={loading} />
