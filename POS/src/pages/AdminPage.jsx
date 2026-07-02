@@ -165,7 +165,7 @@ export default function AdminHome() {
           orders: orders.length,
           profitEur,
         });
-        setRecentOrders([...orders].reverse().slice(0, 8));
+        setRecentOrders(orders.slice(0, 8));
 
         const sMap = {};
         for (const s of stores) sMap[s.StoreID] = s.StoreName;

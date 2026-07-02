@@ -46,7 +46,7 @@ export default function AgentHome() {
       setProductCount(products.filter((p) => String(p.StoreID) === String(storeId)).length);
       const storeOrders = orders.filter((o) => String(o.StoreID) === String(storeId));
       setTodayOrders(storeOrders.filter((o) => new Date(o.OrderDate).toDateString() === today));
-      setRecentOrders([...storeOrders].reverse().slice(0, 6));
+      setRecentOrders(storeOrders.slice(0, 6));
     }).catch(console.error).finally(() => setLoading(false));
   }, []);
 
