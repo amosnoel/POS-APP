@@ -298,6 +298,18 @@ export default function OrderDetail() {
         </CardContent>
       </Card>
 
+      {/* Note */}
+      {order.Notes && (
+        <Card sx={{ mb: 3 }}>
+          <CardContent>
+            <Typography variant="caption" color="text.secondary" display="block" fontWeight={600} textTransform="uppercase" letterSpacing={0.5} mb={0.5}>
+              Shënim
+            </Typography>
+            <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{order.Notes}</Typography>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Order items */}
       <Card>
         <CardContent sx={{ p: 0 }}>

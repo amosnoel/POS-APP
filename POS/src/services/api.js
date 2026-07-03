@@ -692,7 +692,7 @@ export async function getOrders() {
   const storeIds = getMyStoreIds();
   let q = supabase
     .from("orders")
-    .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID"')
+    .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID","Notes"')
     .neq('"Status"', "Returned")
     .order('"OrderDate"', { ascending: false })
     .range(0, 49999);
@@ -719,6 +719,7 @@ export async function createOrder(orderData) {
     p_order_type:         orderData.Type,
     p_order_items:        orderData.OrderItems,
     p_exchanged_products: orderData.ExchangedProducts,
+    p_notes:              orderData.Notes || null,
   });
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);

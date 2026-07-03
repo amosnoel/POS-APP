@@ -189,7 +189,8 @@ CREATE OR REPLACE FUNCTION create_order_transaction(
   p_status            TEXT,
   p_order_type        TEXT,
   p_order_items       JSONB,  -- [{ProductID, Price, ProductName, Color, Storage}]
-  p_exchanged_products JSONB  -- [{ProductName, Quantity, Price, Color, Storage, SalePrice, Currency}]
+  p_exchanged_products JSONB, -- [{ProductName, Quantity, Price, Color, Storage, SalePrice, Currency}]
+  p_notes             TEXT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
@@ -214,10 +215,10 @@ BEGIN
   -- Insert main order
   INSERT INTO orders (
     "ClientName", "TotalValue", "Currency", "AgentID",
-    "StoreID", "TurnID", "AmountPaid", "Status", "OrderDate"
+    "StoreID", "TurnID", "AmountPaid", "Status", "OrderDate", "Notes"
   ) VALUES (
     p_client_name, p_total_value, v_eff_currency, p_agent_id,
-    p_store_id, p_turn_id, p_amount_paid, p_status, NOW()
+    p_store_id, p_turn_id, p_amount_paid, p_status, NOW(), NULLIF(TRIM(p_notes), '')
   ) RETURNING "ID" INTO v_order_id;
 
   -- Insert order items and remove from live inventory

@@ -50,6 +50,7 @@ export default function CreateOrder() {
   const [newClientPhone, setNewClientPhone] = useState("");
   const [savingClient, setSavingClient] = useState(false);
   const [warrantyMonths, setWarrantyMonths] = useState("12");
+  const [orderNote, setOrderNote] = useState("");
 
   const showSnackbar = (msg, severity = "info") => setSnackbar({ open: true, message: msg, severity });
 
@@ -172,6 +173,7 @@ export default function CreateOrder() {
         Type: exchangeType,
         AmountPaid: paid,
         Status: paid >= total ? "Paid" : paid > 0 ? "Partial" : "Unpaid",
+        Notes: orderNote.trim() || null,
         OrderItems: selectedProducts.map((p) => {
           const basePrice = parseFloat(customPrices[p.ID]) || 0;
           const disc = parseFloat(discounts[p.ID]) || 0;
@@ -611,6 +613,15 @@ export default function CreateOrder() {
               ))}
               <MenuItem value="">Pa garanci</MenuItem>
             </TextField>
+            <TextField
+              fullWidth
+              label="Shënim (opsionale)"
+              multiline
+              rows={2}
+              value={orderNote}
+              onChange={(e) => setOrderNote(e.target.value)}
+              sx={{ mb: 2 }}
+            />
             <FormControl component="fieldset" sx={{ mb: 2 }}>
               <FormLabel sx={{ fontSize: 13 }}>Lloji i Shitjes</FormLabel>
               <RadioGroup value={exchangeType} onChange={(e) => {
