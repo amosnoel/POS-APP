@@ -1,6 +1,6 @@
 import { Box, Typography } from "@mui/material";
 
-export default function PageHeader({ title, subtitle, children }) {
+export default function PageHeader({ title, subtitle, action, children }) {
   return (
     <Box
       sx={{
@@ -22,7 +22,7 @@ export default function PageHeader({ title, subtitle, children }) {
           </Typography>
         )}
       </Box>
-      {children && <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>{children}</Box>}
+      {(action || children) && <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>{action}{children}</Box>}
     </Box>
   );
 }
