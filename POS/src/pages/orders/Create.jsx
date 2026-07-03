@@ -134,9 +134,10 @@ export default function CreateOrder() {
 
   const handleCreateOrder = async () => {
     if (!validateOrder()) return;
-    const hasBigPriceDiff = selectedProducts.some(
-      (p) => p.Currency === currency && Math.abs(customPrices[p.ID] - p.SalePrice) > 100,
-    );
+    const hasBigPriceDiff = selectedProducts.some((p) => {
+      const diff = Math.abs(parseFloat(customPrices[p.ID]) - parseFloat(p.SalePrice));
+      return p.Currency === "EUR" ? diff > 100 : diff > 10000;
+    });
     if (hasBigPriceDiff) { setConfirmOpen(true); return; }
     await submitOrder();
   };
