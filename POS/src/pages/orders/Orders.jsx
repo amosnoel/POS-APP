@@ -1,16 +1,16 @@
-import { Add, Search } from "@mui/icons-material";
+import { Add, Search, KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
 import {
   Button, MenuItem, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Box, Card, CardContent, Chip,
-  InputAdornment, IconButton, CircularProgress,
+  InputAdornment, IconButton, CircularProgress, Collapse, Typography,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
-import { getOrders, getUsers, getStores, searchOrderByImei } from "../../services/api";
+import { getOrders, getUsers, getStores, searchOrderByImei, getOrderItems } from "../../services/api";
 import { fmtDateTime } from "../../lib/date";
 import PageHeader from "../../components/PageHeader";
 
@@ -28,6 +28,9 @@ export default function Orders() {
   const [imeiQuery, setImeiQuery] = useState("");
   const [imeiOrderIds, setImeiOrderIds] = useState(null);
   const [imeiLoading, setImeiLoading] = useState(false);
+  const [expandedIds, setExpandedIds] = useState(new Set());
+  const [itemsByOrder, setItemsByOrder] = useState({});
+  const [loadingItemsFor, setLoadingItemsFor] = useState(new Set());
 
   useEffect(() => {
     Promise.all([getOrders(), getUsers(), getStores()])
@@ -57,6 +60,25 @@ export default function Orders() {
     setFilters(initialFilters);
     setImeiQuery("");
     setImeiOrderIds(null);
+  };
+
+  const toggleExpand = (orderId) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(orderId)) {
+        next.delete(orderId);
+      } else {
+        next.add(orderId);
+        if (!itemsByOrder[orderId]) {
+          setLoadingItemsFor((p) => new Set(p).add(orderId));
+          getOrderItems(orderId)
+            .then((items) => setItemsByOrder((prev2) => ({ ...prev2, [orderId]: items })))
+            .catch(console.error)
+            .finally(() => setLoadingItemsFor((p) => { const n = new Set(p); n.delete(orderId); return n; }));
+        }
+      }
+      return next;
+    });
   };
 
   const baseOrders = isAdmin ? orders : orders.filter((o) => String(o.StoreID) === String(myStoreId));
@@ -151,6 +173,7 @@ export default function Orders() {
             <Table>
               <TableHead>
                 <TableRow>
+                  <TableCell />
                   <TableCell>Nr</TableCell>
                   <TableCell>Klienti</TableCell>
                   <TableCell>Data</TableCell>
@@ -163,49 +186,106 @@ export default function Orders() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filteredOrders.map((order) => (
-                  <TableRow key={order.ID}>
-                    <TableCell sx={{ color: "text.secondary" }}>#{order.ID}</TableCell>
-                    <TableCell sx={{ color: "text.secondary", fontSize: 12, whiteSpace: "nowrap" }}>
-                      {fmtDateTime(order.OrderDate)}
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: 500 }}>{order.ClientName}</TableCell>
-                    <TableCell>{order.TotalValue} {order.Currency}</TableCell>
-                    <TableCell>{order.AmountPaid} {order.Currency}</TableCell>
-                    <TableCell sx={{ color: "text.secondary" }}>
-                      {users.find((u) => u.ID === order.AgentID)?.Name ?? "—"}
-                    </TableCell>
-                    <TableCell sx={{ color: "text.secondary" }}>
-                      {stores.find((s) => s.StoreID === order.StoreID)?.StoreName ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={order.Status}
-                        size="small"
-                        color={STATUS_COLOR[order.Status] ?? "default"}
-                        variant="outlined"
-                      />
-                    </TableCell>
-                    <TableCell align="right">
-                      <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
-                        {(order.Status?.toLowerCase() === "unpaid" || order.Status?.toLowerCase() === "partial") && (
-                          <Button size="small" variant="contained" onClick={() => navigate(`/pay-order/${order.ID}`)}>
-                            Paguaj
+                {filteredOrders.map((order) => {
+                  const expanded = expandedIds.has(order.ID);
+                  return (
+                  <Fragment key={order.ID}>
+                    <TableRow>
+                      <TableCell sx={{ width: 40 }}>
+                        <IconButton size="small" onClick={() => toggleExpand(order.ID)}>
+                          {expanded ? <KeyboardArrowUp fontSize="small" /> : <KeyboardArrowDown fontSize="small" />}
+                        </IconButton>
+                      </TableCell>
+                      <TableCell sx={{ color: "text.secondary" }}>#{order.ID}</TableCell>
+                      <TableCell sx={{ fontWeight: 500 }}>{order.ClientName}</TableCell>
+                      <TableCell sx={{ color: "text.secondary", fontSize: 12, whiteSpace: "nowrap" }}>
+                        {fmtDateTime(order.OrderDate)}
+                      </TableCell>
+                      <TableCell>{order.TotalValue} {order.Currency}</TableCell>
+                      <TableCell>{order.AmountPaid} {order.Currency}</TableCell>
+                      <TableCell sx={{ color: "text.secondary" }}>
+                        {users.find((u) => u.ID === order.AgentID)?.Name ?? "—"}
+                      </TableCell>
+                      <TableCell sx={{ color: "text.secondary" }}>
+                        {stores.find((s) => s.StoreID === order.StoreID)?.StoreName ?? "—"}
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={order.Status}
+                          size="small"
+                          color={STATUS_COLOR[order.Status] ?? "default"}
+                          variant="outlined"
+                        />
+                      </TableCell>
+                      <TableCell align="right">
+                        <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
+                          {(order.Status?.toLowerCase() === "unpaid" || order.Status?.toLowerCase() === "partial") && (
+                            <Button size="small" variant="contained" onClick={() => navigate(`/pay-order/${order.ID}`)}>
+                              Paguaj
+                            </Button>
+                          )}
+                          <Button size="small" variant="outlined" onClick={() => navigate(`/order/${order.ID}`)}>
+                            Shiko
                           </Button>
-                        )}
-                        <Button size="small" variant="outlined" onClick={() => navigate(`/order/${order.ID}`)}>
-                          Shiko
-                        </Button>
-                        <Button size="small" variant="outlined" color="error" onClick={() => navigate(`/return-order/${order.ID}`)}>
-                          Kthe
-                        </Button>
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                          <Button size="small" variant="outlined" color="error" onClick={() => navigate(`/return-order/${order.ID}`)}>
+                            Kthe
+                          </Button>
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                    <TableRow>
+                      <TableCell colSpan={10} sx={{ py: 0, borderBottom: expanded ? undefined : "none" }}>
+                        <Collapse in={expanded} timeout="auto" unmountOnExit>
+                          <Box sx={{ px: 3, py: 2, bgcolor: "action.hover" }}>
+                            {loadingItemsFor.has(order.ID) ? (
+                              <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
+                                <CircularProgress size={20} />
+                              </Box>
+                            ) : (itemsByOrder[order.ID] ?? []).length === 0 ? (
+                              <Typography variant="body2" color="text.secondary">Nuk ka produkte.</Typography>
+                            ) : (
+                              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                                {itemsByOrder[order.ID].map((item) => (
+                                  <Box
+                                    key={item.ID}
+                                    sx={{
+                                      display: "flex", justifyContent: "space-between", alignItems: "center",
+                                      flexWrap: "wrap", gap: 1,
+                                    }}
+                                  >
+                                    <Box>
+                                      <Typography variant="body2" fontWeight={600}>
+                                        {item.ProductName || "—"}
+                                        {item.ProductSpec ? ` · ${item.ProductSpec}` : ""}
+                                        {item.Color ? ` · ${item.Color}` : ""}
+                                      </Typography>
+                                      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
+                                        IMEI: {item.IMEI || "—"} · Gjendja: {item.Condition || "I ri"}
+                                        {item.WarrantyMonths ? ` · Garancia: ${item.WarrantyMonths} muaj` : ""}
+                                      </Typography>
+                                    </Box>
+                                    <Typography variant="body2" fontWeight={600}>
+                                      {parseFloat(item.Price ?? item.SalePrice ?? 0).toFixed(2)} {order.Currency}
+                                    </Typography>
+                                  </Box>
+                                ))}
+                              </Box>
+                            )}
+                            {order.Notes && (
+                              <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, whiteSpace: "pre-wrap" }}>
+                                Shënim: {order.Notes}
+                              </Typography>
+                            )}
+                          </Box>
+                        </Collapse>
+                      </TableCell>
+                    </TableRow>
+                  </Fragment>
+                  );
+                })}
                 {filteredOrders.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={9} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                    <TableCell colSpan={10} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka porosi.
                     </TableCell>
                   </TableRow>
