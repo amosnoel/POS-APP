@@ -39,36 +39,35 @@ function generateIMEI() {
   return d.join("");
 }
 
-function SupplierSelect({ value, onNameChange, onRefIdChange, suppliers, listId }) {
-  const handleChange = (e) => {
-    const val = e.target.value;
+function SupplierSelect({ value, onNameChange, onRefIdChange, suppliers }) {
+  const handleSelect = (val) => {
     onNameChange(val);
     const match = suppliers.find((s) => s.Name === val);
     onRefIdChange(match ? match.SupplierID : null);
   };
 
   return (
-    <>
-      <TextField
-        label={suppliers.length > 0 ? "Furnitori *" : "Emri i furnitorit"}
-        fullWidth
-        value={value}
-        onChange={handleChange}
-        inputProps={suppliers.length > 0 ? { list: listId } : undefined}
-        helperText={
-          suppliers.length === 0
-            ? "Rekomandohet shtimi i furnitorëve nga Admin → Furnitorët."
-            : undefined
-        }
-      />
-      {suppliers.length > 0 && (
-        <datalist id={listId} style={{ display: "none" }}>
-          {suppliers.map((s) => (
-            <option key={s.SupplierID} value={s.Name} />
-          ))}
-        </datalist>
+    <Autocomplete
+      freeSolo
+      fullWidth
+      options={suppliers.map((s) => s.Name)}
+      value={value}
+      onChange={(_, newValue) => handleSelect(newValue ?? "")}
+      onInputChange={(_, newValue, reason) => {
+        if (reason === "input") handleSelect(newValue);
+      }}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label={suppliers.length > 0 ? "Furnitori *" : "Emri i furnitorit"}
+          helperText={
+            suppliers.length === 0
+              ? "Rekomandohet shtimi i furnitorëve nga Admin → Furnitorët."
+              : undefined
+          }
+        />
       )}
-    </>
+    />
   );
 }
 
@@ -629,31 +628,31 @@ export default function SupplyPage() {
                         IMEI: {item.IMEI} · Furnizimi #{item.supply?.ID}
                       </Typography>
                       <Grid container spacing={1.5}>
-                        <Grid item xs={6} sm={3}>
+                        <Grid size={{ xs: 6, sm: 3 }}>
                           <Typography variant="caption" color="text.secondary" display="block">Produkti</Typography>
                           <Typography variant="body2" fontWeight={600}>{item.Name}</Typography>
                         </Grid>
-                        <Grid item xs={6} sm={3}>
+                        <Grid size={{ xs: 6, sm: 3 }}>
                           <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
                           <Typography variant="body2" fontWeight={600}>{item.supply?.SupplierName}</Typography>
                         </Grid>
-                        <Grid item xs={6} sm={3}>
+                        <Grid size={{ xs: 6, sm: 3 }}>
                           <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
                           <Typography variant="body2">{item.supply?.Date ? fmtDate(item.supply.Date) : "—"}</Typography>
                         </Grid>
-                        <Grid item xs={6} sm={3}>
+                        <Grid size={{ xs: 6, sm: 3 }}>
                           <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
                           <Chip label={item.supply?.SupplyStat} size="small" color={STAT_COLOR[item.supply?.SupplyStat] ?? "default"} variant="outlined" />
                         </Grid>
-                        <Grid item xs={6} sm={3}>
+                        <Grid size={{ xs: 6, sm: 3 }}>
                           <Typography variant="caption" color="text.secondary" display="block">Ngjyra</Typography>
                           <Typography variant="body2">{item.Color || "—"}</Typography>
                         </Grid>
-                        <Grid item xs={6} sm={3}>
+                        <Grid size={{ xs: 6, sm: 3 }}>
                           <Typography variant="caption" color="text.secondary" display="block">Memoria</Typography>
                           <Typography variant="body2">{item.Storage || "—"}</Typography>
                         </Grid>
-                        <Grid item xs={6} sm={3}>
+                        <Grid size={{ xs: 6, sm: 3 }}>
                           <Typography variant="caption" color="text.secondary" display="block">Çmimi blerjes</Typography>
                           <Typography variant="body2">{item.Price} {item.Currency}</Typography>
                         </Grid>
@@ -673,7 +672,7 @@ export default function SupplyPage() {
 
       {/* Balance cards — admin only */}
       {isAdmin && <Grid container spacing={2.5} sx={{ mb: 3 }}>
-        <Grid item xs={12} sm={6}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <Card sx={{ bgcolor: "#eff6ff", border: "1px solid #bfdbfe" }}>
             <CardContent>
               <Typography variant="caption" color="#3b82f6" fontWeight={600} textTransform="uppercase">Balanca EUR</Typography>
@@ -681,7 +680,7 @@ export default function SupplyPage() {
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} sm={6}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <Card sx={{ bgcolor: "#f5f3ff", border: "1px solid #ddd6fe" }}>
             <CardContent>
               <Typography variant="caption" color="#7c3aed" fontWeight={600} textTransform="uppercase">Balanca ALL</Typography>
@@ -780,22 +779,21 @@ export default function SupplyPage() {
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
             {/* Supplier info */}
             <Grid container spacing={1.5}>
-              <Grid item xs={12} sm={5}>
+              <Grid size={{ xs: 12, sm: 5 }}>
                 <SupplierSelect
-                  listId="supplier-list-phone"
                   value={newSupply.supplierName}
                   suppliers={suppliers}
                   onNameChange={(v) => setNewSupply((p) => ({ ...p, supplierName: v }))}
                   onRefIdChange={(id) => setNewSupply((p) => ({ ...p, supplierRefId: id }))}
                 />
               </Grid>
-              <Grid item xs={6} sm={3}>
+              <Grid size={{ xs: 6, sm: 3 }}>
                 <TextField label="Monedha" fullWidth select value={newSupply.supplyCurrency}
                   onChange={(e) => { setNewSupply({ ...newSupply, supplyCurrency: e.target.value }); setCurrency(e.target.value); }}>
                   {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
                 </TextField>
               </Grid>
-              <Grid item xs={6} sm={4}>
+              <Grid size={{ xs: 6, sm: 4 }}>
                 <TextField select label="Dyqani" fullWidth value={newSupply.storeSupplied}
                   onChange={(e) => isAdmin && setNewSupply({ ...newSupply, storeSupplied: e.target.value })}
                   inputProps={{ readOnly: !isAdmin }}
@@ -827,17 +825,17 @@ export default function SupplyPage() {
                 renderInput={(params) => <TextField {...params} label="Emri i produktit *" fullWidth />}
               />
               <Grid container spacing={1.5}>
-                <Grid item xs={6}><TextField label={`Çmimi blerjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: parseFloat(e.target.value) })} /></Grid>
-                <Grid item xs={6}><TextField label={`Çmimi shitjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.sale_price} onChange={(e) => setNewProduct({ ...newProduct, sale_price: parseFloat(e.target.value) })} /></Grid>
-                <Grid item xs={6}><TextField label="Ngjyra" fullWidth value={newProduct.color} onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })} /></Grid>
-                <Grid item xs={12}>
+                <Grid size={{ xs: 6 }}><TextField label={`Çmimi blerjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: parseFloat(e.target.value) })} /></Grid>
+                <Grid size={{ xs: 6 }}><TextField label={`Çmimi shitjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.sale_price} onChange={(e) => setNewProduct({ ...newProduct, sale_price: parseFloat(e.target.value) })} /></Grid>
+                <Grid size={{ xs: 6 }}><TextField label="Ngjyra" fullWidth value={newProduct.color} onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })} /></Grid>
+                <Grid size={{ xs: 12 }}>
                   <Typography variant="body2" fontWeight={600} mb={0.5} color="text.secondary">Gjendja</Typography>
                   <TextField select fullWidth value={newProduct.condition} onChange={(e) => setNewProduct({ ...newProduct, condition: e.target.value })}>
                     <MenuItem value="I ri">I ri</MenuItem>
                     <MenuItem value="I përdorur">I përdorur</MenuItem>
                   </TextField>
                 </Grid>
-                <Grid item xs={12}>
+                <Grid size={{ xs: 12 }}>
                   <Typography variant="body2" fontWeight={600} mb={0.5} color="text.secondary">Memoria</Typography>
                   <TextField select fullWidth value={newProduct.storage} onChange={(e) => setNewProduct({ ...newProduct, storage: e.target.value })}>
                     <MenuItem value="">— Pa memorie —</MenuItem>
@@ -920,21 +918,20 @@ export default function SupplyPage() {
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
             {/* Supplier info */}
             <Grid container spacing={1.5}>
-              <Grid item xs={12} sm={5}>
+              <Grid size={{ xs: 12, sm: 5 }}>
                 <SupplierSelect
-                  listId="supplier-list-acc"
                   value={newAccesoriesSupply.supplierName}
                   suppliers={suppliers}
                   onNameChange={(v) => setNewAccesoriesSupply((p) => ({ ...p, supplierName: v }))}
                   onRefIdChange={(id) => setNewAccesoriesSupply((p) => ({ ...p, supplierRefId: id }))}
                 />
               </Grid>
-              <Grid item xs={6} sm={3}>
+              <Grid size={{ xs: 6, sm: 3 }}>
                 <TextField select label="Monedha" fullWidth value={newAccesoriesSupply.supplyCurrency} onChange={(e) => setNewAccesoriesSupply({ ...newAccesoriesSupply, supplyCurrency: e.target.value })}>
                   {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
                 </TextField>
               </Grid>
-              <Grid item xs={6} sm={4}>
+              <Grid size={{ xs: 6, sm: 4 }}>
                 <TextField select label="Dyqani" fullWidth value={newAccesoriesSupply.storeSupplied}
                   onChange={(e) => isAdmin && setNewAccesoriesSupply({ ...newAccesoriesSupply, storeSupplied: e.target.value })}
                   inputProps={{ readOnly: !isAdmin }}
@@ -960,10 +957,10 @@ export default function SupplyPage() {
                 renderInput={(params) => <TextField {...params} label="Emri i aksesorit *" fullWidth />}
               />
               <Grid container spacing={1.5}>
-                <Grid item xs={6}><TextField label={`Çmimi blerjes (${newAccesoriesSupply.supplyCurrency})`} type="number" fullWidth value={newAccessory.price} onChange={(e) => setNewAccessory({ ...newAccessory, price: parseFloat(e.target.value) })} /></Grid>
-                <Grid item xs={6}><TextField label={`Çmimi shitjes (${newAccesoriesSupply.supplyCurrency})`} type="number" fullWidth value={newAccessory.salePrice} onChange={(e) => setNewAccessory({ ...newAccessory, salePrice: e.target.value })} /></Grid>
-                <Grid item xs={6}><TextField label="Ngjyra (opsionale)" fullWidth value={newAccessory.color} onChange={(e) => setNewAccessory({ ...newAccessory, color: e.target.value })} /></Grid>
-                <Grid item xs={6}><TextField label="Specifikimet (opsionale)" fullWidth placeholder="p.sh. 25W, ANC..." value={newAccessory.storage} onChange={(e) => setNewAccessory({ ...newAccessory, storage: e.target.value })} /></Grid>
+                <Grid size={{ xs: 6 }}><TextField label={`Çmimi blerjes (${newAccesoriesSupply.supplyCurrency})`} type="number" fullWidth value={newAccessory.price} onChange={(e) => setNewAccessory({ ...newAccessory, price: parseFloat(e.target.value) })} /></Grid>
+                <Grid size={{ xs: 6 }}><TextField label={`Çmimi shitjes (${newAccesoriesSupply.supplyCurrency})`} type="number" fullWidth value={newAccessory.salePrice} onChange={(e) => setNewAccessory({ ...newAccessory, salePrice: e.target.value })} /></Grid>
+                <Grid size={{ xs: 6 }}><TextField label="Ngjyra (opsionale)" fullWidth value={newAccessory.color} onChange={(e) => setNewAccessory({ ...newAccessory, color: e.target.value })} /></Grid>
+                <Grid size={{ xs: 6 }}><TextField label="Specifikimet (opsionale)" fullWidth placeholder="p.sh. 25W, ANC..." value={newAccessory.storage} onChange={(e) => setNewAccessory({ ...newAccessory, storage: e.target.value })} /></Grid>
               </Grid>
 
               {/* IMEI + quantity row — Enter or Shto adds instantly */}
@@ -1029,22 +1026,21 @@ export default function SupplyPage() {
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
             <Grid container spacing={1.5}>
-              <Grid item xs={12} sm={5}>
+              <Grid size={{ xs: 12, sm: 5 }}>
                 <SupplierSelect
-                  listId="supplier-list-svc"
                   value={newServicePartsSupply.supplierName}
                   suppliers={suppliers}
                   onNameChange={(v) => setNewServicePartsSupply((p) => ({ ...p, supplierName: v }))}
                   onRefIdChange={(id) => setNewServicePartsSupply((p) => ({ ...p, supplierRefId: id }))}
                 />
               </Grid>
-              <Grid item xs={6} sm={3}>
+              <Grid size={{ xs: 6, sm: 3 }}>
                 <TextField select label="Monedha" fullWidth value={newServicePartsSupply.supplyCurrency}
                   onChange={(e) => setNewServicePartsSupply({ ...newServicePartsSupply, supplyCurrency: e.target.value })}>
                   {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
                 </TextField>
               </Grid>
-              <Grid item xs={6} sm={4}>
+              <Grid size={{ xs: 6, sm: 4 }}>
                 <TextField select label="Dyqani" fullWidth value={newServicePartsSupply.storeSupplied}
                   onChange={(e) => isAdmin && setNewServicePartsSupply({ ...newServicePartsSupply, storeSupplied: e.target.value })}
                   inputProps={{ readOnly: !isAdmin }}
@@ -1059,18 +1055,18 @@ export default function SupplyPage() {
             <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
               <Typography variant="subtitle2" fontWeight={600} color="text.secondary">Shto pjesë</Typography>
               <Grid container spacing={1.5}>
-                <Grid item xs={12} sm={6}>
+                <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField label="Emri i pjesës *" fullWidth value={newServicePart.name}
                     onChange={(e) => setNewServicePart({ ...newServicePart, name: e.target.value })}
                     onKeyDown={(e) => e.key === "Enter" && handleAddServicePart()}
                     placeholder="p.sh. Ekran iPhone 13, Bateri Samsung S21" />
                 </Grid>
-                <Grid item xs={6} sm={3}>
+                <Grid size={{ xs: 6, sm: 3 }}>
                   <TextField label={`Çmimi (${newServicePartsSupply.supplyCurrency})`} fullWidth type="number"
                     value={newServicePart.price}
                     onChange={(e) => setNewServicePart({ ...newServicePart, price: parseFloat(e.target.value) || 0 })} />
                 </Grid>
-                <Grid item xs={6} sm={3}>
+                <Grid size={{ xs: 6, sm: 3 }}>
                   <TextField label="Sasia" fullWidth type="number" value={servicePartCount}
                     onChange={(e) => setServicePartCount(Math.max(1, Number(e.target.value)))}
                     inputProps={{ min: 1 }} />
@@ -1121,13 +1117,13 @@ export default function SupplyPage() {
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
               {/* Supply info cards */}
               <Grid container spacing={1.5} sx={{ mt: 0 }}>
-                <Grid item xs={6}>
+                <Grid size={{ xs: 6 }}>
                   <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
                     <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
                     <Typography fontWeight={600} fontSize={14}>{selectedSupplier.SupplierName}</Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={6}>
+                <Grid size={{ xs: 6 }}>
                   <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
                     <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
                     <Typography fontWeight={600} fontSize={14}>
@@ -1135,7 +1131,7 @@ export default function SupplyPage() {
                     </Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={4}>
+                <Grid size={{ xs: 4 }}>
                   <Box sx={{ p: 1.5, bgcolor: "#eff6ff", borderRadius: 2, border: "1px solid #bfdbfe" }}>
                     <Typography variant="caption" color="#3b82f6" display="block">Totali</Typography>
                     <Typography fontWeight={700} fontSize={15} color="#1d4ed8">
@@ -1143,7 +1139,7 @@ export default function SupplyPage() {
                     </Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={4}>
+                <Grid size={{ xs: 4 }}>
                   <Box sx={{ p: 1.5, bgcolor: "#f0fdf4", borderRadius: 2, border: "1px solid #bbf7d0" }}>
                     <Typography variant="caption" color="#16a34a" display="block">Paguar</Typography>
                     <Typography fontWeight={700} fontSize={15} color="#15803d">
@@ -1151,7 +1147,7 @@ export default function SupplyPage() {
                     </Typography>
                   </Box>
                 </Grid>
-                <Grid item xs={4}>
+                <Grid size={{ xs: 4 }}>
                   <Box sx={{ p: 1.5, bgcolor: "#fff7ed", borderRadius: 2, border: "1px solid #fed7aa" }}>
                     <Typography variant="caption" color="#d97706" display="block">Mbetur</Typography>
                     <Typography fontWeight={700} fontSize={15} color="#c2410c">
@@ -1203,7 +1199,7 @@ export default function SupplyPage() {
             <>
               {/* Summary cards */}
               <Grid container spacing={1.5} sx={{ mb: 2 }}>
-                <Grid item xs={6} sm={3}>
+                <Grid size={{ xs: 6, sm: 3 }}>
                   <Card variant="outlined">
                     <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
                       <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
@@ -1211,7 +1207,7 @@ export default function SupplyPage() {
                     </CardContent>
                   </Card>
                 </Grid>
-                <Grid item xs={6} sm={3}>
+                <Grid size={{ xs: 6, sm: 3 }}>
                   <Card variant="outlined">
                     <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
                       <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
@@ -1219,7 +1215,7 @@ export default function SupplyPage() {
                     </CardContent>
                   </Card>
                 </Grid>
-                <Grid item xs={6} sm={3}>
+                <Grid size={{ xs: 6, sm: 3 }}>
                   <Card variant="outlined">
                     <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
                       <Typography variant="caption" color="text.secondary" display="block">Dyqani</Typography>
@@ -1227,7 +1223,7 @@ export default function SupplyPage() {
                     </CardContent>
                   </Card>
                 </Grid>
-                <Grid item xs={6} sm={3}>
+                <Grid size={{ xs: 6, sm: 3 }}>
                   <Card variant="outlined">
                     <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
                       <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
@@ -1354,7 +1350,6 @@ export default function SupplyPage() {
             <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
               <Box sx={{ flex: "1 1 200px" }}>
                 <SupplierSelect
-                  listId="supplier-list-import"
                   value={importSupplierName}
                   suppliers={suppliers}
                   onNameChange={(v) => setImportSupplierName(v)}
