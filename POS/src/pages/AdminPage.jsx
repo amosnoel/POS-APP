@@ -35,8 +35,8 @@ function StatCard({ icon, label, value, color, loading }) {
   );
 }
 
-function CollapsibleCard({ title, count, children }) {
-  const [open, setOpen] = useState(true);
+function CollapsibleCard({ title, count, children, defaultOpen = true }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <Card sx={{ mb: 3 }}>
       <Box
@@ -138,6 +138,7 @@ export default function AdminHome() {
   const [stats, setStats] = useState({ eur: 0, all: 0, products: 0, orders: 0, profitEur: null });
   const [recentOrders, setRecentOrders] = useState([]);
   const [lowStockItems, setLowStockItems] = useState([]);
+  const [lowStockByStore, setLowStockByStore] = useState({});
   const [unpaidOrders, setUnpaidOrders] = useState([]);
   const [storeMap, setStoreMap] = useState({});
   const [financials, setFinancials] = useState({ debtEur: 0, debtAll: 0, todayCount: 0 });
@@ -165,25 +166,34 @@ export default function AdminHome() {
           orders: orders.length,
           profitEur,
         });
-        setRecentOrders(orders.slice(0, 8));
+        const todayStr = new Date().toISOString().split("T")[0];
+        const todayOrders = orders.filter((o) => o.OrderDate?.startsWith(todayStr));
+        setRecentOrders(todayOrders);
 
         const sMap = {};
         for (const s of stores) sMap[s.StoreID] = s.StoreName;
         setStoreMap(sMap);
 
-        const countByKey = {};
+        // Low stock is computed per store: a product is low stock in a store
+        // when that store itself has only one unit left, not the chain total.
+        const countByStore = {};
         for (const p of products) {
           const key = `${p.Name}__${p.Storage ?? ""}__${p.Color ?? ""}`;
-          if (!countByKey[key]) {
-            countByKey[key] = { name: p.Name, storage: p.Storage, color: p.Color, storeIds: [], count: 0 };
-          }
-          countByKey[key].count++;
-          if (!countByKey[key].storeIds.includes(p.StoreID)) {
-            countByKey[key].storeIds.push(p.StoreID);
+          countByStore[p.StoreID] ??= {};
+          countByStore[p.StoreID][key] ??= { name: p.Name, storage: p.Storage, color: p.Color, count: 0 };
+          countByStore[p.StoreID][key].count++;
+        }
+        const byStore = {};
+        const flatLowStock = [];
+        for (const [storeId, itemsByKey] of Object.entries(countByStore)) {
+          const lowItems = Object.values(itemsByKey).filter((item) => item.count <= 1);
+          if (lowItems.length > 0) {
+            byStore[storeId] = lowItems;
+            flatLowStock.push(...lowItems);
           }
         }
-        const lowStock = Object.values(countByKey).filter((item) => item.count <= 1);
-        setLowStockItems(lowStock);
+        setLowStockByStore(byStore);
+        setLowStockItems(flatLowStock);
 
         const pending = orders
           .filter((o) => o.Status === "Unpaid" || o.Status === "Partial")
@@ -196,9 +206,7 @@ export default function AdminHome() {
           if (o.Currency === "EUR") debtEur += due;
           else debtAll += due;
         }
-        const todayStr = new Date().toISOString().split("T")[0];
-        const todayCount = orders.filter((o) => o.OrderDate?.startsWith(todayStr)).length;
-        setFinancials({ debtEur, debtAll, todayCount });
+        setFinancials({ debtEur, debtAll, todayCount: todayOrders.length });
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -249,7 +257,7 @@ export default function AdminHome() {
         <CardContent sx={{ p: 0 }}>
           <Box sx={{ px: 3, py: 2, borderBottom: "1px solid", borderColor: "divider" }}>
             <Typography fontWeight={600}>
-              Porositë e fundit
+              Shitjet e sotme
             </Typography>
           </Box>
           <TableContainer>
@@ -274,7 +282,7 @@ export default function AdminHome() {
                 ) : recentOrders.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} align="center" sx={{ py: 4, color: "text.secondary" }}>
-                      Nuk ka porosi.
+                      Nuk ka porosi sot.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -305,50 +313,61 @@ export default function AdminHome() {
       </Card>
 
       {/* Low stock card */}
-      <CollapsibleCard title="Stok i ulët" count={lowStockItems.length}>
+      <CollapsibleCard title="Stok i ulët" count={lowStockItems.length} defaultOpen={false}>
         <CardContent sx={{ p: 0 }}>
           {loading ? (
             <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
               <CircularProgress size={24} />
             </Box>
-          ) : lowStockItems.length === 0 ? (
+          ) : Object.keys(lowStockByStore).length === 0 ? (
             <Typography color="text.secondary" sx={{ p: 3 }}>
               Nuk ka produkte me stok të ulët.
             </Typography>
           ) : (
             <Box>
-              {lowStockItems.map((item, i) => (
+              {Object.entries(lowStockByStore).map(([storeId, items], si, storeEntries) => (
                 <Box
-                  key={i}
+                  key={storeId}
                   sx={{
-                    px: 3, py: 1.5,
-                    borderBottom: i < lowStockItems.length - 1 ? "1px solid" : "none",
+                    borderBottom: si < storeEntries.length - 1 ? "1px solid" : "none",
                     borderColor: "divider",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    flexWrap: "wrap",
-                    gap: 1,
                   }}
                 >
-                  <Box>
-                    <Typography fontWeight={600} fontSize={14}>
-                      {item.name} {item.storage} {item.color}
+                  <Box sx={{ px: 3, py: 1, bgcolor: "action.hover", display: "flex", alignItems: "center", gap: 1 }}>
+                    <Typography fontWeight={700} fontSize={13} textTransform="uppercase" letterSpacing="0.03em">
+                      {storeMap[storeId] ?? `Dyqani ${storeId}`}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {item.storeIds.map((id) => storeMap[id] ?? `Dyqani ${id}`).join(", ")}
-                    </Typography>
+                    <Chip label={items.length} size="small" />
                   </Box>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <Chip
-                      icon={<Warning sx={{ fontSize: 14 }} />}
-                      label="Stok i ulët"
-                      size="small"
-                      color="warning"
-                      variant="outlined"
-                    />
-                    <Chip label={`${item.count} cope`} size="small" />
-                  </Box>
+                  {items.map((item, i) => (
+                    <Box
+                      key={i}
+                      sx={{
+                        px: 3, py: 1.5,
+                        borderBottom: i < items.length - 1 ? "1px solid" : "none",
+                        borderColor: "divider",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                        gap: 1,
+                      }}
+                    >
+                      <Typography fontWeight={600} fontSize={14}>
+                        {item.name} {item.storage} {item.color}
+                      </Typography>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        <Chip
+                          icon={<Warning sx={{ fontSize: 14 }} />}
+                          label="Stok i ulët"
+                          size="small"
+                          color="warning"
+                          variant="outlined"
+                        />
+                        <Chip label={`${item.count} cope`} size="small" />
+                      </Box>
+                    </Box>
+                  ))}
                 </Box>
               ))}
             </Box>
