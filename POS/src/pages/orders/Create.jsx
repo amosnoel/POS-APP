@@ -5,8 +5,8 @@ import { fmtDate, fmtDateTime } from "../../lib/date";
 import {
   Autocomplete,
   Box, Button, Chip, Dialog, DialogContent, DialogTitle, Grid,
-  IconButton, InputAdornment, List, ListItemButton, ListItemText, MenuItem, Paper, Table,
-  TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip,
+  IconButton, InputAdornment, List, ListItemButton, ListItemText, MenuItem, Paper,
+  TextField, Tooltip,
   Typography, Snackbar, Alert, DialogActions, FormControl,
   FormLabel, RadioGroup, FormControlLabel, Radio, Card, CardContent,
 } from "@mui/material";
@@ -17,6 +17,7 @@ import autoTable from "jspdf-autotable";
 import { getProducts, createOrder, createBonuses, getTurnBonusCount, getPhoneModels } from "../../services/api";
 import { supabase } from "../../lib/supabase";
 import PageHeader from "../../components/PageHeader";
+import { matchesSearch } from "../../utils/search";
 
 export default function CreateOrder() {
   const navigate = useNavigate();
@@ -259,7 +260,7 @@ export default function CreateOrder() {
 
   const filteredProducts = products.filter((p) => {
     const q = searchTerm.toLowerCase();
-    return p.Name?.toLowerCase().includes(q) || p.IMEI?.toLowerCase().includes(q);
+    return matchesSearch(p.Name, searchTerm) || p.IMEI?.toLowerCase().includes(q);
   });
 
   const handlePrintInvoice = () => {
@@ -409,7 +410,7 @@ export default function CreateOrder() {
 
       <Grid container spacing={2} alignItems="flex-start">
         {/* Left: product search */}
-        <Grid item xs={12} md={4}>
+        <Grid size={{ xs: 12, md: 5 }}>
           <Paper sx={{ p: 2, display: "flex", flexDirection: "column" }}>
             <Typography variant="subtitle1" fontWeight={600} mb={1.5}>Artikujt</Typography>
             <TextField
@@ -441,90 +442,76 @@ export default function CreateOrder() {
         </Grid>
 
         {/* Middle: selected products */}
-        <Grid item xs={12} md={5}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <Paper sx={{ p: 2 }}>
             <Typography variant="subtitle1" fontWeight={600} mb={1.5}>Produktet e Zgjedhura</Typography>
             {selectedProducts.length === 0 ? (
               <Chip label="Asnjë produkt i zgjedhur" icon={<Dangerous />} color="default" />
             ) : (
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Emri</TableCell>
-                      <TableCell sx={{ fontFamily: "monospace" }}>IMEI</TableCell>
-                      <TableCell>Memoria</TableCell>
-                      <TableCell>Çmimi ({currency})</TableCell>
-                      <TableCell>Zbritje %</TableCell>
-                      <TableCell>Çmimi Final</TableCell>
-                      <TableCell />
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {selectedProducts.map((product) => {
-                      const basePrice = parseFloat(customPrices[product.ID]) || 0;
-                      const disc = parseFloat(discounts[product.ID]) || 0;
-                      const finalPrice = basePrice * (1 - disc / 100);
-                      return (
-                        <TableRow key={product.ID}>
-                          <TableCell sx={{ fontWeight: 500 }}>
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+                {selectedProducts.map((product) => {
+                  const basePrice = parseFloat(customPrices[product.ID]) || 0;
+                  const disc = parseFloat(discounts[product.ID]) || 0;
+                  const finalPrice = basePrice * (1 - disc / 100);
+                  return (
+                    <Box key={product.ID} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1.5 }}>
+                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography fontWeight={600} fontSize={14} sx={{ wordBreak: "break-word" }}>
                             {product.Name}
-                            {product.Currency !== currency && (
-                              <Typography variant="caption" color="text.secondary" display="block">
-                                Lista: {product.SalePrice} {product.Currency}
-                              </Typography>
-                            )}
-                          </TableCell>
-                          <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary", whiteSpace: "nowrap" }}>
-                            {product.IMEI || "—"}
-                          </TableCell>
-                          <TableCell>{product.Storage}</TableCell>
-                          <TableCell>
-                            <TextField
-                              type="number" size="small"
-                              value={customPrices[product.ID] ?? ""}
-                              onChange={(e) => setCustomPrices((prev) => ({ ...prev, [product.ID]: e.target.value }))}
-                              placeholder={product.Currency !== currency ? `në ${currency}` : ""}
-                              sx={{ width: 90 }}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <TextField
-                              type="number" size="small"
-                              value={discounts[product.ID] ?? 0}
-                              onChange={(e) => {
-                                const v = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
-                                setDiscounts((prev) => ({ ...prev, [product.ID]: v }));
-                              }}
-                              inputProps={{ min: 0, max: 100, step: 1 }}
-                              sx={{ width: 70 }}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            {disc > 0 ? (
-                              <Box>
-                                <Typography variant="body2" fontWeight={600} color="success.main">
-                                  {finalPrice.toFixed(2)}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary" sx={{ textDecoration: "line-through" }}>
-                                  {basePrice.toFixed(2)}
-                                </Typography>
-                              </Box>
-                            ) : (
-                              <Typography variant="body2">{basePrice.toFixed(2)}</Typography>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <IconButton size="small" color="error" onClick={() => handleDeleteProduct(product.ID)}>
-                              <Delete fontSize="small" />
-                            </IconButton>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                          </Typography>
+                          {product.Currency !== currency && (
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Lista: {product.SalePrice} {product.Currency}
+                            </Typography>
+                          )}
+                          <Typography variant="caption" color="text.secondary" display="block" sx={{ fontFamily: "monospace" }}>
+                            {product.Storage ? `${product.Storage} · ` : ""}IMEI: {product.IMEI || "—"}
+                          </Typography>
+                        </Box>
+                        <IconButton size="small" color="error" onClick={() => handleDeleteProduct(product.ID)}>
+                          <Delete fontSize="small" />
+                        </IconButton>
+                      </Box>
+                      <Box sx={{ display: "flex", gap: 1, mt: 1 }}>
+                        <TextField
+                          label={`Çmimi (${currency})`} type="number" size="small"
+                          value={customPrices[product.ID] ?? ""}
+                          onChange={(e) => setCustomPrices((prev) => ({ ...prev, [product.ID]: e.target.value }))}
+                          placeholder={product.Currency !== currency ? `në ${currency}` : ""}
+                          sx={{ flex: 1 }}
+                        />
+                        <TextField
+                          label="Zbritje %" type="number" size="small"
+                          value={discounts[product.ID] ?? 0}
+                          onChange={(e) => {
+                            const v = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                            setDiscounts((prev) => ({ ...prev, [product.ID]: v }));
+                          }}
+                          inputProps={{ min: 0, max: 100, step: 1 }}
+                          sx={{ width: 90 }}
+                        />
+                      </Box>
+                      <Box sx={{ mt: 1 }}>
+                        {disc > 0 ? (
+                          <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
+                            <Typography variant="body2" fontWeight={600} color="success.main">
+                              {finalPrice.toFixed(2)} {currency}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" sx={{ textDecoration: "line-through" }}>
+                              {basePrice.toFixed(2)}
+                            </Typography>
+                          </Box>
+                        ) : (
+                          <Typography variant="body2" color="text.secondary">
+                            Çmimi final: {basePrice.toFixed(2)} {currency}
+                          </Typography>
+                        )}
+                      </Box>
+                    </Box>
+                  );
+                })}
+              </Box>
             )}
 
             {exchangedProducts.length > 0 && (
@@ -552,7 +539,7 @@ export default function CreateOrder() {
         </Grid>
 
         {/* Right: config panel */}
-        <Grid item xs={12} md={3}>
+        <Grid size={{ xs: 12, md: 3 }}>
           <Paper sx={{ p: 2, position: "sticky", top: 16 }}>
             <Typography variant="subtitle1" fontWeight={600} mb={2}>Konfigurimet</Typography>
             <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>

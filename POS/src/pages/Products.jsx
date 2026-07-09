@@ -11,6 +11,7 @@ import autoTable from "jspdf-autotable";
 import { fmtDate } from "../lib/date";
 import { getProducts, getChainProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels, getUsers, transferProduct } from "../services/api";
 import PageHeader from "../components/PageHeader";
+import { matchesSearch, matchesAny } from "../utils/search";
 
 export default function ProductsPage() {
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
@@ -197,7 +198,7 @@ export default function ProductsPage() {
   const applyFilters = (list) =>
     list.filter((p) => {
       const brandMatch = !brandFilter || brandModelNames.has(p.Name);
-      const nameMatch = !nameFilter || p.Name?.toLowerCase().includes(nameFilter.toLowerCase());
+      const nameMatch = !nameFilter || matchesSearch(p.Name, nameFilter);
       const imeiMatch = !imeiFilter || p.IMEI?.toLowerCase().includes(imeiFilter.toLowerCase());
       return brandMatch && nameMatch && imeiMatch;
     });
@@ -387,9 +388,7 @@ export default function ProductsPage() {
               const filtered = q
                 ? candidates.filter(
                     (p) =>
-                      (p.Name ?? "").toLowerCase().includes(q) ||
-                      (p.Storage ?? "").toLowerCase().includes(q) ||
-                      (p.Color ?? "").toLowerCase().includes(q) ||
+                      matchesAny(q, p.Name, p.Storage, p.Color) ||
                       (p.IMEI ?? "").toLowerCase().includes(q)
                   )
                 : candidates;
