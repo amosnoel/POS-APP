@@ -187,6 +187,36 @@ export default function ProductsPage() {
     doc.save(`stoku_aksesoret_${dateStr}.pdf`);
   };
 
+  const handleDownloadStoreInventoryPdf = (store) => {
+    const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
+    const list = products
+      .filter((p) => p.StoreID === store.StoreID && isPhone(p))
+      .sort((a, b) => (a.Name || "").localeCompare(b.Name || ""));
+    const doc = new jsPDF();
+    doc.setFontSize(16); doc.setFont("helvetica", "bold");
+    doc.text(`Inventari i Telefonave — ${store.StoreName}`, 14, 18);
+    doc.setFontSize(10); doc.setFont("helvetica", "normal");
+    doc.text(`Data: ${fmtDate(new Date().toISOString())}   Gjithsej: ${list.length} telefona`, 14, 26);
+    autoTable(doc, {
+      startY: 32,
+      head: [["Nr", "Emri", "IMEI", "Çmimi", "Ngjyra", "Memoria", "Gjendja", "Furnitori"]],
+      body: list.map((p, i) => [
+        i + 1,
+        p.Name || "—",
+        p.IMEI || "—",
+        `${p.Price ?? ""} ${p.Currency ?? ""}`.trim() || "—",
+        p.Color || "—",
+        p.Storage || "—",
+        p.Condition || "—",
+        supplies.find((s) => s.ID === p.SupplierID)?.SupplierName ?? "—",
+      ]),
+      styles: { fontSize: 7 },
+      headStyles: { fillColor: [124, 58, 237] },
+      margin: { left: 14, right: 14 },
+    });
+    doc.save(`inventari_telefonave_${store.StoreName.replace(/\s/g, "_")}_${dateStr}.pdf`);
+  };
+
   // Unique brands from phone_models
   const brands = [...new Set(phoneModels.map((m) => m.brand))].sort();
 
@@ -275,11 +305,21 @@ export default function ProductsPage() {
           const filtered = applyFilters(products.filter((p) => p.StoreID === store.StoreID));
           return (
             <Box key={store.StoreID} sx={{ mb: 3 }}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5, flexWrap: "wrap" }}>
                 <Typography fontWeight={700} fontSize={16} color="text.primary">
                   {store.StoreName}
                 </Typography>
                 <Chip label={`${filtered.length} produkte`} size="small" variant="outlined" />
+                <Box sx={{ flex: 1 }} />
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="secondary"
+                  startIcon={<PictureAsPdf fontSize="small" />}
+                  onClick={() => handleDownloadStoreInventoryPdf(store)}
+                >
+                  Inventari i Telefonave (me IMEI)
+                </Button>
               </Box>
               <Card>
                 <CardContent sx={{ p: 0 }}>
