@@ -28,7 +28,7 @@ const StatBox = ({ label, value, border = "#dcfce7" }) => (
   </Box>
 );
 
-const OrderItemsTable = ({ orders, rate }) => {
+const OrderItemsTable = ({ orders, rate, isAdmin }) => {
   if (!orders.length) {
     return <Typography variant="body2" color="text.secondary" sx={{ px: 2.5, py: 2 }}>Nuk ka shitje.</Typography>;
   }
@@ -40,7 +40,7 @@ const OrderItemsTable = ({ orders, rate }) => {
           <TableCell>Produkti</TableCell>
           <TableCell align="right">Blerje</TableCell>
           <TableCell align="right">Shitje</TableCell>
-          <TableCell align="right">Fitim</TableCell>
+          {isAdmin && <TableCell align="right">Fitim</TableCell>}
         </TableRow>
       </TableHead>
       <TableBody>
@@ -65,9 +65,11 @@ const OrderItemsTable = ({ orders, rate }) => {
                     <TableCell align="right" sx={{ fontSize: 12, fontWeight: 600, color: "success.main" }}>
                       {sale.toFixed(2)} {o.Currency}
                     </TableCell>
-                    <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: marginEur !== null && marginEur >= 0 ? "success.main" : "error.main" }}>
-                      {marginEur !== null ? `${marginEur >= 0 ? "+" : ""}€${marginEur.toFixed(2)}` : "—"}
-                    </TableCell>
+                    {isAdmin && (
+                      <TableCell align="right" sx={{ fontSize: 12, fontWeight: 700, color: marginEur !== null && marginEur >= 0 ? "success.main" : "error.main" }}>
+                        {marginEur !== null ? `${marginEur >= 0 ? "+" : ""}€${marginEur.toFixed(2)}` : "—"}
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })
@@ -77,7 +79,7 @@ const OrderItemsTable = ({ orders, rate }) => {
                   <TableCell sx={{ color: "text.secondary", fontSize: 12 }}>{o.Products?.join(", ") || "—"}</TableCell>
                   <TableCell align="right" sx={{ fontSize: 12 }}>—</TableCell>
                   <TableCell align="right" sx={{ fontWeight: 600, color: "success.main", fontSize: 12 }}>{o.AmountPaid} {o.Currency}</TableCell>
-                  <TableCell align="right" sx={{ fontSize: 12 }}>—</TableCell>
+                  {isAdmin && <TableCell align="right" sx={{ fontSize: 12 }}>—</TableCell>}
                 </TableRow>,
               ]
         )}
@@ -243,7 +245,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
                   <ShoppingCart fontSize="small" color="success" />
                   <Typography fontWeight={600} fontSize={13}>Shitjet ({details.orders.length})</Typography>
                 </Box>
-                <OrderItemsTable orders={details.orders} rate={rate} />
+                <OrderItemsTable orders={details.orders} rate={rate} isAdmin={isAdmin} />
               </Box>
               <Box sx={{ flex: "1 1 220px", borderRight: "1px solid", borderColor: "divider" }}>
                 <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
@@ -426,7 +428,7 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
                   <ShoppingCart fontSize="small" color="success" />
                   <Typography fontWeight={600} fontSize={13}>Shitjet ({details.orders.length})</Typography>
                 </Box>
-                <OrderItemsTable orders={details.orders} rate={rate} />
+                <OrderItemsTable orders={details.orders} rate={rate} isAdmin={isAdmin} />
               </Box>
               <Box sx={{ flex: "1 1 220px", borderRight: "1px solid", borderColor: "divider" }}>
                 <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", gap: 1, bgcolor: "action.hover" }}>
