@@ -811,16 +811,15 @@ export default function SupplyPage() {
                 Shto produkt
               </Typography>
               <Autocomplete
-                freeSolo
                 options={phoneModels}
                 groupBy={(opt) => opt.brand}
                 getOptionLabel={(opt) => (typeof opt === "string" ? opt : opt.model_name)}
+                isOptionEqualToValue={(opt, val) => opt.model_name === (typeof val === "string" ? val : val?.model_name)}
+                value={phoneModels.find((m) => m.model_name === newProduct.name) ?? null}
                 inputValue={newProduct.name}
                 onInputChange={(_, val) => setNewProduct((prev) => ({ ...prev, name: val }))}
                 onChange={(_, val) => {
-                  if (val && typeof val === "object") {
-                    setNewProduct((prev) => ({ ...prev, name: val.model_name }));
-                  }
+                  setNewProduct((prev) => ({ ...prev, name: val && typeof val === "object" ? val.model_name : "" }));
                 }}
                 renderInput={(params) => <TextField {...params} label="Emri i produktit *" fullWidth />}
               />
@@ -853,7 +852,6 @@ export default function SupplyPage() {
                   value={currentImei}
                   onChange={(e) => { setCurrentImei(e.target.value); setImeiError(""); }}
                   onKeyDown={(e) => e.key === "Enter" && handleAddImei()}
-                  inputProps={{ maxLength: 15 }}
                   placeholder="p.sh. 356938035643809"
                   error={!!imeiError}
                   helperText={imeiError || "Shkruaj IMEI + Enter për ta shtuar menjëherë"}
