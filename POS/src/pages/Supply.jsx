@@ -1,5 +1,5 @@
 import {
-  Add, Build, Delete, DeleteForever, Download, DownloadForOffline, Inventory2, Payment, Search,
+  Add, Build, Delete, DeleteForever, Download, DownloadForOffline, Edit, Inventory2, Payment, Search,
   FileUpload, TableChart,
 } from "@mui/icons-material";
 import { fmtDate } from "../lib/date";
@@ -18,7 +18,7 @@ import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
   addSupply, getSupplyProducts, paySupplyAmount, returnSupplyProduct, deleteSupply,
   searchSupplyByImei, getOrders, getExpenses, getPhoneModels, getAccessoryModels,
-  getSuppliers, checkImeiExists,
+  getSuppliers, checkImeiExists, updateSupply, updateSupplyProduct,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
@@ -111,6 +111,13 @@ export default function SupplyPage() {
   const [selectedSupply, setSelectedSupply] = useState(null);
   const [returnProduct, setReturnProduct] = useState(null);
   const [deleteSupplyTarget, setDeleteSupplyTarget] = useState(null);
+
+  // Editing a supply — done inline inside the "Produktet" modal (header + rows
+  // together) rather than in separate popups, so the whole batch is edited in one place.
+  const [productsEditMode, setProductsEditMode] = useState(false);
+  const [editHeaderForm, setEditHeaderForm] = useState({ SupplierName: "", Date: "", SupplyValue: "" });
+  const [editRows, setEditRows] = useState({});
+  const [savingEdits, setSavingEdits] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
@@ -454,6 +461,70 @@ export default function SupplyPage() {
     } catch (err) {
       setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
       setDeleteSupplyTarget(null);
+    }
+  };
+
+  // Enter inline edit mode for the currently open "Produktet" modal — seeds
+  // editable copies of the header and every row so nothing saves until confirmed.
+  const handleEnterEditMode = () => {
+    setEditHeaderForm({
+      SupplierName: selectedSupply.SupplierName || "",
+      Date:         selectedSupply.Date ? String(selectedSupply.Date).slice(0, 10) : "",
+      SupplyValue:  selectedSupply.SupplyValue ?? "",
+    });
+    setEditRows(Object.fromEntries(supplierProducts.map((p) => [p.ID, {
+      Name: p.Name || "", Color: p.Color || "", Storage: p.Storage || "",
+      Price: p.Price ?? "", Currency: p.Currency || "EUR", IMEI: p.IMEI || "",
+    }])));
+    setProductsEditMode(true);
+  };
+
+  const handleEditRowChange = (id, field, value) => {
+    setEditRows((prev) => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
+  };
+
+  const handleCancelEdit = () => setProductsEditMode(false);
+
+  // Saves the header and every changed row in one action — only fields that
+  // actually differ from the original are sent, one update per changed record.
+  const handleSaveAllEdits = async () => {
+    setSavingEdits(true);
+    try {
+      const headerChanged =
+        editHeaderForm.SupplierName.trim() !== (selectedSupply.SupplierName || "") ||
+        editHeaderForm.Date !== (selectedSupply.Date ? String(selectedSupply.Date).slice(0, 10) : "") ||
+        String(parseFloat(editHeaderForm.SupplyValue) || 0) !== String(parseFloat(selectedSupply.SupplyValue) || 0);
+      if (headerChanged) {
+        await updateSupply(selectedSupply.ID, {
+          SupplierName: editHeaderForm.SupplierName.trim(),
+          Date:         editHeaderForm.Date || null,
+          SupplyValue:  (parseFloat(editHeaderForm.SupplyValue) || 0).toFixed(2),
+        });
+      }
+
+      for (const p of supplierProducts) {
+        const edited = editRows[p.ID];
+        if (!edited) continue;
+        const changed = {};
+        if (edited.Name.trim() !== (p.Name || "")) changed.Name = edited.Name.trim();
+        if ((edited.Color.trim() || null) !== (p.Color || null)) changed.Color = edited.Color.trim() || null;
+        if ((edited.Storage.trim() || null) !== (p.Storage || null)) changed.Storage = edited.Storage.trim() || null;
+        if ((parseFloat(edited.Price) || 0) !== (parseFloat(p.Price) || 0)) changed.Price = parseFloat(edited.Price) || 0;
+        if (edited.Currency !== (p.Currency || "EUR")) changed.Currency = edited.Currency;
+        if ((edited.IMEI.trim() || null) !== (p.IMEI || null)) changed.IMEI = edited.IMEI.trim() || null;
+        if (Object.keys(changed).length > 0) await updateSupplyProduct(p.ID, changed);
+      }
+
+      const refreshedList = await getSupply();
+      setSupply(refreshedList);
+      const refreshedSupply = refreshedList.find((s) => s.ID === selectedSupply.ID) ?? selectedSupply;
+      await fetchSupplyProducts(refreshedSupply);
+      setProductsEditMode(false);
+      setSnackbar({ open: true, message: "Ndryshimet u ruajtën.", severity: "success" });
+    } catch (err) {
+      setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
+    } finally {
+      setSavingEdits(false);
     }
   };
 
@@ -1188,9 +1259,18 @@ export default function SupplyPage() {
       </Dialog>
 
       {/* Supplier Products Modal */}
-      <Dialog open={supplierProductsModalOpen} onClose={() => setSupplierProductsModalOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ fontWeight: 700, pb: 0 }}>
+      <Dialog
+        open={supplierProductsModalOpen}
+        onClose={() => { if (!savingEdits) { setSupplierProductsModalOpen(false); setProductsEditMode(false); } }}
+        maxWidth="md" fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 700, pb: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
           Furnizim #{selectedSupply?.ID}
+          {isAdmin && !productsEditMode && (
+            <Button size="small" variant="outlined" startIcon={<Edit fontSize="small" />} onClick={handleEnterEditMode}>
+              Ndrysho
+            </Button>
+          )}
         </DialogTitle>
         <DialogContent sx={{ pt: 2 }}>
           {selectedSupply && (
@@ -1201,7 +1281,15 @@ export default function SupplyPage() {
                   <Card variant="outlined">
                     <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
                       <Typography variant="caption" color="text.secondary" display="block">Furnitori</Typography>
-                      <Typography fontWeight={700} fontSize={14}>{selectedSupply.SupplierName}</Typography>
+                      {productsEditMode ? (
+                        <TextField
+                          size="small" variant="standard" fullWidth
+                          value={editHeaderForm.SupplierName}
+                          onChange={(e) => setEditHeaderForm({ ...editHeaderForm, SupplierName: e.target.value })}
+                        />
+                      ) : (
+                        <Typography fontWeight={700} fontSize={14}>{selectedSupply.SupplierName}</Typography>
+                      )}
                     </CardContent>
                   </Card>
                 </Grid>
@@ -1209,7 +1297,15 @@ export default function SupplyPage() {
                   <Card variant="outlined">
                     <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
                       <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
-                      <Typography fontWeight={700} fontSize={14}>{fmtDate(selectedSupply.Date)}</Typography>
+                      {productsEditMode ? (
+                        <TextField
+                          size="small" variant="standard" fullWidth type="date"
+                          value={editHeaderForm.Date}
+                          onChange={(e) => setEditHeaderForm({ ...editHeaderForm, Date: e.target.value })}
+                        />
+                      ) : (
+                        <Typography fontWeight={700} fontSize={14}>{fmtDate(selectedSupply.Date)}</Typography>
+                      )}
                     </CardContent>
                   </Card>
                 </Grid>
@@ -1237,7 +1333,15 @@ export default function SupplyPage() {
                   <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", alignItems: "center" }}>
                     <Box>
                       <Typography variant="caption" color="text.secondary" display="block">Totali</Typography>
-                      <Typography fontWeight={700} fontSize={17}>{parseFloat(selectedSupply.SupplyValue || 0).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
+                      {productsEditMode ? (
+                        <TextField
+                          size="small" variant="standard" type="number" sx={{ width: 110 }}
+                          value={editHeaderForm.SupplyValue}
+                          onChange={(e) => setEditHeaderForm({ ...editHeaderForm, SupplyValue: e.target.value })}
+                        />
+                      ) : (
+                        <Typography fontWeight={700} fontSize={17}>{parseFloat(selectedSupply.SupplyValue || 0).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
+                      )}
                     </Box>
                     <Box>
                       <Typography variant="caption" color="text.secondary" display="block">Paguar</Typography>
@@ -1250,6 +1354,11 @@ export default function SupplyPage() {
                       </Box>
                     )}
                   </Box>
+                  {productsEditMode && (
+                    <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+                      Ndryshimi i vlerës rillogarit automatikisht shumën e papaguar.
+                    </Typography>
+                  )}
                 </CardContent>
               </Card>
             </>
@@ -1259,7 +1368,7 @@ export default function SupplyPage() {
           <Card variant="outlined" sx={{ overflow: "hidden" }}>
             <Box sx={{ px: 2, py: 1.5, borderBottom: "1px solid", borderColor: "divider", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <Typography fontWeight={600} fontSize={14}>Produktet ({supplierProducts.length})</Typography>
-              {supplierProducts.some((p) => p.inStock) && (
+              {!productsEditMode && supplierProducts.some((p) => p.inStock) && (
                 <Typography variant="caption" color="text.secondary">
                   {supplierProducts.filter((p) => p.inStock).length} në stok · klik "Kthe" për produkt defektoz
                 </Typography>
@@ -1279,26 +1388,57 @@ export default function SupplyPage() {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {supplierProducts.map((p) => (
-                      <TableRow key={p.ID} sx={p.inStock ? {} : { opacity: 0.5 }}>
-                        <TableCell sx={{ fontWeight: 500 }}>{p.Name}</TableCell>
-                        <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.IMEI || "—"}</TableCell>
-                        <TableCell>{p.Color || "—"}</TableCell>
-                        <TableCell>{p.Storage || "—"}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 600 }}>{parseFloat(p.Price || 0).toFixed(2)} {p.Currency}</TableCell>
-                        <TableCell align="right">
-                          {p.inStock && p.IMEI ? (
-                            <Button size="small" variant="outlined" color="error" onClick={() => setReturnProduct(p)}>
-                              Kthe
-                            </Button>
-                          ) : p.sold ? (
-                            <Chip label="Shitur" size="small" variant="outlined" sx={{ fontSize: 11, opacity: 0.6 }} />
+                    {supplierProducts.map((p) => {
+                      const row = editRows[p.ID];
+                      return (
+                        <TableRow key={p.ID} sx={p.inStock ? {} : { opacity: 0.5 }}>
+                          {productsEditMode && row ? (
+                            <>
+                              <TableCell>
+                                <TextField size="small" variant="standard" fullWidth value={row.Name}
+                                  onChange={(e) => handleEditRowChange(p.ID, "Name", e.target.value)} />
+                              </TableCell>
+                              <TableCell>
+                                <TextField size="small" variant="standard" fullWidth value={row.IMEI}
+                                  onChange={(e) => handleEditRowChange(p.ID, "IMEI", e.target.value)} />
+                              </TableCell>
+                              <TableCell>
+                                <TextField size="small" variant="standard" fullWidth value={row.Color}
+                                  onChange={(e) => handleEditRowChange(p.ID, "Color", e.target.value)} />
+                              </TableCell>
+                              <TableCell>
+                                <TextField size="small" variant="standard" fullWidth value={row.Storage}
+                                  onChange={(e) => handleEditRowChange(p.ID, "Storage", e.target.value)} />
+                              </TableCell>
+                              <TableCell align="right">
+                                <TextField size="small" variant="standard" type="number" sx={{ width: 90 }} value={row.Price}
+                                  onChange={(e) => handleEditRowChange(p.ID, "Price", e.target.value)} />
+                              </TableCell>
+                              <TableCell />
+                            </>
                           ) : (
-                            <Chip label="Kthyer" size="small" color="warning" variant="outlined" sx={{ fontSize: 11 }} />
+                            <>
+                              <TableCell sx={{ fontWeight: 500 }}>{p.Name}</TableCell>
+                              <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.IMEI || "—"}</TableCell>
+                              <TableCell>{p.Color || "—"}</TableCell>
+                              <TableCell>{p.Storage || "—"}</TableCell>
+                              <TableCell align="right" sx={{ fontWeight: 600 }}>{parseFloat(p.Price || 0).toFixed(2)} {p.Currency}</TableCell>
+                              <TableCell align="right">
+                                {p.inStock && p.IMEI ? (
+                                  <Button size="small" variant="outlined" color="error" onClick={() => setReturnProduct(p)}>
+                                    Kthe
+                                  </Button>
+                                ) : p.sold ? (
+                                  <Chip label="Shitur" size="small" variant="outlined" sx={{ fontSize: 11, opacity: 0.6 }} />
+                                ) : (
+                                  <Chip label="Kthyer" size="small" color="warning" variant="outlined" sx={{ fontSize: 11 }} />
+                                )}
+                              </TableCell>
+                            </>
                           )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </TableContainer>
@@ -1310,7 +1450,21 @@ export default function SupplyPage() {
           </Card>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setSupplierProductsModalOpen(false)} variant="outlined">Mbyll</Button>
+          {productsEditMode ? (
+            <>
+              <Button onClick={handleCancelEdit} color="inherit" disabled={savingEdits}>Anulo</Button>
+              <Button
+                variant="contained"
+                onClick={handleSaveAllEdits}
+                disabled={savingEdits}
+                startIcon={savingEdits ? <CircularProgress size={14} color="inherit" /> : null}
+              >
+                Ruaj ndryshimet
+              </Button>
+            </>
+          ) : (
+            <Button onClick={() => setSupplierProductsModalOpen(false)} variant="outlined">Mbyll</Button>
+          )}
         </DialogActions>
       </Dialog>
 

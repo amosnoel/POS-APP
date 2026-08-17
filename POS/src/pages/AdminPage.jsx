@@ -1,19 +1,31 @@
 import { Fragment, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { fmtDate, fmtDateTime } from "../lib/date";
 import {
   Box, Card, CardContent, Typography, CircularProgress,
   Table, TableHead, TableRow, TableCell, TableBody, TableContainer,
   Chip, Collapse, IconButton, Button,
+  Dialog, DialogTitle, DialogContent, DialogActions,
 } from "@mui/material";
 import {
-  EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart,
+  EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart, LocalMall,
   ExpandMore, ExpandLess, KeyboardArrowDown, KeyboardArrowUp, Warning, WhatsApp, CheckCircle, TrendingUp,
 } from "@mui/icons-material";
-import { getTodayBalance, getTodayALLBalance, getProducts, getOrders, getStores, getTodayOrderMargins, getEurToAllRate, getOrderItems } from "../services/api";
+import { getTodayBalance, getTodayALLBalance, getProducts, getOrders, getStores, getTodayOrderMargins, getEurToAllRate, getOrderItems, getOrderItemsByIds } from "../services/api";
 
-function StatCard({ icon, label, value, color, loading }) {
+function StatCard({ icon, label, value, color, loading, onClick }) {
   return (
-    <Card sx={{ height: "100%" }}>
+    <Card
+      sx={{
+        height: "100%",
+        ...(onClick && {
+          cursor: "pointer",
+          transition: "transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease",
+          "&:hover": { transform: "translateY(-2px)", boxShadow: 3, borderColor: color },
+        }),
+      }}
+      onClick={onClick}
+    >
       <CardContent sx={{ p: 3 }}>
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
           <Typography variant="body2" color="text.secondary" fontWeight={600} textTransform="uppercase" letterSpacing="0.05em" fontSize={12}>
@@ -134,6 +146,7 @@ function FinancialBriefing({ stats, financials, lowStockItems }) {
 }
 
 export default function AdminHome() {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ eur: 0, all: 0, products: 0, orders: 0, profitEur: null });
   const [recentOrders, setRecentOrders] = useState([]);
@@ -145,6 +158,13 @@ export default function AdminHome() {
   const [expandedIds, setExpandedIds] = useState(new Set());
   const [itemsByOrder, setItemsByOrder] = useState({});
   const [loadingItemsFor, setLoadingItemsFor] = useState(new Set());
+
+  // Today's sold items (across all of today's orders) — backs the "Produktet
+  // e Shitura Sot" card, and the click-through dialogs on the stat cards.
+  const [todaySoldItems, setTodaySoldItems] = useState([]);
+  const [soldItemsLoading, setSoldItemsLoading] = useState(true);
+  const [salesDialog, setSalesDialog] = useState({ open: false, title: "", orders: [] });
+  const [productsSoldOpen, setProductsSoldOpen] = useState(false);
 
   const toggleExpand = (orderId) => {
     setExpandedIds((prev) => {
@@ -164,6 +184,16 @@ export default function AdminHome() {
       return next;
     });
   };
+
+  const openSalesDialog = (currency) => {
+    setSalesDialog({
+      open: true,
+      title: currency === "EUR" ? "Shitjet e Sotme — EUR" : "Shitjet e Sotme — ALL",
+      orders: recentOrders.filter((o) => o.Currency === currency),
+    });
+  };
+
+  const orderById = Object.fromEntries(recentOrders.map((o) => [o.ID, o]));
 
   useEffect(() => {
     Promise.all([
@@ -191,6 +221,16 @@ export default function AdminHome() {
         const todayStr = new Date().toISOString().split("T")[0];
         const todayOrders = orders.filter((o) => o.OrderDate?.startsWith(todayStr));
         setRecentOrders(todayOrders);
+
+        if (todayOrders.length) {
+          getOrderItemsByIds(todayOrders.map((o) => o.ID))
+            .then(setTodaySoldItems)
+            .catch(console.error)
+            .finally(() => setSoldItemsLoading(false));
+        } else {
+          setTodaySoldItems([]);
+          setSoldItemsLoading(false);
+        }
 
         const sMap = {};
         for (const s of stores) sMap[s.StoreID] = s.StoreName;
@@ -250,16 +290,26 @@ export default function AdminHome() {
 
       <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap", mb: 3 }}>
         <Box sx={{ flex: "1 1 200px" }}>
-          <StatCard icon={<EuroSymbol />} label="Sot EUR" value={`€ ${stats.eur}`} color="#2563eb" loading={loading} />
+          <StatCard icon={<EuroSymbol />} label="Sot EUR" value={`€ ${stats.eur}`} color="#2563eb" loading={loading} onClick={() => openSalesDialog("EUR")} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
-          <StatCard icon={<AccountBalance />} label="Sot ALL" value={`${stats.all} L`} color="#7c3aed" loading={loading} />
+          <StatCard icon={<AccountBalance />} label="Sot ALL" value={`${stats.all} L`} color="#7c3aed" loading={loading} onClick={() => openSalesDialog("ALL")} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
-          <StatCard icon={<Inventory2Outlined />} label="Produktet" value={stats.products} color="#0891b2" loading={loading} />
+          <StatCard icon={<Inventory2Outlined />} label="Produktet" value={stats.products} color="#0891b2" loading={loading} onClick={() => navigate("/products")} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
-          <StatCard icon={<ShoppingCart />} label="Porositë" value={stats.orders} color="#16a34a" loading={loading} />
+          <StatCard icon={<ShoppingCart />} label="Porositë" value={stats.orders} color="#16a34a" loading={loading} onClick={() => navigate("/orders")} />
+        </Box>
+        <Box sx={{ flex: "1 1 200px" }}>
+          <StatCard
+            icon={<LocalMall />}
+            label="Produktet e Shitura Sot"
+            value={todaySoldItems.length}
+            color="#ea580c"
+            loading={loading || soldItemsLoading}
+            onClick={() => setProductsSoldOpen(true)}
+          />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
           <StatCard
@@ -522,6 +572,103 @@ export default function AdminHome() {
           )}
         </CardContent>
       </CollapsibleCard>
+
+      {/* Sot EUR / Sot ALL click-through */}
+      <Dialog open={salesDialog.open} onClose={() => setSalesDialog((p) => ({ ...p, open: false }))} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>{salesDialog.title}</DialogTitle>
+        <DialogContent sx={{ p: 0 }}>
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>ID</TableCell>
+                  <TableCell>Klienti</TableCell>
+                  <TableCell>Vlera</TableCell>
+                  <TableCell>Paguar</TableCell>
+                  <TableCell>Data</TableCell>
+                  <TableCell>Statusi</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {salesDialog.orders.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                      Nuk ka shitje sot në këtë monedhë.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  salesDialog.orders.map((order) => (
+                    <TableRow key={order.ID}>
+                      <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>#{order.ID}</TableCell>
+                      <TableCell sx={{ fontWeight: 500 }}>{order.ClientName}</TableCell>
+                      <TableCell>{order.TotalValue} {order.Currency}</TableCell>
+                      <TableCell>{order.AmountPaid} {order.Currency}</TableCell>
+                      <TableCell sx={{ color: "text.secondary", fontSize: 13, whiteSpace: "nowrap" }}>{fmtDateTime(order.OrderDate)}</TableCell>
+                      <TableCell>
+                        <Chip label={order.Status} size="small" color={STATUS_COLOR[order.Status] ?? "default"} variant="outlined" />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setSalesDialog((p) => ({ ...p, open: false }))} variant="outlined">Mbyll</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Produktet e Shitura Sot click-through */}
+      <Dialog open={productsSoldOpen} onClose={() => setProductsSoldOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>Produktet e Shitura Sot</DialogTitle>
+        <DialogContent sx={{ p: 0 }}>
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Artikulli</TableCell>
+                  <TableCell>IMEI</TableCell>
+                  <TableCell>Klienti</TableCell>
+                  <TableCell>Porosia</TableCell>
+                  <TableCell align="right">Çmimi</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {todaySoldItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                      Nuk ka produkte të shitura sot.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  todaySoldItems.map((item) => {
+                    const order = orderById[item.OrderID];
+                    return (
+                      <TableRow key={item.ID}>
+                        <TableCell sx={{ fontWeight: 500 }}>
+                          {item.ProductName || "—"}
+                          {item.ProductSpec ? ` · ${item.ProductSpec}` : ""}
+                          {item.Color ? ` · ${item.Color}` : ""}
+                        </TableCell>
+                        <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{item.IMEI || "—"}</TableCell>
+                        <TableCell>{order?.ClientName || "—"}</TableCell>
+                        <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>#{item.OrderID}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600 }}>
+                          {parseFloat(item.Price ?? item.SalePrice ?? 0).toFixed(2)} {order?.Currency || ""}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setProductsSoldOpen(false)} variant="outlined">Mbyll</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

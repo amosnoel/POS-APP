@@ -19,6 +19,10 @@ const ACTION_LABEL = {
   create_client_service: "Shërbim i ri",
   pay_client_service:    "Shërbim i paguar",
   return_supply_product: "Produkt i kthyer",
+  update_order:          "Porosi e ndryshuar",
+  update_order_item:     "Artikull i ndryshuar",
+  update_supply:         "Furnizim i ndryshuar",
+  update_supply_product: "Produkt furnizimi i ndryshuar",
 };
 
 const ACTION_COLOR = {
@@ -30,6 +34,10 @@ const ACTION_COLOR = {
   create_client_service: "info",
   pay_client_service:    "success",
   return_supply_product: "warning",
+  update_order:          "info",
+  update_order_item:     "info",
+  update_supply:         "info",
+  update_supply_product: "info",
 };
 
 function formatDetails(details) {

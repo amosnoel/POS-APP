@@ -390,6 +390,38 @@ export async function getSupplyProducts(supplierId) {
   );
 }
 
+// Admin-only correction of a supply batch's header fields. Recalculates
+// AmountDue/SupplyStat when SupplyValue changes.
+export async function updateSupply(supplyId, fields) {
+  if (fields.SupplyValue != null) {
+    const supply = throwOnError(
+      await supabase.from("supply").select('"AmountPaid"').eq('"ID"', supplyId).single()
+    );
+    const newValue = parseFloat(fields.SupplyValue);
+    const amountPaid = parseFloat(supply.AmountPaid || 0);
+    const amountDue = Math.max(0, newValue - amountPaid);
+    fields = { ...fields, AmountDue: amountDue.toFixed(2), SupplyStat: amountDue <= 0 ? "Paid" : "unpaid" };
+  }
+  const { error } = await supabase.from("supply").update(fields).eq('"ID"', supplyId);
+  if (error) throw new Error(error.message);
+  logAudit("update_supply", "supply", supplyId, fields);
+}
+
+// Admin-only correction of a single supply-batch product row. Cascades the
+// same correction to the live stock row (if that unit is still in stock),
+// matched by its IMEI as it was before this edit — supply_products and
+// products share identical column names (Name/Color/Storage/Price/Currency/IMEI).
+export async function updateSupplyProduct(productId, fields) {
+  const { data: current } = await supabase.from("supply_products").select('"IMEI"').eq('"ID"', productId).single();
+  const { error } = await supabase.from("supply_products").update(fields).eq('"ID"', productId);
+  if (error) throw new Error(error.message);
+
+  if (current?.IMEI) {
+    await supabase.from("products").update(fields).eq('"IMEI"', current.IMEI);
+  }
+  logAudit("update_supply_product", "supply_products", productId, fields);
+}
+
 export async function searchOrderByImei(imei) {
   const { data, error } = await supabase
     .from("order_item")
@@ -460,6 +492,45 @@ export async function lookupImei(imei) {
     supplyRows: supplyRows ?? [],
     orderItems: orderItems ?? [],
     orders,
+  };
+}
+
+// Full cross-table IMEI history lookup: current stock, sale history, supply
+// origin, in-house service records and client-repair records — used by the
+// dedicated "Historiku i Produktit" page.
+export async function getImeiHistory(imei) {
+  const q = `%${imei.trim()}%`;
+  const [
+    { data: stock },
+    { data: soldItems },
+    { data: serviceRows },
+    { data: rawSupplyRows },
+    { data: clientServiceRows },
+  ] = await Promise.all([
+    supabase.from("products").select('*, stores("StoreName")').ilike('"IMEI"', q),
+    supabase.from("order_item").select('*, orders("ID","ClientName","OrderDate","Status","Currency", stores("StoreName"))').ilike('"IMEI"', q),
+    supabase.from("service").select('*, stores("StoreName")').ilike('"IMEI"', q),
+    supabase.from("supply_products").select('*, stores("StoreName")').ilike('"IMEI"', q),
+    supabase.from("client_service").select('*, stores("StoreName")').ilike('"IMEI"', q),
+  ]);
+
+  let supplyRows = rawSupplyRows ?? [];
+  if (supplyRows.length) {
+    const supplyIds = [...new Set(supplyRows.map((p) => p.SupplierID).filter(Boolean))];
+    const { data: supplies } = await supabase
+      .from("supply")
+      .select('"ID","SupplierName","Date","SupplyCurrency"')
+      .in('"ID"', supplyIds);
+    const supplyMap = Object.fromEntries((supplies ?? []).map((s) => [s.ID, s]));
+    supplyRows = supplyRows.map((p) => ({ ...p, supply: supplyMap[p.SupplierID] ?? null }));
+  }
+
+  return {
+    stock:         stock            ?? [],
+    sold:          soldItems        ?? [],
+    service:       serviceRows      ?? [],
+    supply:        supplyRows,
+    clientService: clientServiceRows ?? [],
   };
 }
 
@@ -727,6 +798,13 @@ export async function createOrder(orderData) {
   return data;
 }
 
+// Admin-only correction of order header fields (client name / notes).
+export async function updateOrder(orderId, fields) {
+  const { error } = await supabase.from("orders").update(fields).eq('"ID"', orderId);
+  if (error) throw new Error(error.message);
+  logAudit("update_order", "orders", orderId, fields);
+}
+
 export async function payOrder(orderId, amount) {
   const { data, error } = await supabase.rpc("pay_order_amount", {
     p_order_id: parseInt(orderId),
@@ -753,6 +831,46 @@ export async function getOrderItems(orderId) {
     }
   }
   return items;
+}
+
+// All line items across a batch of orders in one query — used by the admin
+// dashboard's "Produktet e Shitura Sot" card to list everything sold today.
+export async function getOrderItemsByIds(orderIds) {
+  if (!orderIds?.length) return [];
+  return throwOnError(
+    await supabase.from("order_item").select("*").in('"OrderID"', orderIds)
+  );
+}
+
+// Admin-only correction of a single order line item. Recalculates the
+// parent order's TotalValue so it stays consistent with item prices.
+export async function updateOrderItem(itemId, fields) {
+  const { data: current } = await supabase.from("order_item").select('"OrderID","IMEI"').eq('"ID"', itemId).single();
+  const { error } = await supabase.from("order_item").update(fields).eq('"ID"', itemId);
+  if (error) throw new Error(error.message);
+
+  // If this exact unit is currently back in live stock (e.g. an order that
+  // was later returned), keep the products row in sync with the correction.
+  // order_item / products don't share column names, so map them explicitly;
+  // order_item.Price is what the client paid, i.e. products.SalePrice.
+  if (current?.IMEI) {
+    const productFields = {};
+    if (fields.ProductName != null) productFields.Name = fields.ProductName;
+    if (fields.IMEI != null)        productFields.IMEI = fields.IMEI;
+    if (fields.Color != null)       productFields.Color = fields.Color;
+    if (fields.ProductSpec != null) productFields.Storage = fields.ProductSpec;
+    if (fields.Price != null)       productFields.SalePrice = fields.Price;
+    if (Object.keys(productFields).length) {
+      await supabase.from("products").update(productFields).eq('"IMEI"', current.IMEI);
+    }
+  }
+
+  if (fields.Price != null && current?.OrderID) {
+    const { data: items } = await supabase.from("order_item").select('"Price"').eq('"OrderID"', current.OrderID);
+    const newTotal = (items ?? []).reduce((sum, i) => sum + parseFloat(i.Price || 0), 0);
+    await supabase.from("orders").update({ TotalValue: newTotal.toFixed(2) }).eq('"ID"', current.OrderID);
+  }
+  logAudit("update_order_item", "order_item", itemId, fields);
 }
 
 export async function getReturns() {

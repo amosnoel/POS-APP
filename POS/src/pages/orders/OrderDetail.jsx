@@ -4,13 +4,13 @@ import { fmtDate, fmtDateTime } from "../../lib/date";
 import {
   Box, Card, CardContent, Chip, CircularProgress, Divider,
   Dialog, DialogActions, DialogContent, DialogTitle,
-  Grid, Table, TableBody, TableCell, TableContainer, TableHead,
+  Grid, IconButton, Table, TableBody, TableCell, TableContainer, TableHead,
   TableRow, TextField, Typography, Button, Snackbar, Alert,
 } from "@mui/material";
-import { ArrowBack, Print, Undo } from "@mui/icons-material";
+import { ArrowBack, Edit, Print, Undo } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getOrder, getOrderItems, getUsers, getStores, processReturn } from "../../services/api";
+import { getOrder, getOrderItems, getUsers, getStores, processReturn, updateOrder, updateOrderItem } from "../../services/api";
 import PageHeader from "../../components/PageHeader";
 
 const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
@@ -18,6 +18,7 @@ const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
 export default function OrderDetail() {
   const { orderId } = useParams();
   const navigate = useNavigate();
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const [order, setOrder] = useState(null);
   const [items, setItems] = useState([]);
   const [users, setUsers] = useState([]);
@@ -27,6 +28,15 @@ export default function OrderDetail() {
   const [returnReason, setReturnReason] = useState("");
   const [returning, setReturning] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
+  const [editOrderOpen, setEditOrderOpen] = useState(false);
+  const [editOrderForm, setEditOrderForm] = useState({ ClientName: "", Notes: "" });
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [editItemForm, setEditItemForm] = useState({ ProductName: "", IMEI: "", Color: "", ProductSpec: "", Price: "" });
+  const [savingItem, setSavingItem] = useState(false);
+
+  const reload = () =>
+    Promise.all([getOrder(orderId), getOrderItems(orderId)]).then(([o, i]) => { setOrder(o); setItems(i); });
 
   useEffect(() => {
     Promise.all([getOrder(orderId), getOrderItems(orderId), getUsers(), getStores()])
@@ -34,6 +44,56 @@ export default function OrderDetail() {
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [orderId]);
+
+  const handleOpenEditOrder = () => {
+    setEditOrderForm({ ClientName: order.ClientName || "", Notes: order.Notes || "" });
+    setEditOrderOpen(true);
+  };
+
+  const handleSaveOrder = async () => {
+    setSavingOrder(true);
+    try {
+      await updateOrder(order.ID, { ClientName: editOrderForm.ClientName.trim(), Notes: editOrderForm.Notes.trim() || null });
+      await reload();
+      setEditOrderOpen(false);
+      setSnackbar({ open: true, message: "Porosia u përditësua.", severity: "success" });
+    } catch (e) {
+      setSnackbar({ open: true, message: "Gabim: " + e.message, severity: "error" });
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+
+  const handleOpenEditItem = (item) => {
+    setEditItem(item);
+    setEditItemForm({
+      ProductName: item.ProductName || "",
+      IMEI:        item.IMEI || "",
+      Color:       item.Color || "",
+      ProductSpec: item.ProductSpec || "",
+      Price:       item.Price ?? item.SalePrice ?? "",
+    });
+  };
+
+  const handleSaveItem = async () => {
+    setSavingItem(true);
+    try {
+      await updateOrderItem(editItem.ID, {
+        ProductName: editItemForm.ProductName.trim(),
+        IMEI:        editItemForm.IMEI.trim() || null,
+        Color:       editItemForm.Color.trim() || null,
+        ProductSpec: editItemForm.ProductSpec.trim() || null,
+        Price:       parseFloat(editItemForm.Price) || 0,
+      });
+      await reload();
+      setEditItem(null);
+      setSnackbar({ open: true, message: "Artikulli u përditësua.", severity: "success" });
+    } catch (e) {
+      setSnackbar({ open: true, message: "Gabim: " + e.message, severity: "error" });
+    } finally {
+      setSavingItem(false);
+    }
+  };
 
   const agentName = users.find((u) => u.ID === order?.AgentID)?.Name ?? "—";
   const storeName = stores.find((s) => s.StoreID === order?.StoreID)?.StoreName ?? "—";
@@ -226,6 +286,11 @@ export default function OrderDetail() {
         <Button startIcon={<ArrowBack />} variant="outlined" onClick={() => navigate("/orders")}>
           Kthehu
         </Button>
+        {isAdmin && (
+          <Button startIcon={<Edit />} variant="outlined" onClick={handleOpenEditOrder}>
+            Ndrysho
+          </Button>
+        )}
         {order.Status !== "Returned" && (
           <Button startIcon={<Undo />} variant="outlined" color="error" onClick={() => setReturnOpen(true)}>
             Kthe Porosinë
@@ -327,6 +392,7 @@ export default function OrderDetail() {
                   <TableCell>Ngjyra</TableCell>
                   <TableCell>Memoria</TableCell>
                   <TableCell align="right">Çmimi</TableCell>
+                  {isAdmin && <TableCell />}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -341,11 +407,18 @@ export default function OrderDetail() {
                     <TableCell align="right" sx={{ fontWeight: 600 }}>
                       {parseFloat(item.Price ?? item.SalePrice ?? 0).toFixed(2)} {order.Currency}
                     </TableCell>
+                    {isAdmin && (
+                      <TableCell align="right">
+                        <IconButton size="small" onClick={() => handleOpenEditItem(item)}>
+                          <Edit fontSize="small" />
+                        </IconButton>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
                 {items.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                    <TableCell colSpan={isAdmin ? 6 : 5} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka produkte.
                     </TableCell>
                   </TableRow>
@@ -382,6 +455,89 @@ export default function OrderDetail() {
             onClick={handleReturn}
           >
             Konfirmo Kthimin
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Edit order dialog — admin only */}
+      <Dialog open={editOrderOpen} onClose={() => setEditOrderOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>Ndrysho Porosinë #{order.ID}</DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+          <TextField
+            label="Klienti"
+            fullWidth
+            value={editOrderForm.ClientName}
+            onChange={(e) => setEditOrderForm({ ...editOrderForm, ClientName: e.target.value })}
+          />
+          <TextField
+            label="Shënim"
+            fullWidth
+            multiline
+            rows={2}
+            value={editOrderForm.Notes}
+            onChange={(e) => setEditOrderForm({ ...editOrderForm, Notes: e.target.value })}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setEditOrderOpen(false)} color="inherit" disabled={savingOrder}>Anulo</Button>
+          <Button
+            variant="contained"
+            disabled={savingOrder || !editOrderForm.ClientName.trim()}
+            startIcon={savingOrder ? <CircularProgress size={14} color="inherit" /> : null}
+            onClick={handleSaveOrder}
+          >
+            Ruaj
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Edit order item dialog — admin only */}
+      <Dialog open={!!editItem} onClose={() => setEditItem(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>Ndrysho Artikullin</DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
+          <TextField
+            label="Emri"
+            fullWidth
+            value={editItemForm.ProductName}
+            onChange={(e) => setEditItemForm({ ...editItemForm, ProductName: e.target.value })}
+          />
+          <TextField
+            label="IMEI"
+            fullWidth
+            value={editItemForm.IMEI}
+            onChange={(e) => setEditItemForm({ ...editItemForm, IMEI: e.target.value })}
+          />
+          <Box sx={{ display: "flex", gap: 2 }}>
+            <TextField
+              label="Ngjyra"
+              fullWidth
+              value={editItemForm.Color}
+              onChange={(e) => setEditItemForm({ ...editItemForm, Color: e.target.value })}
+            />
+            <TextField
+              label="Memoria"
+              fullWidth
+              value={editItemForm.ProductSpec}
+              onChange={(e) => setEditItemForm({ ...editItemForm, ProductSpec: e.target.value })}
+            />
+          </Box>
+          <TextField
+            label={`Çmimi (${order.Currency})`}
+            type="number"
+            fullWidth
+            value={editItemForm.Price}
+            onChange={(e) => setEditItemForm({ ...editItemForm, Price: e.target.value })}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setEditItem(null)} color="inherit" disabled={savingItem}>Anulo</Button>
+          <Button
+            variant="contained"
+            disabled={savingItem || !editItemForm.ProductName.trim()}
+            startIcon={savingItem ? <CircularProgress size={14} color="inherit" /> : null}
+            onClick={handleSaveItem}
+          >
+            Ruaj
           </Button>
         </DialogActions>
       </Dialog>

@@ -12,6 +12,7 @@ import {
   Logout, Menu as MenuIcon, Receipt, Build, NotificationsActive, NotificationsOff,
   DarkMode, LightMode, Search, Inventory2Outlined, LocalMall, MiscellaneousServices,
   BarChart, History, EmojiEvents, Description, Undo, AccountTree, Handshake,
+  ManageSearch,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAdminNotifications } from "../hooks/useAdminNotifications";
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { label: "Porosi", path: "/orders", icon: <ShoppingCart fontSize="small" /> },
   { label: "Furnizim", path: "/supply", icon: <LocalShipping fontSize="small" /> },
   { label: "Produktet", path: "/products", icon: <Inventory2 fontSize="small" /> },
+  { label: "Historiku i Produktit", path: "/product-history", icon: <ManageSearch fontSize="small" /> },
   { label: "Kërkesat", path: "/requests", icon: <SwapHoriz fontSize="small" /> },
   { label: "Turni", path: "/turn", icon: <LockClock fontSize="small" /> },
   { label: "Servis Stoku", path: "/service", icon: <Build fontSize="small" /> },
