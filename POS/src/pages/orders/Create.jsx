@@ -52,6 +52,7 @@ export default function CreateOrder() {
   const [savingClient, setSavingClient] = useState(false);
   const [warrantyMonths, setWarrantyMonths] = useState("12");
   const [orderNote, setOrderNote] = useState("");
+  const [saleChannel, setSaleChannel] = useState("store");
 
   const showSnackbar = (msg, severity = "info") => setSnackbar({ open: true, message: msg, severity });
 
@@ -101,8 +102,9 @@ export default function CreateOrder() {
   };
 
   useEffect(() => {
-    setAmountPaid(calculateTotal().toFixed(2));
-  }, [selectedProducts, customPrices, paymentMethod]);
+    // Online sales default to unpaid (e.g. cash on delivery / pay-on-pickup); store sales default to paid in full.
+    setAmountPaid(saleChannel === "online" ? "0" : calculateTotal().toFixed(2));
+  }, [selectedProducts, customPrices, paymentMethod, saleChannel]);
 
   const handleSelectProduct = (product) => {
     if (selectedProducts.some((p) => p.ID === product.ID)) {
@@ -176,6 +178,7 @@ export default function CreateOrder() {
         AmountPaid: paid,
         Status: paid >= total ? "Paid" : paid > 0 ? "Partial" : "Unpaid",
         Notes: orderNote.trim() || null,
+        SaleChannel: saleChannel,
         OrderItems: selectedProducts.map((p) => {
           const basePrice = parseFloat(customPrices[p.ID]) || 0;
           const disc = parseFloat(discounts[p.ID]) || 0;
@@ -610,6 +613,22 @@ export default function CreateOrder() {
               onChange={(e) => setOrderNote(e.target.value)}
               sx={{ mb: 2 }}
             />
+            <FormControl component="fieldset" sx={{ mb: 2 }}>
+              <FormLabel sx={{ fontSize: 13 }}>Kanali i Shitjes</FormLabel>
+              <RadioGroup
+                row
+                value={saleChannel}
+                onChange={(e) => setSaleChannel(e.target.value)}
+              >
+                <FormControlLabel value="store" control={<Radio size="small" />} label="Në Dyqan" />
+                <FormControlLabel value="online" control={<Radio size="small" />} label="Online" />
+              </RadioGroup>
+              {saleChannel === "online" && (
+                <Typography variant="caption" color="text.secondary">
+                  Shitjet online fillimisht shënohen si të papaguara.
+                </Typography>
+              )}
+            </FormControl>
             <FormControl component="fieldset" sx={{ mb: 2 }}>
               <FormLabel sx={{ fontSize: 13 }}>Lloji i Shitjes</FormLabel>
               <RadioGroup value={exchangeType} onChange={(e) => {

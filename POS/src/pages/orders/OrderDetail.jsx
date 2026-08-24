@@ -346,6 +346,15 @@ export default function OrderDetail() {
               <Chip label={order.Status} size="small" color={STATUS_COLOR[order.Status] ?? "default"} variant="outlined" />
             </Box>
             <Box>
+              <Typography variant="caption" color="text.secondary" display="block">Kanali</Typography>
+              <Chip
+                label={(order.SaleChannel || "store") === "online" ? "Online" : "Në Dyqan"}
+                size="small"
+                color={(order.SaleChannel || "store") === "online" ? "info" : "default"}
+                variant="outlined"
+              />
+            </Box>
+            <Box>
               <Typography variant="caption" color="text.secondary" display="block">Totali</Typography>
               <Typography fontWeight={700} fontSize={18}>{parseFloat(order.TotalValue).toFixed(2)} {order.Currency}</Typography>
             </Box>

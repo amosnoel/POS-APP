@@ -23,7 +23,7 @@ export default function Orders() {
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
   const [stores, setStores] = useState([]);
-  const initialFilters = { clientName: "", store: "", status: "", salesman: "", date: null };
+  const initialFilters = { clientName: "", store: "", status: "", salesman: "", channel: "", date: null };
   const [filters, setFilters] = useState(initialFilters);
   const [imeiQuery, setImeiQuery] = useState("");
   const [imeiOrderIds, setImeiOrderIds] = useState(null);
@@ -89,8 +89,9 @@ export default function Orders() {
     const storeMatch = !filters.store || stores.find((s) => s.StoreID === order.StoreID)?.StoreName === filters.store;
     const statusMatch = !filters.status || order.Status?.toLowerCase() === filters.status.toLowerCase();
     const salesmanMatch = !filters.salesman || users.find((u) => u.ID === order.AgentID)?.Name === filters.salesman;
+    const channelMatch = !filters.channel || (order.SaleChannel || "store") === filters.channel;
     const dateMatch = !filters.date || (order.OrderDate && dayjs(order.OrderDate).isSame(dayjs(filters.date), "day"));
-    return imeiMatch && clientMatch && storeMatch && statusMatch && salesmanMatch && dateMatch;
+    return imeiMatch && clientMatch && storeMatch && statusMatch && salesmanMatch && channelMatch && dateMatch;
   });
 
   return (
@@ -151,6 +152,14 @@ export default function Orders() {
               <MenuItem value="">Të gjithë</MenuItem>
               {users.map((u) => <MenuItem key={u.ID} value={u.Name}>{u.Name}</MenuItem>)}
             </TextField>
+            <TextField
+              label="Kanali" name="channel" select value={filters.channel} onChange={handleFilterChange}
+              sx={{ flex: "1 1 140px" }}
+            >
+              <MenuItem value="">Të gjitha</MenuItem>
+              <MenuItem value="store">Në Dyqan</MenuItem>
+              <MenuItem value="online">Online</MenuItem>
+            </TextField>
             <LocalizationProvider dateAdapter={AdapterDayjs}>
               <DatePicker
                 label="Data"
@@ -181,6 +190,7 @@ export default function Orders() {
                   <TableCell>Paguar</TableCell>
                   <TableCell>Shitësi</TableCell>
                   <TableCell>Dyqani</TableCell>
+                  <TableCell>Kanali</TableCell>
                   <TableCell>Statusi</TableCell>
                   <TableCell />
                 </TableRow>
@@ -211,6 +221,14 @@ export default function Orders() {
                       </TableCell>
                       <TableCell>
                         <Chip
+                          label={(order.SaleChannel || "store") === "online" ? "Online" : "Në Dyqan"}
+                          size="small"
+                          color={(order.SaleChannel || "store") === "online" ? "info" : "default"}
+                          variant="outlined"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Chip
                           label={order.Status}
                           size="small"
                           color={STATUS_COLOR[order.Status] ?? "default"}
@@ -234,7 +252,7 @@ export default function Orders() {
                       </TableCell>
                     </TableRow>
                     <TableRow>
-                      <TableCell colSpan={10} sx={{ py: 0, borderBottom: expanded ? undefined : "none" }}>
+                      <TableCell colSpan={11} sx={{ py: 0, borderBottom: expanded ? undefined : "none" }}>
                         <Collapse in={expanded} timeout="auto" unmountOnExit>
                           <Box sx={{ px: 3, py: 2, bgcolor: "action.hover" }}>
                             {loadingItemsFor.has(order.ID) ? (
@@ -285,7 +303,7 @@ export default function Orders() {
                 })}
                 {filteredOrders.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={10} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                    <TableCell colSpan={11} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka porosi.
                     </TableCell>
                   </TableRow>

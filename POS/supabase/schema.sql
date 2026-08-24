@@ -88,7 +88,8 @@ CREATE TABLE IF NOT EXISTS orders (
   "TurnID"      INT REFERENCES sales_turns("TurnID") ON DELETE SET NULL,
   "AmountPaid"  NUMERIC(12, 2),
   "Status"      VARCHAR(50),
-  "OrderDate"   TIMESTAMP DEFAULT NOW()
+  "OrderDate"   TIMESTAMP DEFAULT NOW(),
+  "SaleChannel" VARCHAR(10) NOT NULL DEFAULT 'store' CHECK ("SaleChannel" IN ('store', 'online'))
 );
 
 -- order_item (line items on an order)
