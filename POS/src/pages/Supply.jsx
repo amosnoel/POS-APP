@@ -88,7 +88,8 @@ export default function SupplyPage() {
   const [suppliers, setSuppliers] = useState([]);
   const [newSupply, setNewSupply] = useState({ supplierName: "", supplierRefId: null, supplyCurrency: "EUR", storeSupplied: storeId ?? 0, products: [] });
   const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "", condition: "I ri" });
-  const [currentImei, setCurrentImei] = useState("");
+  const [productQuantity, setProductQuantity] = useState(1);
+  const [imeiFields, setImeiFields] = useState([""]); // one IMEI input per unit of productQuantity
   const [imeiError, setImeiError] = useState(""); // non-empty = duplicate found
   const [imeiChecking, setImeiChecking] = useState(false);
 
@@ -175,24 +176,61 @@ export default function SupplyPage() {
     setNewProduct((prev) => ({ ...prev, currency }));
   }, [currency]);
 
-  const handleAddImei = async () => {
-    const imei = currentImei.trim();
-    if (!imei || !newProduct.name.trim()) return;
+  const handleQuantityChange = (val) => {
+    const n = Math.max(1, parseInt(val, 10) || 1);
+    setProductQuantity(n);
+    setImeiFields((prev) => {
+      const next = prev.slice(0, n);
+      while (next.length < n) next.push("");
+      return next;
+    });
+  };
 
-    // Check within the current batch
-    const inBatch = newSupply.products.find((p) => p.imei === imei);
-    if (inBatch) {
-      setImeiError(`IMEI ekziston tashmë në këtë furnizim (${inBatch.name})`);
+  const handleImeiFieldChange = (idx, val) => {
+    setImeiFields((prev) => prev.map((v, i) => (i === idx ? val : v)));
+    setImeiError("");
+  };
+
+  const resetImeiFields = () => {
+    setImeiFields(Array(productQuantity).fill(""));
+  };
+
+  const handleAddImei = async () => {
+    if (!newProduct.name.trim()) return;
+    const imeis = imeiFields.map((v) => v.trim());
+    if (imeis.some((v) => !v)) {
+      setImeiError("Plotëso IMEI-n për çdo njësi.");
       return;
+    }
+
+    // Duplicates typed within this same batch of fields
+    const seen = new Set();
+    for (const imei of imeis) {
+      if (seen.has(imei)) {
+        setImeiError(`IMEI i përsëritur: ${imei}`);
+        return;
+      }
+      seen.add(imei);
+    }
+
+    // Check within the current supply batch
+    for (const imei of imeis) {
+      const inBatch = newSupply.products.find((p) => p.imei === imei);
+      if (inBatch) {
+        setImeiError(`IMEI ekziston tashmë në këtë furnizim (${inBatch.name})`);
+        return;
+      }
     }
 
     // Check against live stock
     setImeiChecking(true);
     try {
-      const existing = await checkImeiExists(imei);
-      if (existing) {
-        setImeiError(`IMEI gjendet tashmë në stok — ${existing.Name}`);
-        return;
+      for (const imei of imeis) {
+        const existing = await checkImeiExists(imei);
+        if (existing) {
+          setImeiError(`IMEI gjendet tashmë në stok — ${existing.Name} (${imei})`);
+          return;
+        }
       }
     } catch {
       // network failure — warn but don't block
@@ -202,13 +240,16 @@ export default function SupplyPage() {
     }
 
     setImeiError("");
-    setNewSupply((prev) => ({ ...prev, products: [...prev.products, { ...newProduct, imei, type: "Telefon" }] }));
-    setCurrentImei("");
+    const newItems = imeis.map((imei) => ({ ...newProduct, imei, type: "Telefon" }));
+    setNewSupply((prev) => ({ ...prev, products: [...prev.products, ...newItems] }));
+    resetImeiFields();
   };
 
   const handleGenerateImei = () => {
     if (!newProduct.name.trim()) return;
-    setNewSupply((prev) => ({ ...prev, products: [...prev.products, { ...newProduct, imei: generateIMEI(), type: "Telefon" }] }));
+    const newItems = Array.from({ length: productQuantity }, () => ({ ...newProduct, imei: generateIMEI(), type: "Telefon" }));
+    setNewSupply((prev) => ({ ...prev, products: [...prev.products, ...newItems] }));
+    resetImeiFields();
   };
 
   const handleRemoveProduct = (index) => {
@@ -844,7 +885,7 @@ export default function SupplyPage() {
       </Card>
 
       {/* Add Supply Dialog */}
-      <Dialog open={addSupplyOpen} onClose={() => { setAddSupplyOpen(false); setCurrentImei(""); setPaidOnCreate(false); }} fullWidth maxWidth="md">
+      <Dialog open={addSupplyOpen} onClose={() => { setAddSupplyOpen(false); setProductQuantity(1); setImeiFields([""]); setPaidOnCreate(false); }} fullWidth maxWidth="md">
         <DialogTitle sx={{ fontWeight: 600 }}>Shto Furnizim</DialogTitle>
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
@@ -898,6 +939,13 @@ export default function SupplyPage() {
                 <Grid size={{ xs: 6 }}><TextField label={`Çmimi blerjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: parseFloat(e.target.value) })} /></Grid>
                 <Grid size={{ xs: 6 }}><TextField label={`Çmimi shitjes (${newSupply.supplyCurrency})`} fullWidth type="number" value={newProduct.sale_price} onChange={(e) => setNewProduct({ ...newProduct, sale_price: parseFloat(e.target.value) })} /></Grid>
                 <Grid size={{ xs: 6 }}><TextField label="Ngjyra" fullWidth value={newProduct.color} onChange={(e) => setNewProduct({ ...newProduct, color: e.target.value })} /></Grid>
+                <Grid size={{ xs: 6 }}>
+                  <TextField
+                    label="Sasia" fullWidth type="number" value={productQuantity}
+                    onChange={(e) => handleQuantityChange(e.target.value)}
+                    inputProps={{ min: 1 }}
+                  />
+                </Grid>
                 <Grid size={{ xs: 12 }}>
                   <Typography variant="body2" fontWeight={600} mb={0.5} color="text.secondary">Gjendja</Typography>
                   <TextField select fullWidth value={newProduct.condition} onChange={(e) => setNewProduct({ ...newProduct, condition: e.target.value })}>
@@ -916,36 +964,43 @@ export default function SupplyPage() {
                 </Grid>
               </Grid>
 
-              {/* IMEI — pressing Enter or Shto instantly adds the product */}
-              <Box sx={{ display: "flex", gap: 1 }}>
-                <TextField
-                  label="IMEI *" size="small" fullWidth
-                  value={currentImei}
-                  onChange={(e) => { setCurrentImei(e.target.value); setImeiError(""); }}
-                  onKeyDown={(e) => e.key === "Enter" && handleAddImei()}
-                  placeholder="p.sh. 356938035643809"
-                  error={!!imeiError}
-                  helperText={imeiError || "Shkruaj IMEI + Enter për ta shtuar menjëherë"}
-                  FormHelperTextProps={{ sx: imeiError ? { color: "error.main", fontWeight: 600 } : {} }}
-                />
-                <Button
-                  variant="contained"
-                  onClick={handleAddImei}
-                  disabled={!currentImei.trim() || !newProduct.name.trim() || imeiChecking}
-                  startIcon={imeiChecking ? <CircularProgress size={14} color="inherit" /> : undefined}
-                  sx={{ whiteSpace: "nowrap", alignSelf: "flex-start" }}
-                >
-                  Shto
-                </Button>
-                <Button
-                  variant="outlined"
-                  color="secondary"
-                  onClick={handleGenerateImei}
-                  disabled={!newProduct.name.trim()}
-                  sx={{ whiteSpace: "nowrap", alignSelf: "flex-start" }}
-                >
-                  Gjenero
-                </Button>
+              {/* IMEI — one field per unit of "Sasia"; Enter on the last field or Shto adds them all at once */}
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                {imeiFields.map((val, idx) => (
+                  <TextField
+                    key={idx}
+                    label={imeiFields.length > 1 ? `IMEI #${idx + 1} *` : "IMEI *"}
+                    size="small" fullWidth
+                    value={val}
+                    onChange={(e) => handleImeiFieldChange(idx, e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && idx === imeiFields.length - 1 && handleAddImei()}
+                    placeholder="p.sh. 356938035643809"
+                    error={!!imeiError}
+                  />
+                ))}
+                {imeiError && (
+                  <Typography variant="caption" sx={{ color: "error.main", fontWeight: 600 }}>{imeiError}</Typography>
+                )}
+                <Box sx={{ display: "flex", gap: 1 }}>
+                  <Button
+                    variant="contained"
+                    onClick={handleAddImei}
+                    disabled={imeiFields.some((v) => !v.trim()) || !newProduct.name.trim() || imeiChecking}
+                    startIcon={imeiChecking ? <CircularProgress size={14} color="inherit" /> : undefined}
+                    sx={{ whiteSpace: "nowrap" }}
+                  >
+                    Shto {imeiFields.length > 1 ? `(${imeiFields.length})` : ""}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    color="secondary"
+                    onClick={handleGenerateImei}
+                    disabled={!newProduct.name.trim()}
+                    sx={{ whiteSpace: "nowrap" }}
+                  >
+                    Gjenero {imeiFields.length > 1 ? `(${imeiFields.length})` : ""}
+                  </Button>
+                </Box>
               </Box>
             </Box>
 
