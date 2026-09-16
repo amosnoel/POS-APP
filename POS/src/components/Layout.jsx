@@ -23,7 +23,7 @@ const SIDEBAR_WIDTH = 248;
 
 const NAV_ITEMS = [
   { label: "Dashboard", path: "/", icon: <Dashboard fontSize="small" /> },
-  { label: "Porosi", path: "/orders", icon: <ShoppingCart fontSize="small" /> },
+  { label: "Shitjet", path: "/orders", icon: <ShoppingCart fontSize="small" /> },
   { label: "Furnizim", path: "/supply", icon: <LocalShipping fontSize="small" /> },
   { label: "Produktet", path: "/products", icon: <Inventory2 fontSize="small" /> },
   { label: "Historiku i Produktit", path: "/product-history", icon: <ManageSearch fontSize="small" /> },

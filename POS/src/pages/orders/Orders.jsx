@@ -95,7 +95,7 @@ export default function Orders() {
 
   return (
     <Box>
-      <PageHeader title="Porositë" subtitle={`${filteredOrders.length} porosi`}>
+      <PageHeader title="Shitjet" subtitle={`${filteredOrders.length} porosi`}>
         <Button variant="contained" startIcon={<Add />} onClick={() => navigate("/orders-create")}>
           Krijo Porosi
         </Button>

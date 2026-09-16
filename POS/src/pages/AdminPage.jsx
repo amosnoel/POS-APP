@@ -306,7 +306,7 @@ export default function AdminHome() {
           <StatCard icon={<Inventory2Outlined />} label="Produktet" value={stats.products} color="#0891b2" loading={loading} onClick={() => navigate("/products")} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
-          <StatCard icon={<ShoppingCart />} label="Porositë" value={stats.orders} color="#16a34a" loading={loading} onClick={() => navigate("/orders")} />
+          <StatCard icon={<ShoppingCart />} label="Shitjet" value={stats.orders} color="#16a34a" loading={loading} onClick={() => navigate("/orders")} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
           <StatCard

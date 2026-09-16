@@ -118,7 +118,7 @@ export default function AgentHome() {
         <Button variant="contained" startIcon={<Add />} onClick={() => navigate("/orders-create")}>
           Porosi e Re
         </Button>
-        <Button variant="outlined" onClick={() => navigate("/orders")}>Porositë</Button>
+        <Button variant="outlined" onClick={() => navigate("/orders")}>Shitjet</Button>
         <Button variant="outlined" onClick={() => navigate("/products")}>Produktet</Button>
         <Button variant="outlined" onClick={() => navigate("/supply")}>Furnizimi</Button>
         <Button variant="outlined" onClick={() => navigate("/turn")}>Turni</Button>
