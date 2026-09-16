@@ -259,7 +259,7 @@ BEGIN
     FOR v_exchange IN SELECT * FROM jsonb_array_elements(p_exchanged_products) LOOP
       v_qty := COALESCE((v_exchange->>'Quantity')::INT, 1);
       FOR i IN 1..v_qty LOOP
-        INSERT INTO supply_products ("Name", "Price", "Currency", "Color", "Storage", "StoreID", "SupplierID")
+        INSERT INTO supply_products ("Name", "Price", "Currency", "Color", "Storage", "StoreID", "SupplierID", "IMEI")
         VALUES (
           v_exchange->>'ProductName',
           (v_exchange->>'Price')::NUMERIC,
@@ -267,10 +267,11 @@ BEGIN
           COALESCE(v_exchange->>'Color', ''),
           COALESCE(v_exchange->>'Storage', '256GB'),
           p_store_id,
-          v_supply_id
+          v_supply_id,
+          NULLIF(v_exchange->>'IMEI', '')
         );
 
-        INSERT INTO products ("Name", "Price", "Currency", "Color", "Storage", "SalePrice", "StoreID", "SupplierID")
+        INSERT INTO products ("Name", "Price", "Currency", "Color", "Storage", "SalePrice", "StoreID", "SupplierID", "IMEI")
         VALUES (
           v_exchange->>'ProductName',
           (v_exchange->>'Price')::NUMERIC,
@@ -279,7 +280,8 @@ BEGIN
           COALESCE(v_exchange->>'Storage', '256GB'),
           COALESCE((v_exchange->>'SalePrice')::NUMERIC, 0),
           p_store_id,
-          v_supply_id
+          v_supply_id,
+          NULLIF(v_exchange->>'IMEI', '')
         );
       END LOOP;
     END LOOP;
