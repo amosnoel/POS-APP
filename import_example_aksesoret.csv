@@ -1,9 +1,9 @@
-Name,Price,SalePrice,Currency,Color,Storage,Condition
-Magsafe Charger 15W,25,35,EUR,White,,I ri
-AirPods Pro 2,180,220,EUR,White,,I ri
-Apple Watch Band 45mm,20,30,EUR,Black,,I ri
-Samsung 25W Charger,15,22,EUR,Black,,I ri
-iPhone 15 Case,8,15,EUR,Clear,,I ri
-Tempered Glass iPhone 15,5,10,EUR,,,I ri
-USB-C Cable 1m,6,12,EUR,White,,I ri
-Apple Watch Band 45mm,20,30,EUR,Starlight,,I ri
+Name,Price,SalePrice,Currency,Color,Storage,IMEI,Condition
+Magsafe Charger 15W,25,35,EUR,White,,,I ri
+AirPods Pro 2,180,220,EUR,White,,GX4F9K2LQW7T,I ri
+Apple Watch Band 45mm,20,30,EUR,Black,,,I ri
+Samsung 25W Charger,15,22,EUR,Black,,,I ri
+iPhone 15 Case,8,15,EUR,Clear,,,I ri
+Tempered Glass iPhone 15,5,10,EUR,,,,I ri
+USB-C Cable 1m,6,12,EUR,White,,,I ri
+Apple Watch Band 45mm,20,30,EUR,Starlight,,,I ri

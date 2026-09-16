@@ -1605,7 +1605,7 @@ export default function SupplyPage() {
             </Box>
             <Typography variant="caption" color="text.secondary">
               {importType === "accessory"
-                ? "Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, Condition (IMEI opsionale — gjenerohet automatikisht nëse mungon)"
+                ? "Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, IMEI, Condition (IMEI opsionale — shto numrin serial p.sh. për AirPods, ose lëre bosh dhe gjenerohet automatikisht)"
                 : "Kolonat e pranuara: Name, Price, SalePrice, Currency, Color, Storage, IMEI, Condition (një rresht për produkt/IMEI)"}
             </Typography>
             {importRows.length > 0 && (
@@ -1615,7 +1615,7 @@ export default function SupplyPage() {
                     <TableRow>
                       <TableCell>#</TableCell>
                       <TableCell>Emri</TableCell>
-                      {importType === "phone" && <TableCell>IMEI</TableCell>}
+                      <TableCell>IMEI</TableCell>
                       <TableCell>Çmimi</TableCell>
                       <TableCell>Shitja</TableCell>
                       <TableCell>Monedha</TableCell>
@@ -1633,11 +1633,9 @@ export default function SupplyPage() {
                           <TableCell sx={{ fontWeight: 500, color: !row.Name ? "error.main" : "inherit" }}>
                             {row.Name || "—"}
                           </TableCell>
-                          {importType === "phone" && (
-                            <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: !row.IMEI ? "error.main" : "text.secondary" }}>
-                              {row.IMEI || "Mungon"}
-                            </TableCell>
-                          )}
+                          <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: !row.IMEI ? (importType === "phone" ? "error.main" : "text.disabled") : "text.secondary" }}>
+                            {row.IMEI || (importType === "phone" ? "Mungon" : "Auto-gjenerohet")}
+                          </TableCell>
                           <TableCell>{row.Price}</TableCell>
                           <TableCell>{row.SalePrice}</TableCell>
                           <TableCell>{row.Currency}</TableCell>
