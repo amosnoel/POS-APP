@@ -10,6 +10,7 @@ import {
 import {
   EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart, LocalMall,
   ExpandMore, ExpandLess, KeyboardArrowDown, KeyboardArrowUp, Warning, WhatsApp, CheckCircle, TrendingUp,
+  VisibilityOff,
 } from "@mui/icons-material";
 import { getTodayBalance, getTodayALLBalance, getProducts, getOrders, getStores, getTodayOrderMargins, getEurToAllRate, getOrderItems, getOrderItemsByIds } from "../services/api";
 
@@ -165,6 +166,7 @@ export default function AdminHome() {
   const [soldItemsLoading, setSoldItemsLoading] = useState(true);
   const [salesDialog, setSalesDialog] = useState({ open: false, title: "", orders: [] });
   const [productsSoldOpen, setProductsSoldOpen] = useState(false);
+  const [profitRevealed, setProfitRevealed] = useState(false);
 
   const toggleExpand = (orderId) => {
     setExpandedIds((prev) => {
@@ -313,11 +315,16 @@ export default function AdminHome() {
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
           <StatCard
-            icon={<TrendingUp />}
+            icon={profitRevealed ? <TrendingUp /> : <VisibilityOff />}
             label="Fitimi Bruto EUR"
-            value={stats.profitEur !== null ? `${stats.profitEur >= 0 ? "+" : ""}€ ${stats.profitEur.toFixed(2)}` : "—"}
-            color={stats.profitEur !== null && stats.profitEur < 0 ? "#dc2626" : "#16a34a"}
+            value={
+              !profitRevealed
+                ? "•••••"
+                : stats.profitEur !== null ? `${stats.profitEur >= 0 ? "+" : ""}€ ${stats.profitEur.toFixed(2)}` : "—"
+            }
+            color={profitRevealed && stats.profitEur !== null && stats.profitEur < 0 ? "#dc2626" : "#16a34a"}
             loading={loading}
+            onClick={() => setProfitRevealed((r) => !r)}
           />
         </Box>
       </Box>
