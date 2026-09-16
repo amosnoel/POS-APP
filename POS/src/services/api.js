@@ -215,6 +215,47 @@ export async function getTodayALLBalance() {
   return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
+// Same net formula as getTodayBalance/getTodayALLBalance (orders + paid
+// services - supply payments - expenses - refunds) but grouped per store
+// and both currencies at once, for the dashboard's per-store breakdown.
+export async function getTodayBalanceByStore() {
+  const storeIds = getMyStoreIds();
+  const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
+  const todayStr = new Date().toISOString().split("T")[0];
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = tomorrow.toISOString().split("T")[0];
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
+    applyFilter(supabase.from("orders").select('"StoreID","AmountPaid","Currency"').neq('"Status"', "Unpaid").gte('"OrderDate"', todayStr).lt('"OrderDate"', tomorrowStr)),
+    applyFilter(supabase.from("supply").select('"StoreID","AmountPaid","SupplyCurrency"').gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
+    applyFilter(supabase.from("expenses").select('"StoreID","Amount","Currency"').gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
+    applyFilter(supabase.from("returns").select('"StoreID","RefundAmount","Currency"').gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
+    applyFilter(supabase.from("client_service").select('"StoreID","Price","Currency"').eq('"Status"', "paid").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
+  ]);
+  const bal = {};
+  const ensure = (id) => (bal[id] ??= { eur: 0, all: 0 });
+  for (const o of orders ?? []) {
+    const b = ensure(o.StoreID);
+    o.Currency === "EUR" ? (b.eur += parseFloat(o.AmountPaid) || 0) : (b.all += parseFloat(o.AmountPaid) || 0);
+  }
+  for (const svc of services ?? []) {
+    const b = ensure(svc.StoreID);
+    svc.Currency === "EUR" ? (b.eur += parseFloat(svc.Price) || 0) : (b.all += parseFloat(svc.Price) || 0);
+  }
+  for (const s of supplies ?? []) {
+    const b = ensure(s.StoreID);
+    s.SupplyCurrency === "EUR" ? (b.eur -= parseFloat(s.AmountPaid) || 0) : (b.all -= parseFloat(s.AmountPaid) || 0);
+  }
+  for (const e of expenses ?? []) {
+    const b = ensure(e.StoreID);
+    e.Currency === "EUR" ? (b.eur -= parseFloat(e.Amount) || 0) : (b.all -= parseFloat(e.Amount) || 0);
+  }
+  for (const r of refunds ?? []) {
+    const b = ensure(r.StoreID);
+    r.Currency === "EUR" ? (b.eur -= parseFloat(r.RefundAmount) || 0) : (b.all -= parseFloat(r.RefundAmount) || 0);
+  }
+  return bal; // { [StoreID]: { eur, all } }
+}
+
 // ─── USERS ───────────────────────────────────────────────────────────────────
 
 export async function getUsers() {

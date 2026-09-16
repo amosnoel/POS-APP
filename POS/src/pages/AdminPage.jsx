@@ -12,7 +12,7 @@ import {
   ExpandMore, ExpandLess, KeyboardArrowDown, KeyboardArrowUp, Warning, WhatsApp, CheckCircle, TrendingUp,
   VisibilityOff,
 } from "@mui/icons-material";
-import { getTodayBalance, getTodayALLBalance, getProducts, getOrders, getStores, getTodayOrderMargins, getEurToAllRate, getOrderItems, getOrderItemsByIds } from "../services/api";
+import { getTodayBalance, getTodayALLBalance, getTodayBalanceByStore, getProducts, getOrders, getStores, getTodayOrderMargins, getEurToAllRate, getOrderItems, getOrderItemsByIds } from "../services/api";
 
 function StatCard({ icon, label, value, color, loading, onClick }) {
   return (
@@ -167,6 +167,8 @@ export default function AdminHome() {
   const [salesDialog, setSalesDialog] = useState({ open: false, title: "", orders: [] });
   const [productsSoldOpen, setProductsSoldOpen] = useState(false);
   const [profitRevealed, setProfitRevealed] = useState(false);
+  const [storesList, setStoresList] = useState([]);
+  const [todayByStore, setTodayByStore] = useState({});
 
   const toggleExpand = (orderId) => {
     setExpandedIds((prev) => {
@@ -206,8 +208,9 @@ export default function AdminHome() {
       getStores(),
       getTodayOrderMargins(),
       getEurToAllRate(),
+      getTodayBalanceByStore(),
     ])
-      .then(([eur, all, products, orders, stores, margins, eurAllRate]) => {
+      .then(([eur, all, products, orders, stores, margins, eurAllRate, todayStoreBal]) => {
         const { totalCostEur, totalCostAll, revenueEur: itemRevenueEur, revenueAll: itemRevenueAll } = margins;
         const hasCostData = totalCostEur > 0 || totalCostAll > 0;
         const profitEur = hasCostData
@@ -237,6 +240,8 @@ export default function AdminHome() {
         const sMap = {};
         for (const s of stores) sMap[s.StoreID] = s.StoreName;
         setStoreMap(sMap);
+        setStoresList(stores);
+        setTodayByStore(todayStoreBal);
 
         // Low stock is computed per store: a product is low stock in a store
         // when that store itself has only one unit left, not the chain total.
@@ -328,6 +333,46 @@ export default function AdminHome() {
           />
         </Box>
       </Box>
+
+      {!loading && storesList.length > 1 && (
+        <Card sx={{ mb: 3 }}>
+          <Box sx={{ px: 3, py: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Typography fontWeight={600}>Sot — sipas Dyqanit</Typography>
+          </Box>
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Dyqani</TableCell>
+                  <TableCell align="right">EUR</TableCell>
+                  <TableCell align="right">ALL</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {storesList.map((s) => {
+                  const b = todayByStore[s.StoreID] ?? { eur: 0, all: 0 };
+                  return (
+                    <TableRow key={s.StoreID} hover>
+                      <TableCell sx={{ fontWeight: 500 }}>{s.StoreName}</TableCell>
+                      <TableCell align="right" sx={{ color: b.eur < 0 ? "error.main" : "inherit", fontVariantNumeric: "tabular-nums" }}>
+                        {b.eur >= 0 ? "" : "-"}€ {Math.abs(b.eur).toFixed(2)}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: b.all < 0 ? "error.main" : "inherit", fontVariantNumeric: "tabular-nums" }}>
+                        {b.all >= 0 ? "" : "-"}{Math.abs(b.all).toFixed(0)} L
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                <TableRow sx={{ "& td": { borderTop: "2px solid", borderColor: "divider", fontWeight: 700 } }}>
+                  <TableCell>Total</TableCell>
+                  <TableCell align="right">€ {stats.eur}</TableCell>
+                  <TableCell align="right">{stats.all} L</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Card>
+      )}
 
       {!loading && <FinancialBriefing stats={stats} financials={financials} lowStockItems={lowStockItems} />}
 
