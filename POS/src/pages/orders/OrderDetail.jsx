@@ -121,34 +121,44 @@ export default function OrderDetail() {
     doc.text("Muhamet Gjollesha", 150, 56);
     doc.text("Tirane, Tirane", 150, 62);
 
-    let startY = 110;
-    const colWidths = [35, 35, 25, 25, 15, 25, 25];
-    const headers = ["ARTIKULLI", "IMEI", "GJENDJA", "GARANCIA", "SASIA", "ÇMIMI", "NËNTOTALI"];
-    doc.setFontSize(10);
-    doc.setFont("helvetica", "bold");
-    let x = 10;
-    headers.forEach((h, i) => { doc.text(h, x + 1, startY); x += colWidths[i]; });
-    doc.setLineWidth(0.2);
-    doc.line(10, startY + 2, 200, startY + 2);
-    doc.setFont("helvetica", "normal");
-    startY += 8;
-
-    items.forEach((item) => {
-      let xPos = 10;
-      const price = parseFloat(item.Price ?? item.SalePrice ?? 0);
-      [
-        item.ProductName || "-",
-        item.IMEI || "-",
-        item.Condition || "I ri",
-        item.WarrantyMonths ? `${item.WarrantyMonths} muaj` : "-",
-        "1",
-        `${price.toFixed(2)} ${order.Currency}`,
-        `${price.toFixed(2)} ${order.Currency}`,
-      ].forEach((text, i) => { doc.text(String(text), xPos + 1, startY); xPos += colWidths[i]; });
-      doc.line(10, startY + 2, 200, startY + 2);
-      startY += 8;
+    autoTable(doc, {
+      startY: 110,
+      margin: { left: 10, right: 10 },
+      head: [["ARTIKULLI", "IMEI", "GJENDJA", "GARANCIA", "SASIA", "ÇMIMI", "NËNTOTALI"]],
+      body: items.map((item) => {
+        const price = parseFloat(item.Price ?? item.SalePrice ?? 0);
+        return [
+          item.ProductName || "-",
+          item.IMEI || "-",
+          item.Condition || "I ri",
+          item.WarrantyMonths ? `${item.WarrantyMonths} muaj` : "-",
+          "1",
+          `${price.toFixed(2)} ${order.Currency}`,
+          `${price.toFixed(2)} ${order.Currency}`,
+        ];
+      }),
+      theme: "plain",
+      styles: {
+        font: "helvetica",
+        fontSize: 10,
+        cellPadding: { top: 2, right: 1, bottom: 2, left: 1 },
+        lineWidth: { bottom: 0.2 },
+        lineColor: [0, 0, 0],
+        overflow: "linebreak",
+      },
+      headStyles: { fontStyle: "bold", lineWidth: { bottom: 0.2 } },
+      columnStyles: {
+        0: { cellWidth: 35 },
+        1: { cellWidth: 35 },
+        2: { cellWidth: 25 },
+        3: { cellWidth: 25 },
+        4: { cellWidth: 15 },
+        5: { cellWidth: 25 },
+        6: { cellWidth: 25 },
+      },
     });
 
+    let startY = doc.lastAutoTable.finalY + 6;
     startY += 5;
     doc.setFont("helvetica", "bold");
     doc.text("DATA E PAGESËS", 10, startY);
