@@ -5,11 +5,11 @@ import {
   IconButton, MenuItem, Snackbar, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
-import { Add, Delete, Build } from "@mui/icons-material";
+import { Add, Delete, Build, Edit } from "@mui/icons-material";
 import { fmtDate } from "../lib/date";
 import {
   getClientServiceOrders, createClientServiceOrder,
-  updateClientServiceStatus, payClientServiceOrder,
+  updateClientServiceStatus, updateClientServiceOrder, payClientServiceOrder,
   deleteClientServiceOrder, getStoreTurns, getOrOpenStoreTurn,
   getServiceParts, getEurToAllRate,
 } from "../services/api";
@@ -51,6 +51,9 @@ export default function ClientServicePage() {
   const [payTarget,  setPayTarget]  = useState(null);
   const [paying,     setPaying]     = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [editTarget,   setEditTarget]   = useState(null);
+  const [editForm,     setEditForm]     = useState(emptyForm);
+  const [savingEdit,   setSavingEdit]   = useState(false);
   const [snackbar,   setSnackbar]   = useState({ open: false, message: "", severity: "success" });
   const [availableParts, setAvailableParts] = useState([]);
   const [selectedParts,  setSelectedParts]  = useState([]);
@@ -134,6 +137,30 @@ export default function ClientServicePage() {
       show("Gabim: " + err.message, "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openEdit = (o) => {
+    setEditForm({
+      clientName: o.ClientName || "", deviceName: o.DeviceName || "", imei: o.IMEI || "",
+      problem: o.Problem || "", cost: o.Cost ?? "", costCurrency: o.CostCurrency || "EUR",
+      price: o.Price ?? "", currency: o.Currency || "EUR", notes: o.Notes || "",
+    });
+    setEditTarget(o);
+  };
+
+  const handleEditSave = async () => {
+    if (!editTarget || !editForm.clientName.trim() || !editForm.deviceName.trim()) return;
+    setSavingEdit(true);
+    try {
+      const updated = await updateClientServiceOrder(editTarget.ID, editForm);
+      setOrders((prev) => prev.map((o) => o.ID === updated.ID ? updated : o));
+      show("Shërbimi u ndryshua!");
+      setEditTarget(null);
+    } catch (err) {
+      show("Gabim: " + err.message, "error");
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -274,6 +301,11 @@ export default function ClientServicePage() {
                       </TableCell>
                       <TableCell>
                         <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }}>
+                          {isAdmin && (
+                            <IconButton size="small" onClick={() => openEdit(o)}>
+                              <Edit fontSize="small" />
+                            </IconButton>
+                          )}
                           {o.Status === "pending" && (
                             <>
                               <Button size="small" variant="outlined" color="info"
@@ -402,6 +434,70 @@ export default function ClientServicePage() {
             startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <Add />}
           >
             Shto
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Edit dialog (admin only) */}
+      <Dialog open={!!editTarget} onClose={() => setEditTarget(null)} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ fontWeight: 600 }}>Ndrysho Shërbimin</DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 0.5 }}>
+            {editTarget?.Status === "paid" && (
+              <Alert severity="info" sx={{ fontSize: 13 }}>
+                {editTarget?.TurnID
+                  ? `Ky shërbim është paguar. Ndryshimi i çmimit ose monedhës do të përditësojë automatikisht bilancin e Turn #${editTarget.TurnID}.`
+                  : "Ky shërbim është paguar pa qenë i lidhur me ndonjë turn, ndaj ndryshimi i çmimit nuk prek asnjë bilanc."}
+              </Alert>
+            )}
+            <Grid container spacing={1.5}>
+              <Grid item xs={6}>
+                <TextField label="Emri i klientit *" fullWidth value={editForm.clientName}
+                  onChange={(e) => setEditForm({ ...editForm, clientName: e.target.value })} />
+              </Grid>
+              <Grid item xs={6}>
+                <TextField label="Pajisja *" fullWidth value={editForm.deviceName}
+                  onChange={(e) => setEditForm({ ...editForm, deviceName: e.target.value })} />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField label="IMEI (opsionale)" fullWidth value={editForm.imei}
+                  onChange={(e) => setEditForm({ ...editForm, imei: e.target.value })}
+                  inputProps={{ maxLength: 15 }} />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField label="Problemi / Përshkrimi" fullWidth multiline rows={2}
+                  value={editForm.problem} onChange={(e) => setEditForm({ ...editForm, problem: e.target.value })} />
+              </Grid>
+              <Grid item xs={6}>
+                <TextField label="Kosto (pjesë, etj.)" fullWidth type="number" value={editForm.cost}
+                  onChange={(e) => setEditForm({ ...editForm, cost: e.target.value })} />
+              </Grid>
+              <Grid item xs={6}>
+                <TextField label="Çmimi i shërbimit *" fullWidth type="number" value={editForm.price}
+                  onChange={(e) => setEditForm({ ...editForm, price: e.target.value })} />
+              </Grid>
+              <Grid item xs={6}>
+                <TextField select label="Monedha" fullWidth value={editForm.currency}
+                  onChange={(e) => setEditForm({ ...editForm, currency: e.target.value, costCurrency: e.target.value })}>
+                  {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                </TextField>
+              </Grid>
+              <Grid item xs={12}>
+                <TextField label="Shënime (opsionale)" fullWidth multiline rows={2}
+                  value={editForm.notes} onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })} />
+              </Grid>
+            </Grid>
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setEditTarget(null)} color="inherit">Anulo</Button>
+          <Button
+            variant="contained"
+            onClick={handleEditSave}
+            disabled={savingEdit || !editForm.clientName.trim() || !editForm.deviceName.trim()}
+            startIcon={savingEdit ? <CircularProgress size={14} color="inherit" /> : <Edit />}
+          >
+            Ruaj
           </Button>
         </DialogActions>
       </Dialog>

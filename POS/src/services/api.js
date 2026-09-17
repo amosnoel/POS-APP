@@ -1433,6 +1433,55 @@ export async function createClientServiceOrder({ clientName, deviceName, imei, p
   return record;
 }
 
+export async function updateClientServiceOrder(id, { clientName, deviceName, imei, problem, cost, costCurrency, price, currency, notes }) {
+  // Snapshot the pre-edit price/currency/turn so a paid ticket's turn
+  // balance can be reconciled if the price or currency changes below.
+  const existing = throwOnError(
+    await supabase.from("client_service").select('"Price","Currency","Status","TurnID"').eq('"ID"', id).single()
+  );
+
+  const record = throwOnError(
+    await supabase.from("client_service").update({
+      ClientName:   clientName,
+      DeviceName:   deviceName,
+      IMEI:         imei || null,
+      Problem:      problem || null,
+      Cost:         parseFloat(cost) || 0,
+      CostCurrency: costCurrency || "EUR",
+      Price:        parseFloat(price) || 0,
+      Currency:     currency || "EUR",
+      Notes:        notes || null,
+    }).eq('"ID"', id).select().single()
+  );
+
+  // Already paid and counted toward a turn's balance — move the old amount
+  // out of its currency bucket and the new amount into its currency bucket
+  // (handles both a plain price change and a currency change).
+  if (existing.Status === "paid" && existing.TurnID) {
+    const oldPrice = parseFloat(existing.Price) || 0;
+    const newPrice = parseFloat(record.Price) || 0;
+    const oldCurrency = existing.Currency;
+    const newCurrency = record.Currency;
+    if (oldPrice !== newPrice || oldCurrency !== newCurrency) {
+      const turn = throwOnError(
+        await supabase.from("sales_turns").select('"Balance","ALL_Balance"').eq('"TurnID"', existing.TurnID).single()
+      );
+      let balance = parseFloat(turn.Balance) || 0;
+      let allBalance = parseFloat(turn.ALL_Balance) || 0;
+      if (oldCurrency === "EUR") balance -= oldPrice; else allBalance -= oldPrice;
+      if (newCurrency === "EUR") balance += newPrice; else allBalance += newPrice;
+      const { error } = await supabase.from("sales_turns").update({
+        Balance:     balance.toFixed(2),
+        ALL_Balance: allBalance.toFixed(2),
+      }).eq('"TurnID"', existing.TurnID);
+      if (error) throw new Error(error.message);
+    }
+  }
+
+  logAudit("update_client_service", "client_service", id, { clientName, deviceName, price, oldPrice: existing.Price, oldCurrency: existing.Currency });
+  return record;
+}
+
 export async function updateClientServiceStatus(id, status) {
   return throwOnError(
     await supabase.from("client_service").update({ Status: status }).eq('"ID"', id).select().single()
