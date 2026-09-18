@@ -24,6 +24,10 @@ const ACTION_LABEL = {
   update_order_item:     "Artikull i ndryshuar",
   update_supply:         "Furnizim i ndryshuar",
   update_supply_product: "Produkt furnizimi i ndryshuar",
+  update_weekly_pattern:  "Orari javor i ndryshuar",
+  set_schedule_override:  "Ditë orari e ndryshuar",
+  create_schedule_request: "Kërkesë orari e re",
+  review_schedule_request: "Kërkesë orari e shqyrtuar",
 };
 
 const ACTION_COLOR = {
@@ -40,6 +44,10 @@ const ACTION_COLOR = {
   update_order_item:     "info",
   update_supply:         "info",
   update_supply_product: "info",
+  update_weekly_pattern:  "info",
+  set_schedule_override:  "info",
+  create_schedule_request: "warning",
+  review_schedule_request: "success",
 };
 
 function formatDetails(details) {

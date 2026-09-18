@@ -1906,3 +1906,150 @@ export async function getBusinessUsers(businessId) {
     StoreName: s?.StoreName ?? null,
   }));
 }
+
+// ─── WORKER SCHEDULE ────────────────────────────────────────────────────────
+// Weekly recurring off-day pattern per worker (worker_weekly_pattern),
+// per-date overrides that take precedence over it (schedule_overrides),
+// and worker-submitted change requests an admin approves/rejects
+// (schedule_requests — approving one upserts a schedule_overrides row).
+
+// One row per worker in the same business, with their weekly pattern
+// already attached (null when a worker has no pattern set yet).
+export async function getWorkersWithPattern() {
+  const users = await getUsers();
+  const workers = users.filter((u) => u.Role?.toLowerCase() !== "superadmin");
+  if (workers.length === 0) return [];
+  const { data, error } = await supabase
+    .from("worker_weekly_pattern")
+    .select('"UserID","OffWeekdays"')
+    .in('"UserID"', workers.map((w) => w.ID));
+  if (error) throw new Error(error.message);
+  const patternByUser = Object.fromEntries((data ?? []).map((p) => [p.UserID, p.OffWeekdays ?? []]));
+  return workers.map((w) => ({ ...w, OffWeekdays: patternByUser[w.ID] ?? [] }));
+}
+
+export async function getWeeklyPattern(userId) {
+  const { data, error } = await supabase
+    .from("worker_weekly_pattern")
+    .select('"UserID","OffWeekdays"')
+    .eq('"UserID"', userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.OffWeekdays ?? [];
+}
+
+export async function setWeeklyPattern(userId, offWeekdays) {
+  const { error } = await supabase
+    .from("worker_weekly_pattern")
+    .upsert({ UserID: userId, OffWeekdays: offWeekdays, UpdatedAt: new Date().toISOString() }, { onConflict: "UserID" });
+  if (error) throw new Error(error.message);
+  logAudit("update_weekly_pattern", "worker_weekly_pattern", userId, { offWeekdays });
+}
+
+// Per-date overrides for one worker within [fromDate, toDate] (inclusive, "YYYY-MM-DD").
+export async function getScheduleOverrides(userId, fromDate, toDate) {
+  return throwOnError(
+    await supabase
+      .from("schedule_overrides")
+      .select("*")
+      .eq('"UserID"', userId)
+      .gte('"Date"', fromDate)
+      .lte('"Date"', toDate)
+  );
+}
+
+// Overrides for every worker passed, within range — used to render the
+// admin's whole-business month view without one query per worker.
+export async function getScheduleOverridesForUsers(userIds, fromDate, toDate) {
+  if (!userIds || userIds.length === 0) return [];
+  return throwOnError(
+    await supabase
+      .from("schedule_overrides")
+      .select("*")
+      .in('"UserID"', userIds)
+      .gte('"Date"', fromDate)
+      .lte('"Date"', toDate)
+  );
+}
+
+export async function setScheduleOverride(userId, date, status, note) {
+  const setBy = parseInt(localStorage.getItem("ID")) || null;
+  const record = throwOnError(
+    await supabase
+      .from("schedule_overrides")
+      .upsert(
+        { UserID: userId, Date: date, Status: status, Note: note || null, SetBy: setBy, CreatedAt: new Date().toISOString() },
+        { onConflict: "UserID,Date" }
+      )
+      .select()
+      .single()
+  );
+  logAudit("set_schedule_override", "schedule_overrides", record.ID, { userId, date, status });
+  return record;
+}
+
+export async function deleteScheduleOverride(id) {
+  const { error } = await supabase.from("schedule_overrides").delete().eq('"ID"', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function getMyScheduleRequests(userId) {
+  return throwOnError(
+    await supabase
+      .from("schedule_requests")
+      .select("*")
+      .eq('"UserID"', userId)
+      .order('"CreatedAt"', { ascending: false })
+  );
+}
+
+// All requests for workers in the given business (admin view). Pass
+// userIds (from getWorkersWithPattern) since schedule_requests has no
+// BusinessID column of its own.
+export async function getScheduleRequestsForUsers(userIds) {
+  if (!userIds || userIds.length === 0) return [];
+  return throwOnError(
+    await supabase
+      .from("schedule_requests")
+      .select("*")
+      .in('"UserID"', userIds)
+      .order('"CreatedAt"', { ascending: false })
+  );
+}
+
+export async function createScheduleRequest(userId, date, requestedStatus, reason) {
+  const record = throwOnError(
+    await supabase
+      .from("schedule_requests")
+      .insert({ UserID: userId, Date: date, RequestedStatus: requestedStatus, Reason: reason || null, Status: "pending", CreatedAt: new Date().toISOString() })
+      .select()
+      .single()
+  );
+  logAudit("create_schedule_request", "schedule_requests", record.ID, { userId, date, requestedStatus });
+  return record;
+}
+
+// decision: "approved" | "rejected". Approving upserts a schedule_overrides
+// row for that worker/date so it immediately shows on their calendar.
+export async function reviewScheduleRequest(requestId, decision) {
+  const reviewerId = parseInt(localStorage.getItem("ID")) || null;
+  const request = throwOnError(
+    await supabase.from("schedule_requests").select("*").eq('"ID"', requestId).single()
+  );
+
+  const updated = throwOnError(
+    await supabase
+      .from("schedule_requests")
+      .update({ Status: decision, ReviewedBy: reviewerId, ReviewedAt: new Date().toISOString() })
+      .eq('"ID"', requestId)
+      .select()
+      .single()
+  );
+
+  if (decision === "approved") {
+    await setScheduleOverride(request.UserID, request.Date, request.RequestedStatus, "Aprovuar nga kërkesa e punonjësit");
+  }
+
+  logAudit("review_schedule_request", "schedule_requests", requestId, { decision, userId: request.UserID, date: request.Date });
+  return updated;
+}
