@@ -136,8 +136,10 @@ CREATE OR REPLACE FUNCTION process_return(
 )
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER AS $$
 DECLARE
-  v_order  RECORD;
-  v_item   JSONB;
+  v_order         RECORD;
+  v_item          JSONB;
+  v_total_items   INT;
+  v_returned_now  INT;
 BEGIN
   SELECT "Currency", "TurnID", "AmountPaid", "Status"
   INTO   v_order
@@ -152,16 +154,25 @@ BEGIN
     RETURN jsonb_build_object('error', 'Order already returned');
   END IF;
 
-  -- Mark order as Returned
-  UPDATE orders SET "Status" = 'Returned' WHERE "ID" = p_order_id;
+  -- Only mark the whole order Returned when every one of its items is being
+  -- returned. A partial return (some items kept) leaves Status untouched so
+  -- the order keeps showing in revenue/order lists and can still be
+  -- returned again later for its remaining items.
+  SELECT COUNT(*) INTO v_total_items FROM order_item WHERE "OrderID" = p_order_id;
+  SELECT jsonb_array_length(p_items) INTO v_returned_now;
+  IF v_returned_now >= v_total_items THEN
+    UPDATE orders SET "Status" = 'Returned' WHERE "ID" = p_order_id;
+  END IF;
 
-  -- Deduct the paid amount from the turn so it no longer counts as revenue
-  IF v_order."Currency" = 'EUR' THEN
-    UPDATE sales_turns SET "Balance"     = "Balance"     - v_order."AmountPaid"
-    WHERE "TurnID" = v_order."TurnID";
-  ELSIF v_order."Currency" = 'ALL' THEN
-    UPDATE sales_turns SET "ALL_Balance" = "ALL_Balance" - v_order."AmountPaid"
-    WHERE "TurnID" = v_order."TurnID";
+  -- Deduct the actual refund amount from the turn — not the order's full
+  -- AmountPaid, since a return can be partial (fewer items, or a refund
+  -- amount the agent adjusted) and the kept portion should stay counted.
+  IF p_currency = 'EUR' THEN
+    UPDATE sales_turns SET "Balance"     = "Balance"     - p_refund_amount
+    WHERE "TurnID" = p_turn_id;
+  ELSIF p_currency = 'ALL' THEN
+    UPDATE sales_turns SET "ALL_Balance" = "ALL_Balance" - p_refund_amount
+    WHERE "TurnID" = p_turn_id;
   END IF;
 
   -- Put each returned product back in stock

@@ -130,6 +130,11 @@ export default function CreateOrder() {
     if (selectedProducts.length === 0) { showSnackbar("Zgjidhni të paktën një produkt.", "warning"); return false; }
     if (!isAdmin && !localStorage.getItem("Turn")) { showSnackbar("Nuk ka turn aktiv. Hyni sërish.", "error"); return false; }
     if (!localStorage.getItem("ID") || !localStorage.getItem("StoreID")) { showSnackbar("Sesioni është i pavlefshëm. Hyni sërish.", "error"); return false; }
+    const missingPrice = selectedProducts.find((p) => !(parseFloat(customPrices[p.ID]) > 0));
+    if (missingPrice) {
+      showSnackbar(`Vendos çmimin për "${missingPrice.Name}" (mungon ose është 0).`, "warning");
+      return false;
+    }
     return true;
   };
 

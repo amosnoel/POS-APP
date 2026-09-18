@@ -1466,8 +1466,14 @@ export default function SupplyPage() {
                                   onChange={(e) => handleEditRowChange(p.ID, "Storage", e.target.value)} />
                               </TableCell>
                               <TableCell align="right">
-                                <TextField size="small" variant="standard" type="number" sx={{ width: 90 }} value={row.Price}
-                                  onChange={(e) => handleEditRowChange(p.ID, "Price", e.target.value)} />
+                                <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }}>
+                                  <TextField size="small" variant="standard" type="number" sx={{ width: 70 }} value={row.Price}
+                                    onChange={(e) => handleEditRowChange(p.ID, "Price", e.target.value)} />
+                                  <TextField size="small" variant="standard" select sx={{ width: 65 }} value={row.Currency}
+                                    onChange={(e) => handleEditRowChange(p.ID, "Currency", e.target.value)}>
+                                    {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                                  </TextField>
+                                </Box>
                               </TableCell>
                               <TableCell />
                             </>
