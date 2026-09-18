@@ -521,7 +521,20 @@ export default function SupplyPage() {
   };
 
   const handleEditRowChange = (id, field, value) => {
-    setEditRows((prev) => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
+    setEditRows((prev) => {
+      const next = { ...prev, [id]: { ...prev[id], [field]: value } };
+      // Keep the supply's total in sync with product prices as they're edited.
+      // Only rows in the supply's own currency count toward it — a row edited
+      // to a different currency can't just be added to the same total.
+      if (field === "Price" || field === "Currency") {
+        const supplyCurrency = selectedSupply?.SupplyCurrency || "EUR";
+        const total = Object.values(next)
+          .filter((r) => (r.Currency || "EUR") === supplyCurrency)
+          .reduce((sum, r) => sum + (parseFloat(r.Price) || 0), 0);
+        setEditHeaderForm((prevHeader) => ({ ...prevHeader, SupplyValue: total.toFixed(2) }));
+      }
+      return next;
+    });
   };
 
   const handleCancelEdit = () => setProductsEditMode(false);
@@ -1389,11 +1402,18 @@ export default function SupplyPage() {
                     <Box>
                       <Typography variant="caption" color="text.secondary" display="block">Totali</Typography>
                       {productsEditMode ? (
-                        <TextField
-                          size="small" variant="standard" type="number" sx={{ width: 110 }}
-                          value={editHeaderForm.SupplyValue}
-                          onChange={(e) => setEditHeaderForm({ ...editHeaderForm, SupplyValue: e.target.value })}
-                        />
+                        <>
+                          <TextField
+                            size="small" variant="standard" type="number" sx={{ width: 110 }}
+                            value={editHeaderForm.SupplyValue}
+                            onChange={(e) => setEditHeaderForm({ ...editHeaderForm, SupplyValue: e.target.value })}
+                          />
+                          <Typography variant="caption" color="text.secondary" display="block">
+                            {`Rillogaritet nga çmimet e produkteve (${selectedSupply.SupplyCurrency})`}
+                            {Object.values(editRows).some((r) => (r.Currency || "EUR") !== (selectedSupply.SupplyCurrency || "EUR")) &&
+                              " — produktet në monedhë tjetër nuk përfshihen"}
+                          </Typography>
+                        </>
                       ) : (
                         <Typography fontWeight={700} fontSize={17}>{parseFloat(selectedSupply.SupplyValue || 0).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
                       )}
