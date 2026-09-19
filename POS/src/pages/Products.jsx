@@ -16,6 +16,9 @@ import { matchesSearch, matchesAny } from "../utils/search";
 export default function ProductsPage() {
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const myStoreId = localStorage.getItem("StoreID");
+  // Admins see what the product cost (Price); agents see what to sell it for
+  // (SalePrice) — agents shouldn't see purchase cost / margin.
+  const displayPrice = (p) => (isAdmin ? p?.Price ?? p?.SalePrice ?? 0 : p?.SalePrice ?? p?.Price ?? 0);
   const [products, setProducts] = useState([]);
   const [stores, setStores] = useState([]);
   const [supplies, setSupplies] = useState([]);
@@ -199,12 +202,12 @@ export default function ProductsPage() {
     doc.text(`Data: ${fmtDate(new Date().toISOString())}   Gjithsej: ${list.length} telefona`, 14, 26);
     autoTable(doc, {
       startY: 32,
-      head: [["Nr", "Emri", "IMEI", "Çmimi", "Ngjyra", "Memoria", "Gjendja", "Furnitori"]],
+      head: [["Nr", "Emri", "IMEI", isAdmin ? "Çmimi Blerjes" : "Çmimi Shitjes", "Ngjyra", "Memoria", "Gjendja", "Furnitori"]],
       body: list.map((p, i) => [
         i + 1,
         p.Name || "—",
         p.IMEI || "—",
-        `${p.Price ?? ""} ${p.Currency ?? ""}`.trim() || "—",
+        `${displayPrice(p)} ${p.Currency ?? ""}`.trim() || "—",
         p.Color || "—",
         p.Storage || "—",
         p.Condition || "—",
@@ -330,7 +333,7 @@ export default function ProductsPage() {
                           <TableCell>NR</TableCell>
                           <TableCell>Emri</TableCell>
                           <TableCell sx={{ fontFamily: "monospace" }}>IMEI</TableCell>
-                          <TableCell>Çmimi</TableCell>
+                          <TableCell>{isAdmin ? "Çmimi Blerjes" : "Çmimi Shitjes"}</TableCell>
                           <TableCell>Ngjyra</TableCell>
                           <TableCell>Memoria</TableCell>
                           <TableCell>Furnitori</TableCell>
@@ -345,7 +348,7 @@ export default function ProductsPage() {
                             <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>
                               {product.IMEI || "—"}
                             </TableCell>
-                            <TableCell>{product.Price} {product.Currency}</TableCell>
+                            <TableCell>{displayPrice(product)} {product.Currency}</TableCell>
                             <TableCell>{product.Color || "—"}</TableCell>
                             <TableCell>{product.Storage || "—"}</TableCell>
                             <TableCell sx={{ color: "text.secondary" }}>
@@ -479,7 +482,7 @@ export default function ProductsPage() {
                             </Typography>
                           </Box>
                           <Typography variant="body2" fontWeight={500} color="text.secondary" sx={{ whiteSpace: "nowrap", ml: 1 }}>
-                            {p.Price} {p.Currency}
+                            {displayPrice(p)} {p.Currency}
                           </Typography>
                         </Box>
                       </Box>
