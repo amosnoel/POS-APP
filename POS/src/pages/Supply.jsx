@@ -2,7 +2,7 @@ import {
   Add, Build, Delete, DeleteForever, Download, DownloadForOffline, Edit, Inventory2, Payment, Search,
   FileUpload, TableChart,
 } from "@mui/icons-material";
-import { fmtDate } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import {
   Alert, Autocomplete, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
   DialogTitle, FormControlLabel, IconButton, MenuItem, Snackbar, Switch, Table, TableBody,
@@ -191,8 +191,18 @@ export default function SupplyPage() {
     setImeiError("");
   };
 
+  // Always back to a single blank field — paired with resetNewProduct(),
+  // which resets productQuantity to 1 too.
   const resetImeiFields = () => {
-    setImeiFields(Array(productQuantity).fill(""));
+    setImeiFields([""]);
+  };
+
+  // Clears the "add product" form after a product is added, so the next
+  // one starts blank instead of carrying over the previous item's details.
+  // Currency is kept as-is since it follows the supply's own currency.
+  const resetNewProduct = () => {
+    setNewProduct((prev) => ({ name: "", price: 0, currency: prev.currency, color: "", storage: "", sale_price: "", condition: "I ri" }));
+    setProductQuantity(1);
   };
 
   const handleAddImei = async () => {
@@ -242,6 +252,7 @@ export default function SupplyPage() {
     setImeiError("");
     const newItems = imeis.map((imei) => ({ ...newProduct, imei, type: "Telefon" }));
     setNewSupply((prev) => ({ ...prev, products: [...prev.products, ...newItems] }));
+    resetNewProduct();
     resetImeiFields();
   };
 
@@ -249,11 +260,35 @@ export default function SupplyPage() {
     if (!newProduct.name.trim()) return;
     const newItems = Array.from({ length: productQuantity }, () => ({ ...newProduct, imei: generateIMEI(), type: "Telefon" }));
     setNewSupply((prev) => ({ ...prev, products: [...prev.products, ...newItems] }));
+    resetNewProduct();
     resetImeiFields();
   };
 
   const handleRemoveProduct = (index) => {
     setNewSupply((prev) => ({ ...prev, products: prev.products.filter((_, i) => i !== index) }));
+  };
+
+  // Staged (not-yet-submitted) rows stay editable after being added, so a
+  // typo doesn't mean deleting and re-adding the whole item.
+  const handleEditStagedProduct = (index, field, value) => {
+    setNewSupply((prev) => ({
+      ...prev,
+      products: prev.products.map((p, i) => i === index ? { ...p, [field]: value } : p),
+    }));
+  };
+
+  const handleEditStagedAccessory = (index, field, value) => {
+    setNewAccesoriesSupply((prev) => ({
+      ...prev,
+      accesories: prev.accesories.map((a, i) => i === index ? { ...a, [field]: value } : a),
+    }));
+  };
+
+  const handleEditStagedServicePart = (index, field, value) => {
+    setNewServicePartsSupply((prev) => ({
+      ...prev,
+      parts: prev.parts.map((p, i) => i === index ? { ...p, [field]: value } : p),
+    }));
   };
 
   const handleAddAccesories = () => {
@@ -266,7 +301,7 @@ export default function SupplyPage() {
       type: "Aksesor",
     }));
     setNewAccesoriesSupply((prev) => ({ ...prev, accesories: [...prev.accesories, ...newAccessories] }));
-    setNewAccessory((prev) => ({ ...prev, imei: "" }));
+    setNewAccessory((prev) => ({ name: "", price: 0, Currency: prev.Currency, color: "", storage: "", salePrice: "", imei: "" }));
     setAccessoryCount(1);
   };
 
@@ -591,7 +626,7 @@ export default function SupplyPage() {
     doc.text(`Fatura #${s.ID}`, 14, 20);
     doc.setFontSize(10); doc.setFont("helvetica", "normal");
     doc.text(`Furnitori: ${s.SupplierName || "—"}`, 14, 28);
-    doc.text(`Data: ${s.Date ? fmtDate(s.Date) : "—"}`, 14, 34);
+    doc.text(`Data: ${s.Date ? fmtDateTime(s.Date) : "—"}`, 14, 34);
     doc.text(`Monedha: ${cur}`, 14, 40);
     doc.text(`Totali: ${parseFloat(s.SupplyValue || 0).toFixed(2)} ${cur}`, 14, 46);
 
@@ -763,7 +798,7 @@ export default function SupplyPage() {
                         </Grid>
                         <Grid size={{ xs: 6, sm: 3 }}>
                           <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
-                          <Typography variant="body2">{item.supply?.Date ? fmtDate(item.supply.Date) : "—"}</Typography>
+                          <Typography variant="body2">{item.supply?.Date ? fmtDateTime(item.supply.Date) : "—"}</Typography>
                         </Grid>
                         <Grid size={{ xs: 6, sm: 3 }}>
                           <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
@@ -852,7 +887,7 @@ export default function SupplyPage() {
                     <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName}</TableCell>
                     <TableCell>{s.SupplyValue} {s.SupplyCurrency}</TableCell>
                     <TableCell sx={{ color: "text.secondary" }}>{stores.find((st) => st.StoreID === s.StoreID)?.StoreName ?? "—"}</TableCell>
-                    <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>{s.Date ? fmtDate(s.Date) : "—"}</TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>{s.Date ? fmtDateTime(s.Date) : "—"}</TableCell>
                     <TableCell>
                       <Chip label={s.SupplyStat} size="small" color={STAT_COLOR[s.SupplyStat] ?? "default"} variant="outlined" />
                     </TableCell>
@@ -898,7 +933,7 @@ export default function SupplyPage() {
       </Card>
 
       {/* Add Supply Dialog */}
-      <Dialog open={addSupplyOpen} onClose={() => { setAddSupplyOpen(false); setProductQuantity(1); setImeiFields([""]); setPaidOnCreate(false); }} fullWidth maxWidth="md">
+      <Dialog open={addSupplyOpen} onClose={() => { setAddSupplyOpen(false); setProductQuantity(1); setImeiFields([""]); setPaidOnCreate(false); }} fullWidth maxWidth="lg">
         <DialogTitle sx={{ fontWeight: 600 }}>Shto Furnizim</DialogTitle>
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
@@ -987,7 +1022,6 @@ export default function SupplyPage() {
                     value={val}
                     onChange={(e) => handleImeiFieldChange(idx, e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && idx === imeiFields.length - 1 && handleAddImei()}
-                    placeholder="p.sh. 356938035643809"
                     error={!!imeiError}
                   />
                 ))}
@@ -1024,10 +1058,32 @@ export default function SupplyPage() {
                   {newSupply.products.length} produkte të shtuara
                 </Typography>
                 {newSupply.products.map((p, i) => (
-                  <Box key={i} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 0.3 }}>
-                    <Typography variant="body2">
-                      {p.name} · <Box component="span" sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{p.imei}</Box>
-                    </Typography>
+                  <Box key={i} sx={{
+                    display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", py: 0.75,
+                    borderBottom: i < newSupply.products.length - 1 ? "1px solid" : "none", borderColor: "#bbf7d0",
+                  }}>
+                    <TextField size="small" variant="standard" label="Emri" value={p.name}
+                      onChange={(e) => handleEditStagedProduct(i, "name", e.target.value)} sx={{ flex: "1 1 130px" }} />
+                    <TextField size="small" variant="standard" label="IMEI" value={p.imei}
+                      onChange={(e) => handleEditStagedProduct(i, "imei", e.target.value)}
+                      sx={{ flex: "1 1 130px" }} InputProps={{ style: { fontFamily: "monospace", fontSize: 13 } }} />
+                    <TextField size="small" variant="standard" type="number" label="Çmimi" value={p.price}
+                      onChange={(e) => handleEditStagedProduct(i, "price", parseFloat(e.target.value))} sx={{ width: 70 }} />
+                    <TextField size="small" variant="standard" select label="Monedha" value={p.currency}
+                      onChange={(e) => handleEditStagedProduct(i, "currency", e.target.value)} sx={{ width: 65 }}>
+                      {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                    </TextField>
+                    <TextField size="small" variant="standard" type="number" label="Çmimi shitjes" value={p.sale_price}
+                      onChange={(e) => handleEditStagedProduct(i, "sale_price", parseFloat(e.target.value))} sx={{ width: 90 }} />
+                    <TextField size="small" variant="standard" label="Ngjyra" value={p.color}
+                      onChange={(e) => handleEditStagedProduct(i, "color", e.target.value)} sx={{ flex: "1 1 90px" }} />
+                    <TextField size="small" variant="standard" label="Memoria" value={p.storage}
+                      onChange={(e) => handleEditStagedProduct(i, "storage", e.target.value)} sx={{ flex: "1 1 90px" }} />
+                    <TextField size="small" variant="standard" select label="Gjendja" value={p.condition}
+                      onChange={(e) => handleEditStagedProduct(i, "condition", e.target.value)} sx={{ width: 100 }}>
+                      <MenuItem value="I ri">I ri</MenuItem>
+                      <MenuItem value="I përdorur">I përdorur</MenuItem>
+                    </TextField>
                     <IconButton size="small" color="error" onClick={() => handleRemoveProduct(i)}><Delete fontSize="small" /></IconButton>
                   </Box>
                 ))}
@@ -1049,7 +1105,7 @@ export default function SupplyPage() {
       </Dialog>
 
       {/* Add Accessories Dialog */}
-      <Dialog open={addAccessoriesOpen} onClose={() => { setAddAccessoriesOpen(false); setAccessoryCount(1); }} fullWidth maxWidth="md">
+      <Dialog open={addAccessoriesOpen} onClose={() => { setAddAccessoriesOpen(false); setAccessoryCount(1); }} fullWidth maxWidth="lg">
         <DialogTitle sx={{ fontWeight: 600 }}>Shto Furnizim Aksesorësh</DialogTitle>
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
@@ -1133,16 +1189,30 @@ export default function SupplyPage() {
                   {newAccesoriesSupply.accesories.length} aksesorë të shtuar
                 </Typography>
                 {newAccesoriesSupply.accesories.map((acc, i) => (
-                  <Box key={i} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 0.3 }}>
-                    <Typography variant="body2">
-                      {acc.name} · <Box component="span" sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{acc.imei}</Box>
-                    </Typography>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <Typography variant="body2" color="text.secondary">{acc.price} {acc.Currency}</Typography>
-                      <IconButton size="small" color="error" onClick={() => setNewAccesoriesSupply((prev) => ({ ...prev, accesories: prev.accesories.filter((_, idx) => idx !== i) }))}>
-                        <Delete fontSize="small" />
-                      </IconButton>
-                    </Box>
+                  <Box key={i} sx={{
+                    display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", py: 0.75,
+                    borderBottom: i < newAccesoriesSupply.accesories.length - 1 ? "1px solid" : "none", borderColor: "#bbf7d0",
+                  }}>
+                    <TextField size="small" variant="standard" label="Emri" value={acc.name}
+                      onChange={(e) => handleEditStagedAccessory(i, "name", e.target.value)} sx={{ flex: "1 1 130px" }} />
+                    <TextField size="small" variant="standard" label="IMEI / Serial" value={acc.imei}
+                      onChange={(e) => handleEditStagedAccessory(i, "imei", e.target.value)}
+                      sx={{ flex: "1 1 130px" }} InputProps={{ style: { fontFamily: "monospace", fontSize: 13 } }} />
+                    <TextField size="small" variant="standard" type="number" label="Çmimi" value={acc.price}
+                      onChange={(e) => handleEditStagedAccessory(i, "price", parseFloat(e.target.value))} sx={{ width: 70 }} />
+                    <TextField size="small" variant="standard" select label="Monedha" value={acc.Currency}
+                      onChange={(e) => handleEditStagedAccessory(i, "Currency", e.target.value)} sx={{ width: 65 }}>
+                      {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                    </TextField>
+                    <TextField size="small" variant="standard" type="number" label="Çmimi shitjes" value={acc.salePrice}
+                      onChange={(e) => handleEditStagedAccessory(i, "salePrice", e.target.value)} sx={{ width: 90 }} />
+                    <TextField size="small" variant="standard" label="Ngjyra" value={acc.color}
+                      onChange={(e) => handleEditStagedAccessory(i, "color", e.target.value)} sx={{ flex: "1 1 90px" }} />
+                    <TextField size="small" variant="standard" label="Specifikimet" value={acc.storage}
+                      onChange={(e) => handleEditStagedAccessory(i, "storage", e.target.value)} sx={{ flex: "1 1 90px" }} />
+                    <IconButton size="small" color="error" onClick={() => setNewAccesoriesSupply((prev) => ({ ...prev, accesories: prev.accesories.filter((_, idx) => idx !== i) }))}>
+                      <Delete fontSize="small" />
+                    </IconButton>
                   </Box>
                 ))}
               </Box>
@@ -1158,7 +1228,7 @@ export default function SupplyPage() {
       </Dialog>
 
       {/* Add Service Parts Dialog */}
-      <Dialog open={addServicePartsOpen} onClose={() => { setAddServicePartsOpen(false); setServicePartCount(1); }} fullWidth maxWidth="md">
+      <Dialog open={addServicePartsOpen} onClose={() => { setAddServicePartsOpen(false); setServicePartCount(1); }} fullWidth maxWidth="lg">
         <DialogTitle sx={{ fontWeight: 600 }}>Shto Furnizim Pjesësh Shërbimi</DialogTitle>
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
@@ -1221,15 +1291,22 @@ export default function SupplyPage() {
                   {newServicePartsSupply.parts.length} pjesë të shtuara
                 </Typography>
                 {newServicePartsSupply.parts.map((p, i) => (
-                  <Box key={i} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", py: 0.3 }}>
-                    <Typography variant="body2">{p.name}</Typography>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <Typography variant="body2" color="text.secondary">{p.price} {p.currency}</Typography>
-                      <IconButton size="small" color="error"
-                        onClick={() => setNewServicePartsSupply((prev) => ({ ...prev, parts: prev.parts.filter((_, idx) => idx !== i) }))}>
-                        <Delete fontSize="small" />
-                      </IconButton>
-                    </Box>
+                  <Box key={i} sx={{
+                    display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", py: 0.75,
+                    borderBottom: i < newServicePartsSupply.parts.length - 1 ? "1px solid" : "none", borderColor: "#fed7aa",
+                  }}>
+                    <TextField size="small" variant="standard" label="Emri" value={p.name}
+                      onChange={(e) => handleEditStagedServicePart(i, "name", e.target.value)} sx={{ flex: "1 1 160px" }} />
+                    <TextField size="small" variant="standard" type="number" label="Çmimi" value={p.price}
+                      onChange={(e) => handleEditStagedServicePart(i, "price", parseFloat(e.target.value))} sx={{ width: 80 }} />
+                    <TextField size="small" variant="standard" select label="Monedha" value={p.currency}
+                      onChange={(e) => handleEditStagedServicePart(i, "currency", e.target.value)} sx={{ width: 65 }}>
+                      {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                    </TextField>
+                    <IconButton size="small" color="error"
+                      onClick={() => setNewServicePartsSupply((prev) => ({ ...prev, parts: prev.parts.filter((_, idx) => idx !== i) }))}>
+                      <Delete fontSize="small" />
+                    </IconButton>
                   </Box>
                 ))}
               </Box>
@@ -1264,7 +1341,7 @@ export default function SupplyPage() {
                   <Box sx={{ p: 1.5, bgcolor: "action.hover", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
                     <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
                     <Typography fontWeight={600} fontSize={14}>
-                      {selectedSupplier.Date ? fmtDate(selectedSupplier.Date) : "—"}
+                      {selectedSupplier.Date ? fmtDateTime(selectedSupplier.Date) : "—"}
                     </Typography>
                   </Box>
                 </Grid>
@@ -1330,7 +1407,7 @@ export default function SupplyPage() {
       <Dialog
         open={supplierProductsModalOpen}
         onClose={() => { if (!savingEdits) { setSupplierProductsModalOpen(false); setProductsEditMode(false); } }}
-        maxWidth="md" fullWidth
+        maxWidth="lg" fullWidth
       >
         <DialogTitle sx={{ fontWeight: 700, pb: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
           Furnizim #{selectedSupply?.ID}
@@ -1372,7 +1449,7 @@ export default function SupplyPage() {
                           onChange={(e) => setEditHeaderForm({ ...editHeaderForm, Date: e.target.value })}
                         />
                       ) : (
-                        <Typography fontWeight={700} fontSize={14}>{fmtDate(selectedSupply.Date)}</Typography>
+                        <Typography fontWeight={700} fontSize={14}>{fmtDateTime(selectedSupply.Date)}</Typography>
                       )}
                     </CardContent>
                   </Card>
