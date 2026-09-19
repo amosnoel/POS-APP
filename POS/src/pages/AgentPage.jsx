@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Box, Card, CardContent, Typography, Button, Chip, CircularProgress } from "@mui/material";
-import { fmtDate, fmtTime } from "../lib/date";
+import { fmtDateTime, fmtTime } from "../lib/date";
 import { ShoppingCart, Inventory2Outlined, LockOpen, Lock, Add } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { getOpenStoreTurn, getOrders, getProducts } from "../services/api";
@@ -137,7 +137,7 @@ export default function AgentHome() {
               <Box>
                 <Typography fontWeight={500} fontSize={14}>{order.ClientName}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  #{order.ID} · {fmtDate(order.OrderDate)}
+                  #{order.ID} · {fmtDateTime(order.OrderDate)}
                 </Typography>
               </Box>
               <Box sx={{ textAlign: "right" }}>

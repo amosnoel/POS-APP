@@ -8,7 +8,7 @@ import {
 import { ChangeCircle, Download, MoveDown, PictureAsPdf, Search } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { fmtDate } from "../lib/date";
+import { fmtDate, fmtDateTime } from "../lib/date";
 import { getProducts, getChainProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels, getUsers, transferProduct } from "../services/api";
 import PageHeader from "../components/PageHeader";
 import { matchesSearch, matchesAny } from "../utils/search";
@@ -160,7 +160,7 @@ export default function ProductsPage() {
     doc.setFontSize(16); doc.setFont("helvetica", "bold");
     doc.text("Stoku — Telefona", 14, 18);
     doc.setFontSize(10); doc.setFont("helvetica", "normal");
-    doc.text(`Data: ${fmtDate(new Date().toISOString())}   Gjithsej: ${phoneCount} telefona`, 14, 26);
+    doc.text(`Data: ${fmtDateTime(new Date().toISOString())}   Gjithsej: ${phoneCount} telefona`, 14, 26);
     autoTable(doc, {
       startY: 32,
       head: [["Modeli", "Kapaciteti", "Sasia", "Gjendja"]],
@@ -178,7 +178,7 @@ export default function ProductsPage() {
     doc.setFontSize(16); doc.setFont("helvetica", "bold");
     doc.text("Stoku — Aksesorë", 14, 18);
     doc.setFontSize(10); doc.setFont("helvetica", "normal");
-    doc.text(`Data: ${fmtDate(new Date().toISOString())}   Gjithsej: ${accCount} aksesorë`, 14, 26);
+    doc.text(`Data: ${fmtDateTime(new Date().toISOString())}   Gjithsej: ${accCount} aksesorë`, 14, 26);
     autoTable(doc, {
       startY: 32,
       head: [["Emri", "Sasia", "Gjendja"]],
@@ -199,7 +199,7 @@ export default function ProductsPage() {
     doc.setFontSize(16); doc.setFont("helvetica", "bold");
     doc.text(`Inventari i Telefonave — ${store.StoreName}`, 14, 18);
     doc.setFontSize(10); doc.setFont("helvetica", "normal");
-    doc.text(`Data: ${fmtDate(new Date().toISOString())}   Gjithsej: ${list.length} telefona`, 14, 26);
+    doc.text(`Data: ${fmtDateTime(new Date().toISOString())}   Gjithsej: ${list.length} telefona`, 14, 26);
     autoTable(doc, {
       startY: 32,
       head: [["Nr", "Emri", "IMEI", isAdmin ? "Çmimi Blerjes" : "Çmimi Shitjes", "Ngjyra", "Memoria", "Gjendja", "Furnitori"]],

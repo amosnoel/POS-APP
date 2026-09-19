@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { fmtDate } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import {
   Box, Card, CardContent, Grid, Typography, Button, Dialog, DialogTitle,
   DialogContent, DialogActions, TextField, MenuItem, Table, TableHead,
@@ -180,7 +180,7 @@ export default function ExpensesPage() {
                       <TableCell>{exp.stores?.StoreName ?? "—"}</TableCell>
                       <TableCell sx={{ color: "text.secondary" }}>{exp.users?.Name ?? "—"}</TableCell>
                       <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                        {fmtDate(exp.Date)}
+                        {fmtDateTime(exp.Date)}
                       </TableCell>
                     </TableRow>
                   ))}

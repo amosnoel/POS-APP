@@ -3,7 +3,7 @@ import {
   InputAdornment, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
-import { fmtDate, fmtDateTime } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import { Refresh, Search, CheckCircle, Cancel } from "@mui/icons-material";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
@@ -117,7 +117,7 @@ function ImeiResult({ result }) {
               <Box key={i} sx={{ mt: 1, p: 1.5, bgcolor: "action.hover", borderRadius: 1 }}>
                 <Typography fontWeight={600}>{sp.Name} · {sp.Color} · {sp.Storage}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  IMEI: {sp.IMEI || "—"} · Furnitor: {sp.supply?.SupplierName || "—"} · Data: {sp.supply?.Date ? fmtDate(sp.supply.Date) : "—"} · Dyqani: {sp.stores?.StoreName || "—"}
+                  IMEI: {sp.IMEI || "—"} · Furnitor: {sp.supply?.SupplierName || "—"} · Data: {sp.supply?.Date ? fmtDateTime(sp.supply.Date) : "—"} · Dyqani: {sp.stores?.StoreName || "—"}
                 </Typography>
               </Box>
             ))}
@@ -146,7 +146,7 @@ function ImeiResult({ result }) {
                     )}
                   </Box>
                   <Typography variant="caption" color="text.secondary">
-                    {order ? `Klient: ${order.ClientName} · Data: ${fmtDate(order.OrderDate)} · Çmimi: ${parseFloat(item.Price || 0).toFixed(2)} ${order.Currency} · Dyqani: ${order.stores?.StoreName || "—"}` : `Çmimi: ${parseFloat(item.Price || 0).toFixed(2)}`}
+                    {order ? `Klient: ${order.ClientName} · Data: ${fmtDateTime(order.OrderDate)} · Çmimi: ${parseFloat(item.Price || 0).toFixed(2)} ${order.Currency} · Dyqani: ${order.stores?.StoreName || "—"}` : `Çmimi: ${parseFloat(item.Price || 0).toFixed(2)}`}
                   </Typography>
                 </Box>
               );

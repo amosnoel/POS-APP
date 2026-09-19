@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { fmtDate, fmtDateTime } from "../../lib/date";
+import { fmtDateTime } from "../../lib/date";
 import {
   Box, Card, CardContent, Chip, CircularProgress, Divider,
   Dialog, DialogActions, DialogContent, DialogTitle,
@@ -110,7 +110,7 @@ export default function OrderDetail() {
     doc.setFont("helvetica", "normal");
     doc.text("Data e faturës: ", 10, 52);
     doc.setFont("helvetica", "bold");
-    doc.text(fmtDate(order.OrderDate), 45, 52);
+    doc.text(fmtDateTime(order.OrderDate), 45, 52);
     doc.setFont("helvetica", "normal");
     doc.text("Numri i faturës: ", 10, 59);
     doc.setFont("helvetica", "bold");
@@ -325,7 +325,7 @@ export default function OrderDetail() {
           <Card>
             <CardContent sx={{ p: 2 }}>
               <Typography variant="caption" color="text.secondary" display="block">Data</Typography>
-              <Typography fontWeight={700}>{fmtDate(order.OrderDate)}</Typography>
+              <Typography fontWeight={700}>{fmtDateTime(order.OrderDate)}</Typography>
             </CardContent>
           </Card>
         </Grid>

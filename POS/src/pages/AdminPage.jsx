@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { fmtDate, fmtDateTime } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import {
   Box, Card, CardContent, Typography, CircularProgress,
   Table, TableHead, TableRow, TableCell, TableBody, TableContainer,

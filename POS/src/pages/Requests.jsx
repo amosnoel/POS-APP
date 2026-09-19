@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { fmtDate } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import {
   Table, TableHead, TableRow, TableCell, TableBody,
   TableContainer, CircularProgress, Button, Snackbar, Alert,
@@ -171,7 +171,7 @@ export default function Requests() {
                         />
                       </TableCell>
                       <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                        {req.RequestDate ? fmtDate(req.RequestDate) : "—"}
+                        {req.RequestDate ? fmtDateTime(req.RequestDate) : "—"}
                       </TableCell>
                       {isAdmin && (
                         <TableCell align="right">

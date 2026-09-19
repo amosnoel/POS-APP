@@ -6,7 +6,7 @@ import {
   TableContainer, TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
 import { Add, Delete, Build, Edit } from "@mui/icons-material";
-import { fmtDate } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import {
   getClientServiceOrders, createClientServiceOrder,
   updateClientServiceStatus, updateClientServiceOrder, payClientServiceOrder,
@@ -297,7 +297,7 @@ export default function ClientServicePage() {
                         <Chip label={meta.label} size="small" color={meta.color} variant="outlined" />
                       </TableCell>
                       <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                        {o.CreatedAt ? fmtDate(o.CreatedAt) : "—"}
+                        {o.CreatedAt ? fmtDateTime(o.CreatedAt) : "—"}
                       </TableCell>
                       <TableCell>
                         <Box sx={{ display: "flex", gap: 0.5, justifyContent: "flex-end" }}>

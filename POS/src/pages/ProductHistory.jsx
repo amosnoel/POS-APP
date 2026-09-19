@@ -7,7 +7,7 @@ import {
   CheckCircle, Cancel, Search, Inventory2Outlined, LocalMall,
   MiscellaneousServices, LocalShipping, Build,
 } from "@mui/icons-material";
-import { fmtDate } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import { getImeiHistory } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
@@ -130,7 +130,7 @@ export default function ProductHistoryPage() {
                 <Row key={sp.ID}>
                   <Typography fontWeight={600} fontSize={14}>{sp.Name} · {sp.Color} · {sp.Storage}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    IMEI: {sp.IMEI || "—"} · Furnitor: {sp.supply?.SupplierName || "—"} · Data: {sp.supply?.Date ? fmtDate(sp.supply.Date) : "—"} · Dyqani: {sp.stores?.StoreName || "—"}
+                    IMEI: {sp.IMEI || "—"} · Furnitor: {sp.supply?.SupplierName || "—"} · Data: {sp.supply?.Date ? fmtDateTime(sp.supply.Date) : "—"} · Dyqani: {sp.stores?.StoreName || "—"}
                   </Typography>
                 </Row>
               ))}
@@ -154,7 +154,7 @@ export default function ProductHistoryPage() {
                     )}
                   </Box>
                   <Typography variant="caption" color="text.secondary">
-                    Klient: {item.orders?.ClientName || "—"} · Data: {item.orders?.OrderDate ? fmtDate(item.orders.OrderDate) : "—"} ·{" "}
+                    Klient: {item.orders?.ClientName || "—"} · Data: {item.orders?.OrderDate ? fmtDateTime(item.orders.OrderDate) : "—"} ·{" "}
                     Çmimi: {parseFloat(item.Price || 0).toFixed(2)} {item.orders?.Currency || ""} · Dyqani: {item.orders?.stores?.StoreName || "—"}
                   </Typography>
                 </Row>
@@ -172,8 +172,8 @@ export default function ProductHistoryPage() {
                     <Chip label={SERVICE_STATUS_LABEL[s.Status] || s.Status} size="small" color={s.Status === "at_service" ? "warning" : "default"} variant="outlined" />
                   </Box>
                   <Typography variant="caption" color="text.secondary">
-                    IMEI: {s.IMEI || "—"} · Arsyeja: {s.Reason || "—"} · Dërguar: {s.SentDate ? fmtDate(s.SentDate) : "—"}
-                    {s.ReturnDate ? ` · Kthyer: ${fmtDate(s.ReturnDate)}` : ""} · Dyqani: {s.stores?.StoreName || "—"}
+                    IMEI: {s.IMEI || "—"} · Arsyeja: {s.Reason || "—"} · Dërguar: {s.SentDate ? fmtDateTime(s.SentDate) : "—"}
+                    {s.ReturnDate ? ` · Kthyer: ${fmtDateTime(s.ReturnDate)}` : ""} · Dyqani: {s.stores?.StoreName || "—"}
                   </Typography>
                 </Row>
               ))}
@@ -190,7 +190,7 @@ export default function ProductHistoryPage() {
                     <Chip label={s.Status} size="small" color={CLIENT_SERVICE_STATUS_COLOR[s.Status] || "default"} variant="outlined" />
                   </Box>
                   <Typography variant="caption" color="text.secondary">
-                    IMEI: {s.IMEI || "—"} · Problemi: {s.Problem || "—"} · Data: {s.CreatedAt ? fmtDate(s.CreatedAt) : "—"} · Dyqani: {s.stores?.StoreName || "—"}
+                    IMEI: {s.IMEI || "—"} · Problemi: {s.Problem || "—"} · Data: {s.CreatedAt ? fmtDateTime(s.CreatedAt) : "—"} · Dyqani: {s.stores?.StoreName || "—"}
                   </Typography>
                 </Row>
               ))}

@@ -13,7 +13,7 @@ import {
   getSupplierSupplyRecords, paySupplyAmount,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
-import { fmtDate } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import PageHeader from "../components/PageHeader";
 
 const fmt = (n) => Number(n ?? 0).toFixed(2);
@@ -336,7 +336,7 @@ export default function SuppliersPage() {
                 <TableBody>
                   {supplierRecords.map((r) => (
                     <TableRow key={r.ID}>
-                      <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtDate(r.Date)}</TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtDateTime(r.Date)}</TableCell>
                       <TableCell>{r.stores?.StoreName ?? r.StoreID}</TableCell>
                       <TableCell align="right">{fmt(r.SupplyValue)}</TableCell>
                       <TableCell align="right">{fmt(r.AmountPaid)}</TableCell>

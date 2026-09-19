@@ -1,5 +1,5 @@
 import { Add, Delete, Search } from "@mui/icons-material";
-import { fmtDate } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import {
   Alert, Box, Button, Card, CardContent, Dialog, DialogActions,
   DialogContent, DialogTitle, IconButton, Snackbar, Table, TableBody,
@@ -98,7 +98,7 @@ export default function CustomersPage() {
                     <TableCell sx={{ color: "text.secondary" }}>{c.Phone || "—"}</TableCell>
                     <TableCell sx={{ color: "text.secondary" }}>{c.Email || "—"}</TableCell>
                     <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                      {c.CreatedAt ? fmtDate(c.CreatedAt) : "—"}
+                      {c.CreatedAt ? fmtDateTime(c.CreatedAt) : "—"}
                     </TableCell>
                     {isAdmin && (
                       <TableCell>

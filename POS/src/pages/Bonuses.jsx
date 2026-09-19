@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fmtDate } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import {
   Box, Card, CardContent, Chip, CircularProgress, MenuItem,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -273,7 +273,7 @@ export default function BonusesPage() {
                     return (
                       <TableRow key={b.ID}>
                         <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                          {b.CreatedAt ? fmtDate(b.CreatedAt) : "—"}
+                          {b.CreatedAt ? fmtDateTime(b.CreatedAt) : "—"}
                         </TableCell>
                         <TableCell sx={{ color: "text.secondary" }}>#{b.OrderID}</TableCell>
                         {isAdmin && <TableCell sx={{ fontWeight: 500 }}>{agentName}</TableCell>}

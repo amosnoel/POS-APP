@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fmtDate, fmtDateTime } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import {
   Box, Card, CardContent, Chip, CircularProgress, Dialog, DialogContent,
   DialogTitle, Divider, IconButton, MenuItem, Table, TableBody, TableCell,
@@ -317,7 +317,7 @@ export default function ReturnsPage() {
                         sx={{ cursor: "pointer", "&:hover": { bgcolor: "action.hover" } }}
                       >
                         <TableCell sx={{ color: "text.secondary", fontSize: 13 }}>
-                          {r.CreatedAt ? fmtDate(r.CreatedAt) : "—"}
+                          {r.CreatedAt ? fmtDateTime(r.CreatedAt) : "—"}
                         </TableCell>
                         <TableCell sx={{ color: "text.secondary" }}>
                           {r.OrderID ? `#${r.OrderID}` : "—"}

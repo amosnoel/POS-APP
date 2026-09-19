@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { fmtDate } from "../lib/date";
+import { fmtDateTime } from "../lib/date";
 import {
   Box, Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText,
   Typography, Avatar, Button, Dialog, DialogTitle, DialogActions,
@@ -160,7 +160,7 @@ function IMEISearchDialog({ open, onClose }) {
                     <Typography fontWeight={600} fontSize={13}>{item.Name} {item.Storage} {item.Color}</Typography>
                     <Typography variant="caption" color="text.secondary">
                       Porosi #{item.orders?.ID} · {item.orders?.ClientName} ·{" "}
-                      {item.orders?.OrderDate ? fmtDate(item.orders.OrderDate) : ""}
+                      {item.orders?.OrderDate ? fmtDateTime(item.orders.OrderDate) : ""}
                     </Typography>
                     <Box mt={0.3}>
                       <Chip
@@ -203,7 +203,7 @@ function IMEISearchDialog({ open, onClose }) {
                     <Typography fontWeight={600} fontSize={13}>{sp.Name} {sp.Storage} {sp.Color}</Typography>
                     <Typography variant="caption" color="text.secondary">
                       Furnizues: {sp.supply?.SupplierName} ·{" "}
-                      {sp.supply?.Date ? fmtDate(sp.supply.Date) : ""}
+                      {sp.supply?.Date ? fmtDateTime(sp.supply.Date) : ""}
                     </Typography>
                   </Box>
                 ))}

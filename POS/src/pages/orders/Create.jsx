@@ -1,7 +1,7 @@
 import {
   Add, Clear, Dangerous, Delete, PersonAdd, PhoneIphone, Print, Save, Tune,
 } from "@mui/icons-material";
-import { fmtDate, fmtDateTime } from "../../lib/date";
+import { fmtDateTime } from "../../lib/date";
 import {
   Autocomplete,
   Box, Button, Chip, Dialog, DialogContent, DialogTitle, Grid,
@@ -283,7 +283,7 @@ export default function CreateOrder() {
     doc.setFont("helvetica", "normal");
     doc.text("Data e faturës: ", 10, 52);
     doc.setFont("helvetica", "bold");
-    doc.text(fmtDate(new Date().toISOString()), 45, 52);
+    doc.text(fmtDateTime(new Date().toISOString()), 45, 52);
     doc.setFont("helvetica", "normal");
     doc.text("Numri i faturës: ", 10, 59);
     doc.setFont("helvetica", "bold");
