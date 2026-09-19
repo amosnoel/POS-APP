@@ -1389,7 +1389,12 @@ export default function SupplyPage() {
                   <Card variant="outlined">
                     <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
                       <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
-                      <Chip label={selectedSupply.SupplyStat} size="small" color={STAT_COLOR[selectedSupply.SupplyStat] ?? "default"} variant="outlined" />
+                      {(() => {
+                        const liveStat = productsEditMode
+                          ? (Math.max(0, (parseFloat(editHeaderForm.SupplyValue) || 0) - (parseFloat(selectedSupply.AmountPaid) || 0)) <= 0 ? "Paid" : "unpaid")
+                          : selectedSupply.SupplyStat;
+                        return <Chip label={liveStat} size="small" color={STAT_COLOR[liveStat] ?? "default"} variant="outlined" />;
+                      })()}
                     </CardContent>
                   </Card>
                 </Grid>
@@ -1421,13 +1426,26 @@ export default function SupplyPage() {
                     <Box>
                       <Typography variant="caption" color="text.secondary" display="block">Paguar</Typography>
                       <Typography fontWeight={700} fontSize={17} color="success.main">{parseFloat(selectedSupply.AmountPaid || 0).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
+                      {productsEditMode && (
+                        <Typography variant="caption" color="text.secondary" display="block">Nuk ndryshon</Typography>
+                      )}
                     </Box>
-                    {parseFloat(selectedSupply.AmountDue || 0) > 0 && (
-                      <Box>
-                        <Typography variant="caption" color="text.secondary" display="block">Mbetur</Typography>
-                        <Typography fontWeight={700} fontSize={17} color="warning.main">{parseFloat(selectedSupply.AmountDue).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
-                      </Box>
-                    )}
+                    {(() => {
+                      const amountPaid = parseFloat(selectedSupply.AmountPaid || 0);
+                      const amountDue = productsEditMode
+                        ? Math.max(0, (parseFloat(editHeaderForm.SupplyValue) || 0) - amountPaid)
+                        : parseFloat(selectedSupply.AmountDue || 0);
+                      if (amountDue <= 0) return null;
+                      return (
+                        <Box>
+                          <Typography variant="caption" color="text.secondary" display="block">Mbetur</Typography>
+                          <Typography fontWeight={700} fontSize={17} color="warning.main">{amountDue.toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
+                          {productsEditMode && (
+                            <Typography variant="caption" color="text.secondary" display="block">Rillogaritet nga totali</Typography>
+                          )}
+                        </Box>
+                      );
+                    })()}
                   </Box>
                   {productsEditMode && (
                     <Typography variant="caption" color="text.secondary" display="block" mt={1}>
