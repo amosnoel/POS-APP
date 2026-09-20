@@ -1386,11 +1386,17 @@ export default function SupplyPage() {
                 type="number"
                 fullWidth
                 value={paymentAmount}
-                onChange={(e) => setPaymentAmount(Number(e.target.value))}
-                inputProps={{ min: 0, step: "0.01" }}
+                onChange={(e) => {
+                  // Can't pay more than what's still due — that's what would
+                  // push total paid past the supply's total.
+                  const due = Number(selectedSupplier.AmountDue) || 0;
+                  const val = Number(e.target.value);
+                  setPaymentAmount(val > due ? due : val);
+                }}
+                inputProps={{ min: 0, max: Number(selectedSupplier.AmountDue) || 0, step: "0.01" }}
                 helperText={paymentAmount > 0 && selectedSupplier.AmountDue
                   ? `Mbetet pas pagesës: ${(selectedSupplier.AmountDue - paymentAmount).toFixed(2)} ${selectedSupplier.SupplyCurrency}`
-                  : " "}
+                  : `Maksimumi: ${selectedSupplier.AmountDue} ${selectedSupplier.SupplyCurrency}`}
               />
             </Box>
           )}
