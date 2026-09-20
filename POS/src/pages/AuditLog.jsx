@@ -28,6 +28,8 @@ const ACTION_LABEL = {
   set_schedule_override:  "Ditë orari e ndryshuar",
   create_schedule_request: "Kërkesë orari e re",
   review_schedule_request: "Kërkesë orari e shqyrtuar",
+  accept_online_order:    "Porosi online e pranuar",
+  reject_online_order:    "Porosi online e refuzuar",
 };
 
 const ACTION_COLOR = {
@@ -48,6 +50,8 @@ const ACTION_COLOR = {
   set_schedule_override:  "info",
   create_schedule_request: "warning",
   review_schedule_request: "success",
+  accept_online_order:    "success",
+  reject_online_order:    "error",
 };
 
 function formatDetails(details) {

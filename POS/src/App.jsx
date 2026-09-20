@@ -32,6 +32,7 @@ import SuperAdminPage from "./pages/SuperAdminPage";
 import SuppliersPage from "./pages/Suppliers";
 import ProductHistoryPage from "./pages/ProductHistory";
 import SchedulePage from "./pages/Schedule";
+import OnlineOrdersPage from "./pages/OnlineOrders";
 
 export const ColorModeContext = createContext({ toggleColorMode: () => {} });
 
@@ -281,6 +282,7 @@ function App() {
             <Route path="/returns" element={<ProtectedRoute><ReturnsPage /></ProtectedRoute>} />
             <Route path="/suppliers" element={<AdminRoute><SuppliersPage /></AdminRoute>} />
             <Route path="/schedule" element={<ProtectedRoute><SchedulePage /></ProtectedRoute>} />
+            <Route path="/online-orders" element={<ProtectedRoute><OnlineOrdersPage /></ProtectedRoute>} />
             <Route path="/superadmin" element={<SuperAdminRoute><SuperAdminPage /></SuperAdminRoute>} />
           </Routes>
         </Layout>

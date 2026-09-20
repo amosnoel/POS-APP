@@ -12,7 +12,7 @@ import {
   Logout, Menu as MenuIcon, Receipt, Build, NotificationsActive, NotificationsOff,
   DarkMode, LightMode, Search, Inventory2Outlined, LocalMall, MiscellaneousServices,
   BarChart, History, EmojiEvents, Description, Undo, AccountTree, Handshake,
-  ManageSearch, CalendarMonth,
+  ManageSearch, CalendarMonth, Public,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAdminNotifications } from "../hooks/useAdminNotifications";
@@ -24,6 +24,7 @@ const SIDEBAR_WIDTH = 248;
 const NAV_ITEMS = [
   { label: "Dashboard", path: "/", icon: <Dashboard fontSize="small" /> },
   { label: "Shitjet", path: "/orders", icon: <ShoppingCart fontSize="small" /> },
+  { label: "Porositë Online", path: "/online-orders", icon: <Public fontSize="small" /> },
   { label: "Furnizim", path: "/supply", icon: <LocalShipping fontSize="small" /> },
   { label: "Produktet", path: "/products", icon: <Inventory2 fontSize="small" /> },
   { label: "Historiku i Produktit", path: "/product-history", icon: <ManageSearch fontSize="small" /> },

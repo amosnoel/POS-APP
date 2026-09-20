@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
         included_segments: ["All"],
         headings: { en: payload.title || "Kërkesë e re!" },
         contents: { en: payload.body || "Një kërkesë pret aprovimin tuaj." },
-        url: "/requests",
+        url: payload.url || "/requests",
       }),
     });
 

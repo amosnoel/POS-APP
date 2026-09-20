@@ -2053,3 +2053,51 @@ export async function reviewScheduleRequest(requestId, decision) {
   logAudit("review_schedule_request", "schedule_requests", requestId, { decision, userId: request.UserID, date: request.Date });
   return updated;
 }
+
+// ─── ONLINE ORDERS ──────────────────────────────────────────────────────────
+// Orders submitted from the public website land in online_orders (inserted
+// server-side by the website, not by this app) and stay separate from real
+// stock-deducting orders until a staff member reviews and accepts one.
+
+export async function getOnlineOrders() {
+  return throwOnError(
+    await supabase.from("online_orders").select("*").order('"CreatedAt"', { ascending: false })
+  );
+}
+
+export async function getPendingOnlineOrdersCount() {
+  const { count, error } = await supabase
+    .from("online_orders")
+    .select("*", { count: "exact", head: true })
+    .eq('"Status"', "pending");
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+export async function acceptOnlineOrder(id, note) {
+  const userId = parseInt(localStorage.getItem("ID")) || null;
+  const record = throwOnError(
+    await supabase.from("online_orders").update({
+      Status:      "accepted",
+      AcceptedBy:  userId,
+      AcceptedAt:  new Date().toISOString(),
+      Notes:       note || null,
+    }).eq('"ID"', id).select().single()
+  );
+  logAudit("accept_online_order", "online_orders", id, { customer: record.CustomerName });
+  return record;
+}
+
+export async function rejectOnlineOrder(id, note) {
+  const userId = parseInt(localStorage.getItem("ID")) || null;
+  const record = throwOnError(
+    await supabase.from("online_orders").update({
+      Status:      "rejected",
+      AcceptedBy:  userId,
+      AcceptedAt:  new Date().toISOString(),
+      Notes:       note || null,
+    }).eq('"ID"', id).select().single()
+  );
+  logAudit("reject_online_order", "online_orders", id, { customer: record.CustomerName, note });
+  return record;
+}
