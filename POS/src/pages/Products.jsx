@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo } from "react";
+import { Fragment, useState, useEffect, useMemo } from "react";
 import {
   Table, TableHead, TableRow, TableCell, TableBody, Typography,
   TableContainer, CircularProgress, Button, Dialog, DialogTitle,
   DialogContent, DialogActions, MenuItem,
   Box, Card, CardContent, Chip, Snackbar, Alert, TextField, InputAdornment, List,
 } from "@mui/material";
-import { ChangeCircle, Download, MoveDown, PictureAsPdf, Search } from "@mui/icons-material";
+import { ChangeCircle, Download, MoveDown, PictureAsPdf, Search, Sort } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { fmtDate, fmtDateTime } from "../lib/date";
@@ -32,6 +32,7 @@ export default function ProductsPage() {
   const [dialogSearch, setDialogSearch] = useState("");
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [transferDialog, setTransferDialog] = useState({ open: false, product: null, targetStoreId: "", submitting: false });
+  const [groupByModel, setGroupByModel] = useState(false);
 
   // Filters
   const [brandFilter, setBrandFilter] = useState("");
@@ -259,6 +260,13 @@ export default function ProductsPage() {
         <Button variant="outlined" color="success" startIcon={<PictureAsPdf />} onClick={handleDownloadAccPdf}>
           PDF Aksesorë
         </Button>
+        <Button
+          variant={groupByModel ? "contained" : "outlined"}
+          startIcon={<Sort />}
+          onClick={() => setGroupByModel((v) => !v)}
+        >
+          Grupo sipas Modelit
+        </Button>
       </PageHeader>
 
       {/* Filter bar */}
@@ -306,6 +314,14 @@ export default function ProductsPage() {
       ) : (
         visibleStores.map((store) => {
           const filtered = applyFilters(products.filter((p) => p.StoreID === store.StoreID));
+          // Cluster identical models together — "17 Pro Max" all in a row,
+          // then "17 Pro", etc. — instead of whatever order they were added.
+          const rows = groupByModel
+            ? [...filtered].sort((a, b) =>
+                (a.Name || "").localeCompare(b.Name || "") || (a.Storage || "").localeCompare(b.Storage || "")
+              )
+            : filtered;
+          let lastModel = null;
           return (
             <Box key={store.StoreID} sx={{ mb: 3 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5, flexWrap: "wrap" }}>
@@ -341,8 +357,22 @@ export default function ProductsPage() {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {filtered.map((product) => (
-                          <TableRow key={product.ID}>
+                        {rows.map((product) => {
+                          const showGroupHeader = groupByModel && product.Name !== lastModel;
+                          if (showGroupHeader) lastModel = product.Name;
+                          const groupCount = showGroupHeader
+                            ? rows.filter((p) => p.Name === product.Name).length
+                            : 0;
+                          return (
+                          <Fragment key={product.ID}>
+                            {showGroupHeader && (
+                              <TableRow>
+                                <TableCell colSpan={8} sx={{ bgcolor: "action.hover", fontWeight: 700, py: 0.75 }}>
+                                  {product.Name || "—"} ({groupCount})
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          <TableRow>
                             <TableCell sx={{ color: "text.secondary" }}>{product.ID}</TableCell>
                             <TableCell sx={{ fontWeight: 500 }}>{product.Name}</TableCell>
                             <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>
@@ -378,7 +408,9 @@ export default function ProductsPage() {
                               </Box>
                             </TableCell>
                           </TableRow>
-                        ))}
+                          </Fragment>
+                          );
+                        })}
                         {filtered.length === 0 && (
                           <TableRow>
                             <TableCell colSpan={8} align="center" sx={{ py: 3, color: "text.secondary" }}>
