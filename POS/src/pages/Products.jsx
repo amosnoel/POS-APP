@@ -314,10 +314,12 @@ export default function ProductsPage() {
       ) : (
         visibleStores.map((store) => {
           const filtered = applyFilters(products.filter((p) => p.StoreID === store.StoreID));
-          // Cluster identical models together — "17 Pro Max" all in a row,
-          // then "17 Pro", etc. — instead of whatever order they were added.
+          const isPhoneRow = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
+          // Cluster identical phone models together — "17 Pro Max" all in a
+          // row, then "17 Pro", etc. — and leave accessories out of this
+          // view entirely; grouping by exact name isn't useful for them.
           const rows = groupByModel
-            ? [...filtered].sort((a, b) =>
+            ? [...filtered.filter(isPhoneRow)].sort((a, b) =>
                 (a.Name || "").localeCompare(b.Name || "") || (a.Storage || "").localeCompare(b.Storage || "")
               )
             : filtered;
@@ -328,7 +330,7 @@ export default function ProductsPage() {
                 <Typography fontWeight={700} fontSize={16} color="text.primary">
                   {store.StoreName}
                 </Typography>
-                <Chip label={`${filtered.length} produkte`} size="small" variant="outlined" />
+                <Chip label={groupByModel ? `${rows.length} telefona` : `${filtered.length} produkte`} size="small" variant="outlined" />
                 <Box sx={{ flex: 1 }} />
                 <Button
                   size="small"
@@ -358,10 +360,10 @@ export default function ProductsPage() {
                       </TableHead>
                       <TableBody>
                         {rows.map((product) => {
-                          const showGroupHeader = groupByModel && product.Name !== lastModel;
+                          const showGroupHeader = groupByModel && isPhoneRow(product) && product.Name !== lastModel;
                           if (showGroupHeader) lastModel = product.Name;
                           const groupCount = showGroupHeader
-                            ? rows.filter((p) => p.Name === product.Name).length
+                            ? rows.filter((p) => isPhoneRow(p) && p.Name === product.Name).length
                             : 0;
                           return (
                           <Fragment key={product.ID}>
@@ -411,10 +413,12 @@ export default function ProductsPage() {
                           </Fragment>
                           );
                         })}
-                        {filtered.length === 0 && (
+                        {rows.length === 0 && (
                           <TableRow>
                             <TableCell colSpan={8} align="center" sx={{ py: 3, color: "text.secondary" }}>
-                              {anyFilterActive ? "Nuk ka produkte që përputhen me filtrat." : "Nuk ka produkte në këtë dyqan."}
+                              {groupByModel
+                                ? "Nuk ka telefona në këtë dyqan."
+                                : anyFilterActive ? "Nuk ka produkte që përputhen me filtrat." : "Nuk ka produkte në këtë dyqan."}
                             </TableCell>
                           </TableRow>
                         )}
