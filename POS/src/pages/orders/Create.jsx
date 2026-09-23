@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getProducts, createOrder, createBonuses, getTurnBonusCount, getPhoneModels } from "../../services/api";
+import { getProducts, getStores, createOrder, createBonuses, getTurnBonusCount, getPhoneModels } from "../../services/api";
 import { supabase } from "../../lib/supabase";
 import PageHeader from "../../components/PageHeader";
 import { matchesSearch } from "../../utils/search";
@@ -52,6 +52,16 @@ export default function CreateOrder() {
   const [savingClient, setSavingClient] = useState(false);
   const [warrantyMonths, setWarrantyMonths] = useState("12");
   const [orderNote, setOrderNote] = useState("");
+  const [stores, setStores] = useState([]);
+  // Admins aren't tied to one store, so they can sell from either — the
+  // first product they add to the cart picks which one this order is for;
+  // it stays locked to that store until the cart is emptied again.
+  const [orderStoreId, setOrderStoreId] = useState(null);
+
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
+  // Agents are locked to their own store; admins aren't tied to one, so
+  // this is whichever store their cart got locked to (see handleSelectProduct).
+  const effectiveStoreId = isAdmin ? orderStoreId : localStorage.getItem("StoreID");
 
   const showSnackbar = (msg, severity = "info") => setSnackbar({ open: true, message: msg, severity });
 
@@ -82,9 +92,13 @@ export default function CreateOrder() {
 
   useEffect(() => {
     const storeId = localStorage.getItem("StoreID");
+    // Agents only ever see their own store's stock; admins see every store
+    // in their business at once (each item tagged with its store below) so
+    // they can sell from either one.
     getProducts()
-      .then((all) => setProducts(all.filter((p) => String(p.StoreID) === String(storeId))))
+      .then((all) => setProducts(isAdmin ? all : all.filter((p) => String(p.StoreID) === String(storeId))))
       .catch(() => showSnackbar("Gabim gjatë ngarkimit të produkteve.", "error"));
+    if (isAdmin) getStores().then(setStores).catch(console.error);
     supabase.from("customers").select("*").order('"ID"').then(({ data }) => {
       if (data) setCustomers(data);
     });
@@ -109,6 +123,15 @@ export default function CreateOrder() {
       showSnackbar("Ky produkt është shtuar tashmë!", "warning");
       return;
     }
+    if (isAdmin) {
+      if (orderStoreId == null) {
+        setOrderStoreId(product.StoreID);
+      } else if (String(product.StoreID) !== String(orderStoreId)) {
+        const lockedName = stores.find((s) => String(s.StoreID) === String(orderStoreId))?.StoreName ?? `#${orderStoreId}`;
+        showSnackbar(`Kjo porosi është për "${lockedName}". Hiqni produktet për të shitur nga një dyqan tjetër.`, "warning");
+        return;
+      }
+    }
     setSelectedProducts((prev) => [...prev, { ...product }]);
     // Default price to SalePrice only when payment currency matches product currency
     setCustomPrices((prev) => ({
@@ -118,18 +141,20 @@ export default function CreateOrder() {
   };
 
   const handleDeleteProduct = (productId) => {
-    setSelectedProducts((prev) => prev.filter((p) => p.ID !== productId));
+    setSelectedProducts((prev) => {
+      const next = prev.filter((p) => p.ID !== productId);
+      if (isAdmin && next.length === 0) setOrderStoreId(null);
+      return next;
+    });
     setCustomPrices((prev) => { const u = { ...prev }; delete u[productId]; return u; });
     setDiscounts((prev) => { const u = { ...prev }; delete u[productId]; return u; });
   };
-
-  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
 
   const validateOrder = () => {
     if (!clientName.trim()) { showSnackbar("Shkruani emrin e klientit.", "warning"); return false; }
     if (selectedProducts.length === 0) { showSnackbar("Zgjidhni të paktën një produkt.", "warning"); return false; }
     if (!isAdmin && !localStorage.getItem("Turn")) { showSnackbar("Nuk ka turn aktiv. Hyni sërish.", "error"); return false; }
-    if (!localStorage.getItem("ID") || !localStorage.getItem("StoreID")) { showSnackbar("Sesioni është i pavlefshëm. Hyni sërish.", "error"); return false; }
+    if (!localStorage.getItem("ID") || !effectiveStoreId) { showSnackbar("Sesioni është i pavlefshëm. Hyni sërish.", "error"); return false; }
     // Blocks a genuinely missing/blank price (e.g. a currency-mismatched
     // item left unfilled) — an explicit 0 is allowed through for gifted /
     // promotional items, only an empty or unparseable value is rejected.
@@ -156,14 +181,14 @@ export default function CreateOrder() {
 
   const resolveTurnId = async () => {
     const stored = localStorage.getItem("Turn");
-    if (stored) return stored;
-    // Admin may not have Turn in localStorage — look up the active store turn
-    const storeId = localStorage.getItem("StoreID");
-    if (!storeId) return null;
+    if (stored && !isAdmin) return stored;
+    // Admin may not have Turn in localStorage — look up the active turn for
+    // whichever store this order ended up locked to
+    if (!effectiveStoreId) return null;
     const { data } = await supabase
       .from("sales_turns")
       .select('"TurnID"')
-      .eq('"StoreID"', storeId)
+      .eq('"StoreID"', effectiveStoreId)
       .is('"ClosedAt"', null)
       .order('"OpenedAt"', { ascending: false })
       .limit(1)
@@ -181,7 +206,7 @@ export default function CreateOrder() {
         TotalValue: total,
         Currency: currency,
         AgentID: localStorage.getItem("ID"),
-        StoreID: localStorage.getItem("StoreID"),
+        StoreID: effectiveStoreId,
         TurnID: turnId,
         Type: exchangeType,
         AmountPaid: paid,
@@ -244,7 +269,7 @@ export default function CreateOrder() {
             OrderID:       result?.order_id,
             TurnID:        bonusTurnId,
             AgentID:       parseInt(localStorage.getItem("ID")),
-            StoreID:       parseInt(localStorage.getItem("StoreID")),
+            StoreID:       parseInt(effectiveStoreId),
             ProductName:   product.Name,
             SalePrice:     finalPrice,
             Currency:      currency,
@@ -440,26 +465,48 @@ export default function CreateOrder() {
         {/* Left: product search */}
         <Grid size={{ xs: 12, md: 5 }}>
           <Paper sx={{ p: 2, display: "flex", flexDirection: "column" }}>
-            <Typography variant="subtitle1" fontWeight={600} mb={1.5}>Artikujt</Typography>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
+              <Typography variant="subtitle1" fontWeight={600}>Artikujt</Typography>
+              {isAdmin && (
+                <Chip
+                  size="small"
+                  color={orderStoreId ? "primary" : "default"}
+                  variant={orderStoreId ? "filled" : "outlined"}
+                  label={orderStoreId
+                    ? `Duke shitur për: ${stores.find((s) => String(s.StoreID) === String(orderStoreId))?.StoreName ?? `#${orderStoreId}`}`
+                    : "Zgjidh një produkt — shihni stokun e të dy dyqaneve"}
+                />
+              )}
+            </Box>
             <TextField
               fullWidth placeholder="Kërko artikull..."
               value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
               sx={{ mb: 1.5 }}
             />
             <List sx={{ overflow: "auto", maxHeight: "65vh" }}>
-              {filteredProducts.map((product) => (
+              {filteredProducts.map((product) => {
+                const otherStore = isAdmin && orderStoreId != null && String(product.StoreID) !== String(orderStoreId);
+                return (
                 <ListItemButton
                   key={product.ID}
                   onClick={() => handleSelectProduct(product)}
-                  sx={{ mb: 1, border: "1px solid", borderColor: "divider", borderRadius: 2 }}
+                  sx={{ mb: 1, border: "1px solid", borderColor: "divider", borderRadius: 2, opacity: otherStore ? 0.5 : 1 }}
                 >
                   <PhoneIphone sx={{ mr: 1.5, color: "text.secondary" }} fontSize="small" />
                   <ListItemText
-                    primary={<Typography fontWeight={600} fontSize={14}>{product.Name}</Typography>}
+                    primary={
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
+                        <Typography fontWeight={600} fontSize={14}>{product.Name}</Typography>
+                        {isAdmin && (
+                          <Chip size="small" variant="outlined" label={stores.find((s) => String(s.StoreID) === String(product.StoreID))?.StoreName ?? `#${product.StoreID}`} sx={{ height: 18, fontSize: 11 }} />
+                        )}
+                      </Box>
+                    }
                     secondary={`${product.SalePrice} ${product.Currency} · ${product.Color || ""} · ${product.Condition || "I ri"} · IMEI: ${product.IMEI || "—"}`}
                   />
                 </ListItemButton>
-              ))}
+                );
+              })}
               {filteredProducts.length === 0 && (
                 <Typography color="text.secondary" fontSize={14} sx={{ p: 2, textAlign: "center" }}>
                   Nuk u gjet asnjë produkt.
