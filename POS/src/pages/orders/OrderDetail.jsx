@@ -4,7 +4,7 @@ import { fmtDateTime } from "../../lib/date";
 import {
   Box, Card, CardContent, Chip, CircularProgress, Divider,
   Dialog, DialogActions, DialogContent, DialogTitle,
-  Grid, IconButton, Table, TableBody, TableCell, TableContainer, TableHead,
+  Grid, IconButton, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead,
   TableRow, TextField, Typography, Button, Snackbar, Alert,
 } from "@mui/material";
 import { ArrowBack, Edit, Print, Undo } from "@mui/icons-material";
@@ -29,7 +29,7 @@ export default function OrderDetail() {
   const [returning, setReturning] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [editOrderOpen, setEditOrderOpen] = useState(false);
-  const [editOrderForm, setEditOrderForm] = useState({ ClientName: "", Notes: "" });
+  const [editOrderForm, setEditOrderForm] = useState({ ClientName: "", Notes: "", Currency: "EUR" });
   const [savingOrder, setSavingOrder] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [editItemForm, setEditItemForm] = useState({ ProductName: "", IMEI: "", Color: "", ProductSpec: "", Price: "" });
@@ -46,14 +46,14 @@ export default function OrderDetail() {
   }, [orderId]);
 
   const handleOpenEditOrder = () => {
-    setEditOrderForm({ ClientName: order.ClientName || "", Notes: order.Notes || "" });
+    setEditOrderForm({ ClientName: order.ClientName || "", Notes: order.Notes || "", Currency: order.Currency || "EUR" });
     setEditOrderOpen(true);
   };
 
   const handleSaveOrder = async () => {
     setSavingOrder(true);
     try {
-      await updateOrder(order.ID, { ClientName: editOrderForm.ClientName.trim(), Notes: editOrderForm.Notes.trim() || null });
+      await updateOrder(order.ID, { ClientName: editOrderForm.ClientName.trim(), Notes: editOrderForm.Notes.trim() || null, Currency: editOrderForm.Currency });
       await reload();
       setEditOrderOpen(false);
       setSnackbar({ open: true, message: "Porosia u përditësua.", severity: "success" });
@@ -487,6 +487,16 @@ export default function OrderDetail() {
             value={editOrderForm.Notes}
             onChange={(e) => setEditOrderForm({ ...editOrderForm, Notes: e.target.value })}
           />
+          <TextField
+            select
+            label="Monedha"
+            fullWidth
+            value={editOrderForm.Currency}
+            onChange={(e) => setEditOrderForm({ ...editOrderForm, Currency: e.target.value })}
+            helperText="Ndryshon monedhën e porosisë dhe të gjithë artikujve — shumat mbeten të njëjta, nuk konvertohen."
+          >
+            {["ALL", "EUR"].map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+          </TextField>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setEditOrderOpen(false)} color="inherit" disabled={savingOrder}>Anulo</Button>

@@ -116,7 +116,7 @@ export default function SupplyPage() {
   // Editing a supply — done inline inside the "Produktet" modal (header + rows
   // together) rather than in separate popups, so the whole batch is edited in one place.
   const [productsEditMode, setProductsEditMode] = useState(false);
-  const [editHeaderForm, setEditHeaderForm] = useState({ SupplierName: "", Date: "", SupplyValue: "" });
+  const [editHeaderForm, setEditHeaderForm] = useState({ SupplierName: "", Date: "", SupplyValue: "", SupplyCurrency: "EUR", AmountPaid: "" });
   const [editRows, setEditRows] = useState({});
   const [savingEdits, setSavingEdits] = useState(false);
 
@@ -547,6 +547,8 @@ export default function SupplyPage() {
       SupplierName: selectedSupply.SupplierName || "",
       Date:         selectedSupply.Date ? String(selectedSupply.Date).slice(0, 10) : "",
       SupplyValue:  selectedSupply.SupplyValue ?? "",
+      SupplyCurrency: selectedSupply.SupplyCurrency || "EUR",
+      AmountPaid:   selectedSupply.AmountPaid ?? 0,
     });
     setEditRows(Object.fromEntries(supplierProducts.map((p) => [p.ID, {
       Name: p.Name || "", Color: p.Color || "", Storage: p.Storage || "",
@@ -562,12 +564,24 @@ export default function SupplyPage() {
       // Only rows in the supply's own currency count toward it — a row edited
       // to a different currency can't just be added to the same total.
       if (field === "Price" || field === "Currency") {
-        const supplyCurrency = selectedSupply?.SupplyCurrency || "EUR";
+        const supplyCurrency = editHeaderForm.SupplyCurrency || "EUR";
         const total = Object.values(next)
           .filter((r) => (r.Currency || "EUR") === supplyCurrency)
           .reduce((sum, r) => sum + (parseFloat(r.Price) || 0), 0);
         setEditHeaderForm((prevHeader) => ({ ...prevHeader, SupplyValue: total.toFixed(2) }));
       }
+      return next;
+    });
+  };
+
+  // Changing the supply's currency relabels it (no conversion) and moves every
+  // product row to the same currency, so the total keeps adding up. Individual
+  // rows can still be switched afterwards.
+  const handleEditSupplyCurrency = (cur) => {
+    setEditRows((prev) => {
+      const next = Object.fromEntries(Object.entries(prev).map(([id, r]) => [id, { ...r, Currency: cur }]));
+      const total = Object.values(next).reduce((sum, r) => sum + (parseFloat(r.Price) || 0), 0);
+      setEditHeaderForm((h) => ({ ...h, SupplyCurrency: cur, SupplyValue: total.toFixed(2) }));
       return next;
     });
   };
@@ -582,12 +596,16 @@ export default function SupplyPage() {
       const headerChanged =
         editHeaderForm.SupplierName.trim() !== (selectedSupply.SupplierName || "") ||
         editHeaderForm.Date !== (selectedSupply.Date ? String(selectedSupply.Date).slice(0, 10) : "") ||
+        editHeaderForm.SupplyCurrency !== (selectedSupply.SupplyCurrency || "EUR") ||
+        (parseFloat(editHeaderForm.AmountPaid) || 0) !== (parseFloat(selectedSupply.AmountPaid) || 0) ||
         String(parseFloat(editHeaderForm.SupplyValue) || 0) !== String(parseFloat(selectedSupply.SupplyValue) || 0);
       if (headerChanged) {
         await updateSupply(selectedSupply.ID, {
           SupplierName: editHeaderForm.SupplierName.trim(),
           Date:         editHeaderForm.Date || null,
           SupplyValue:  (parseFloat(editHeaderForm.SupplyValue) || 0).toFixed(2),
+          SupplyCurrency: editHeaderForm.SupplyCurrency,
+          AmountPaid:   (parseFloat(editHeaderForm.AmountPaid) || 0).toFixed(2),
         });
       }
 
@@ -1474,7 +1492,7 @@ export default function SupplyPage() {
                       <Typography variant="caption" color="text.secondary" display="block">Statusi</Typography>
                       {(() => {
                         const liveStat = productsEditMode
-                          ? (Math.max(0, (parseFloat(editHeaderForm.SupplyValue) || 0) - (parseFloat(selectedSupply.AmountPaid) || 0)) <= 0 ? "Paid" : "unpaid")
+                          ? (Math.max(0, (parseFloat(editHeaderForm.SupplyValue) || 0) - (parseFloat(editHeaderForm.AmountPaid) || 0)) <= 0 ? "Paid" : "unpaid")
                           : selectedSupply.SupplyStat;
                         return <Chip label={liveStat} size="small" color={STAT_COLOR[liveStat] ?? "default"} variant="outlined" />;
                       })()}
@@ -1491,14 +1509,23 @@ export default function SupplyPage() {
                       <Typography variant="caption" color="text.secondary" display="block">Totali</Typography>
                       {productsEditMode ? (
                         <>
-                          <TextField
-                            size="small" variant="standard" type="number" sx={{ width: 110 }}
-                            value={editHeaderForm.SupplyValue}
-                            onChange={(e) => setEditHeaderForm({ ...editHeaderForm, SupplyValue: e.target.value })}
-                          />
+                          <Box sx={{ display: "flex", gap: 0.5 }}>
+                            <TextField
+                              size="small" variant="standard" type="number" sx={{ width: 110 }}
+                              value={editHeaderForm.SupplyValue}
+                              onChange={(e) => setEditHeaderForm({ ...editHeaderForm, SupplyValue: e.target.value })}
+                            />
+                            <TextField
+                              size="small" variant="standard" select sx={{ width: 65 }}
+                              value={editHeaderForm.SupplyCurrency}
+                              onChange={(e) => handleEditSupplyCurrency(e.target.value)}
+                            >
+                              {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                            </TextField>
+                          </Box>
                           <Typography variant="caption" color="text.secondary" display="block">
-                            {`Rillogaritet nga çmimet e produkteve (${selectedSupply.SupplyCurrency})`}
-                            {Object.values(editRows).some((r) => (r.Currency || "EUR") !== (selectedSupply.SupplyCurrency || "EUR")) &&
+                            {`Rillogaritet nga çmimet e produkteve (${editHeaderForm.SupplyCurrency})`}
+                            {Object.values(editRows).some((r) => (r.Currency || "EUR") !== editHeaderForm.SupplyCurrency) &&
                               " — produktet në monedhë tjetër nuk përfshihen"}
                           </Typography>
                         </>
@@ -1508,13 +1535,24 @@ export default function SupplyPage() {
                     </Box>
                     <Box>
                       <Typography variant="caption" color="text.secondary" display="block">Paguar</Typography>
-                      <Typography fontWeight={700} fontSize={17} color="success.main">{parseFloat(selectedSupply.AmountPaid || 0).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
-                      {productsEditMode && (
-                        <Typography variant="caption" color="text.secondary" display="block">Nuk ndryshon</Typography>
+                      {productsEditMode ? (
+                        <>
+                          <TextField
+                            size="small" variant="standard" type="number" sx={{ width: 110 }}
+                            value={editHeaderForm.AmountPaid}
+                            onChange={(e) => setEditHeaderForm({ ...editHeaderForm, AmountPaid: e.target.value })}
+                            inputProps={{ min: 0 }}
+                          />
+                          <Typography variant="caption" color="text.secondary" display="block">
+                            {`${editHeaderForm.SupplyCurrency} · përditëson edhe bilancin e dyqanit`}
+                          </Typography>
+                        </>
+                      ) : (
+                        <Typography fontWeight={700} fontSize={17} color="success.main">{parseFloat(selectedSupply.AmountPaid || 0).toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
                       )}
                     </Box>
                     {(() => {
-                      const amountPaid = parseFloat(selectedSupply.AmountPaid || 0);
+                      const amountPaid = parseFloat((productsEditMode ? editHeaderForm.AmountPaid : selectedSupply.AmountPaid) || 0);
                       const amountDue = productsEditMode
                         ? Math.max(0, (parseFloat(editHeaderForm.SupplyValue) || 0) - amountPaid)
                         : parseFloat(selectedSupply.AmountDue || 0);
@@ -1522,7 +1560,7 @@ export default function SupplyPage() {
                       return (
                         <Box>
                           <Typography variant="caption" color="text.secondary" display="block">Mbetur</Typography>
-                          <Typography fontWeight={700} fontSize={17} color="warning.main">{amountDue.toFixed(2)} {selectedSupply.SupplyCurrency}</Typography>
+                          <Typography fontWeight={700} fontSize={17} color="warning.main">{amountDue.toFixed(2)} {productsEditMode ? editHeaderForm.SupplyCurrency : selectedSupply.SupplyCurrency}</Typography>
                           {productsEditMode && (
                             <Typography variant="caption" color="text.secondary" display="block">Rillogaritet nga totali</Typography>
                           )}

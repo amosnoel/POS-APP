@@ -431,16 +431,33 @@ export async function getSupplyProducts(supplierId) {
   );
 }
 
-// Admin-only correction of a supply batch's header fields. Recalculates
-// AmountDue/SupplyStat when SupplyValue changes.
+// Admin-only correction of a supply batch's header fields. AmountDue and
+// SupplyStat are always recalculated from the resulting value and amount
+// paid. Supply payments come out of the store's stored balance, so a change
+// to the amount paid or the currency is carried into that balance too: the
+// old payment is given back in the old currency and the new one deducted
+// in the new currency.
 export async function updateSupply(supplyId, fields) {
-  if (fields.SupplyValue != null) {
-    const supply = throwOnError(
-      await supabase.from("supply").select('"AmountPaid"').eq('"ID"', supplyId).single()
+  if (fields.SupplyValue != null || fields.AmountPaid != null || fields.SupplyCurrency != null) {
+    const before = throwOnError(
+      await supabase.from("supply").select('"SupplyValue","AmountPaid","SupplyCurrency","StoreID"').eq('"ID"', supplyId).single()
     );
-    const newValue = parseFloat(fields.SupplyValue);
-    const amountPaid = parseFloat(supply.AmountPaid || 0);
-    const amountDue = Math.max(0, newValue - amountPaid);
+    const oldPaid  = parseFloat(before.AmountPaid) || 0;
+    const newPaid  = fields.AmountPaid != null ? parseFloat(fields.AmountPaid) || 0 : oldPaid;
+    const newValue = fields.SupplyValue != null ? parseFloat(fields.SupplyValue) || 0 : parseFloat(before.SupplyValue) || 0;
+    const oldCur   = before.SupplyCurrency;
+    const newCur   = fields.SupplyCurrency ?? oldCur;
+
+    if (newPaid < 0) throw new Error("Shuma e paguar nuk mund të jetë negative.");
+
+    if (before.StoreID && (oldPaid !== newPaid || oldCur !== newCur)) {
+      const delta = { EUR: 0, ALL: 0 };
+      delta[oldCur === "EUR" ? "EUR" : "ALL"] += oldPaid;
+      delta[newCur === "EUR" ? "EUR" : "ALL"] -= newPaid;
+      await adjustStoredBalance("stores", "StoreID", before.StoreID, delta);
+    }
+
+    const amountDue = Math.max(0, newValue - newPaid);
     fields = { ...fields, AmountDue: amountDue.toFixed(2), SupplyStat: amountDue <= 0 ? "Paid" : "unpaid" };
   }
   const { error } = await supabase.from("supply").update(fields).eq('"ID"', supplyId);
@@ -630,6 +647,25 @@ export async function transferProduct(productId, targetStoreId) {
 }
 
 export async function deleteSupply(supplyId) {
+  // Units that were sold and then came back to stock (e.g. the order was
+  // returned) may no longer carry this supply's ID, so also find them by the
+  // IMEIs this supply brought in. Only unlinked rows or rows still tied to
+  // this supply are taken, never a unit re-supplied under a newer supply.
+  const imeis = throwOnError(
+    await supabase.from("supply_products").select('"IMEI"').eq('"SupplierID"', supplyId)
+  ).map((r) => r.IMEI).filter(Boolean);
+  const strayIds = [];
+  for (let i = 0; i < imeis.length; i += 100) {
+    const rows = throwOnError(
+      await supabase.from("products").select('"ID","SupplierID"').in('"IMEI"', imeis.slice(i, i + 100))
+    );
+    for (const r of rows) if (r.SupplierID == null || r.SupplierID === supplyId) strayIds.push(r.ID);
+  }
+  for (let i = 0; i < strayIds.length; i += 100) {
+    const { error: se } = await supabase.from("products").delete().in('"ID"', strayIds.slice(i, i + 100));
+    if (se) throw new Error(se.message);
+  }
+
   // Remove from live inventory
   const { error: pe } = await supabase.from("products").delete().eq('"SupplierID"', supplyId);
   if (pe) throw new Error(pe.message);
@@ -839,10 +875,75 @@ export async function createOrder(orderData) {
   return data;
 }
 
-// Admin-only correction of order header fields (client name / notes).
+// Adds signed per-currency deltas ({ EUR, ALL }) to a stored balance row.
+async function adjustStoredBalance(table, keyCol, keyVal, delta) {
+  if (!delta.EUR && !delta.ALL) return;
+  const row = throwOnError(
+    await supabase.from(table).select('"Balance","ALL_Balance"').eq(`"${keyCol}"`, keyVal).single()
+  );
+  const { error } = await supabase.from(table).update({
+    Balance:     ((parseFloat(row.Balance) || 0) + delta.EUR).toFixed(2),
+    ALL_Balance: ((parseFloat(row.ALL_Balance) || 0) + delta.ALL).toFixed(2),
+  }).eq(`"${keyCol}"`, keyVal);
+  if (error) throw new Error(error.message);
+}
+
+// Moves `amount` out of one currency's stored balance and into another's on
+// a sales_turns / stores row (both use Balance for EUR and ALL_Balance for ALL).
+async function moveStoredBalance(table, keyCol, keyVal, amount, fromCur, toCur) {
+  if (!amount || fromCur === toCur) return;
+  const row = throwOnError(
+    await supabase.from(table).select('"Balance","ALL_Balance"').eq(`"${keyCol}"`, keyVal).single()
+  );
+  let balance = parseFloat(row.Balance) || 0;
+  let allBalance = parseFloat(row.ALL_Balance) || 0;
+  if (fromCur === "EUR") balance -= amount; else allBalance -= amount;
+  if (toCur === "EUR") balance += amount; else allBalance += amount;
+  const { error } = await supabase.from(table).update({
+    Balance:     balance.toFixed(2),
+    ALL_Balance: allBalance.toFixed(2),
+  }).eq(`"${keyCol}"`, keyVal);
+  if (error) throw new Error(error.message);
+}
+
+// Admin-only correction of order header fields (client name / notes / currency).
+// A currency change is a relabel, not a conversion — line items follow the
+// order's currency, and every stored balance that counted the payment in the
+// old currency is moved to the new one (the store/dashboard totals are
+// computed live from orders, so they follow on their own):
+//   - the turn's balance, unless the order was returned (the return already
+//     took the payment back out of the turn);
+//   - the store's balance too, when that turn is already closed (closing a
+//     turn rolls its balance into the store);
+//   - the linked return's currency, so its refund keeps cancelling the sale.
 export async function updateOrder(orderId, fields) {
+  let before = null;
+  if (fields.Currency != null) {
+    before = throwOnError(
+      await supabase.from("orders").select('"Currency","AmountPaid","TurnID","StoreID","Status"').eq('"ID"', orderId).single()
+    );
+  }
+
   const { error } = await supabase.from("orders").update(fields).eq('"ID"', orderId);
   if (error) throw new Error(error.message);
+
+  if (before && before.Currency !== fields.Currency) {
+    if (before.Status === "Returned") {
+      const { error: re } = await supabase.from("returns").update({ Currency: fields.Currency }).eq('"OrderID"', orderId);
+      if (re) throw new Error(re.message);
+    } else {
+      const paid = parseFloat(before.AmountPaid) || 0;
+      if (before.TurnID && paid > 0) {
+        await moveStoredBalance("sales_turns", "TurnID", before.TurnID, paid, before.Currency, fields.Currency);
+        const turn = throwOnError(
+          await supabase.from("sales_turns").select('"ClosedAt","StoreID"').eq('"TurnID"', before.TurnID).single()
+        );
+        if (turn.ClosedAt && turn.StoreID) {
+          await moveStoredBalance("stores", "StoreID", turn.StoreID, paid, before.Currency, fields.Currency);
+        }
+      }
+    }
+  }
   logAudit("update_order", "orders", orderId, fields);
 }
 
@@ -907,9 +1008,46 @@ export async function updateOrderItem(itemId, fields) {
   }
 
   if (fields.Price != null && current?.OrderID) {
+    const order = await supabase.from("orders")
+      .select('"TotalValue","AmountPaid","Currency","TurnID","Status"')
+      .eq('"ID"', current.OrderID).single()
+      .then(({ data }) => data);
+
     const { data: items } = await supabase.from("order_item").select('"Price"').eq('"OrderID"', current.OrderID);
     const newTotal = (items ?? []).reduce((sum, i) => sum + parseFloat(i.Price || 0), 0);
-    await supabase.from("orders").update({ TotalValue: newTotal.toFixed(2) }).eq('"ID"', current.OrderID);
+
+    if (order) {
+      // A price correction shifts both the total and what's considered
+      // paid by the same amount it moved — the order's own paid/due state
+      // stays internally consistent, and only the *actual* change in
+      // AmountPaid (after clamping to a sane [0, newTotal] range) is what
+      // reaches the turn's balance below.
+      const oldTotal = parseFloat(order.TotalValue) || 0;
+      const oldPaid = parseFloat(order.AmountPaid) || 0;
+      const delta = newTotal - oldTotal;
+      const newPaid = Math.max(0, Math.min(oldPaid + delta, newTotal));
+      const paidDelta = newPaid - oldPaid;
+      const newStatus = newPaid >= newTotal ? "Paid" : newPaid > 0 ? "Partial" : "Unpaid";
+
+      await supabase.from("orders").update({
+        TotalValue: newTotal.toFixed(2),
+        AmountPaid: newPaid.toFixed(2),
+        Status:     newStatus,
+      }).eq('"ID"', current.OrderID);
+
+      if (paidDelta !== 0 && order.TurnID) {
+        const turn = await supabase.from("sales_turns")
+          .select('"Balance","ALL_Balance"').eq('"TurnID"', order.TurnID).single()
+          .then(({ data }) => data);
+        if (turn) {
+          const field = order.Currency === "EUR" ? "Balance" : "ALL_Balance";
+          const updated = (parseFloat(turn[field]) || 0) + paidDelta;
+          await supabase.from("sales_turns").update({ [field]: updated.toFixed(2) }).eq('"TurnID"', order.TurnID);
+        }
+      }
+    } else {
+      await supabase.from("orders").update({ TotalValue: newTotal.toFixed(2) }).eq('"ID"', current.OrderID);
+    }
   }
   logAudit("update_order_item", "order_item", itemId, fields);
 }

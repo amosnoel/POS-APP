@@ -223,7 +223,7 @@ BEGIN
 
   -- Insert order items and remove from live inventory
   FOR v_item IN SELECT * FROM jsonb_array_elements(p_order_items) LOOP
-    INSERT INTO order_item ("OrderID", "Price", "ProductName", "Color", "ProductSpec", "IMEI", "Condition", "WarrantyMonths", "CostPrice", "CostCurrency")
+    INSERT INTO order_item ("OrderID", "Price", "ProductName", "Color", "ProductSpec", "IMEI", "Condition", "WarrantyMonths", "CostPrice", "CostCurrency", "SupplierID")
     VALUES (
       v_order_id,
       (v_item->>'Price')::NUMERIC,
@@ -234,7 +234,8 @@ BEGIN
       COALESCE(NULLIF(v_item->>'Condition', ''), 'I ri'),
       NULLIF(v_item->>'WarrantyMonths', ''),
       NULLIF(v_item->>'CostPrice', '')::NUMERIC,
-      COALESCE(NULLIF(v_item->>'CostCurrency', ''), 'EUR')
+      COALESCE(NULLIF(v_item->>'CostCurrency', ''), 'EUR'),
+      NULLIF(v_item->>'SupplierID', '')::INT
     );
     DELETE FROM products WHERE "ID" = (v_item->>'ProductID')::INT;
   END LOOP;
@@ -334,7 +335,11 @@ BEGIN
   END IF;
 
   v_new_paid   := v_order."AmountPaid" + p_amount;
-  v_new_status := CASE WHEN v_new_paid >= v_order."TotalValue" THEN 'Paid' ELSE 'Unpaid' END;
+  v_new_status := CASE
+                    WHEN v_new_paid >= v_order."TotalValue" THEN 'Paid'
+                    WHEN v_new_paid > 0 THEN 'Partial'
+                    ELSE 'Unpaid'
+                  END;
 
   UPDATE orders
   SET "AmountPaid" = v_new_paid, "Status" = v_new_status
