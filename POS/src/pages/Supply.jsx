@@ -90,6 +90,7 @@ export default function SupplyPage() {
   const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "", condition: "I ri" });
   const [productQuantity, setProductQuantity] = useState(1);
   const [imeiFields, setImeiFields] = useState([""]); // one IMEI input per unit of productQuantity
+  const imeiInputRefs = useRef([]);
   const [imeiError, setImeiError] = useState(""); // non-empty = duplicate found
   const [imeiChecking, setImeiChecking] = useState(false);
 
@@ -186,7 +187,29 @@ export default function SupplyPage() {
     });
   };
 
+  // Enter in an IMEI field (a scanner sends one after each scan) jumps to the
+  // next empty field; once none are left, it adds the batch.
+  const findNextEmptyImei = (idx, val) => {
+    const filled = imeiFields.map((v, i) => (i === idx ? val : v).trim());
+    const order = [...filled.keys()];
+    return [...order.slice(idx + 1), ...order.slice(0, idx)].find((i) => !filled[i]);
+  };
+
+  const handleImeiKeyDown = (e, idx) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const next = findNextEmptyImei(idx, e.target.value);
+    if (next !== undefined) imeiInputRefs.current[next]?.focus();
+    else handleAddImei();
+  };
+
   const handleImeiFieldChange = (idx, val) => {
+    // A scan or paste lands as one complete 15-digit IMEI — move on to the
+    // next empty field right away, since not every scanner sends Enter.
+    if (/^\d{15}$/.test(val.trim())) {
+      const next = findNextEmptyImei(idx, val);
+      if (next !== undefined) imeiInputRefs.current[next]?.focus();
+    }
     setImeiFields((prev) => prev.map((v, i) => (i === idx ? val : v)));
     setImeiError("");
   };
@@ -1039,7 +1062,8 @@ export default function SupplyPage() {
                     size="small" fullWidth
                     value={val}
                     onChange={(e) => handleImeiFieldChange(idx, e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && idx === imeiFields.length - 1 && handleAddImei()}
+                    onKeyDown={(e) => handleImeiKeyDown(e, idx)}
+                    inputRef={(el) => { imeiInputRefs.current[idx] = el; }}
                     error={!!imeiError}
                   />
                 ))}
