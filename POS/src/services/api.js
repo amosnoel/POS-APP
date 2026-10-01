@@ -2202,19 +2202,42 @@ export async function reviewScheduleRequest(requestId, decision) {
 // server-side by the website, not by this app) and stay separate from real
 // stock-deducting orders until a staff member reviews and accepts one.
 
-export async function getOnlineOrders() {
-  return throwOnError(
+// Online orders have no BusinessID, so scope them through the store: an
+// explicit StoreID, else the order it was linked to, else the free-text
+// StoreName the website customer picked. Superadmin sees everything.
+async function fetchMyOnlineOrders() {
+  const rows = throwOnError(
     await supabase.from("online_orders").select("*").order('"CreatedAt"', { ascending: false })
   );
+  const storeIds = getMyStoreIds();
+  if (!storeIds) return rows;
+
+  const mine = new Set(storeIds.map(String));
+  const stores = await getStoresList();
+  const names = new Set(stores.map((s) => s.StoreName?.trim().toLowerCase()));
+
+  const linkedIds = rows.filter((r) => r.StoreID == null && r.OrderID).map((r) => r.OrderID);
+  let linkedMine = new Set();
+  if (linkedIds.length) {
+    const orders = throwOnError(
+      await supabase.from("orders").select('"ID"').in('"ID"', linkedIds).in('"StoreID"', storeIds)
+    );
+    linkedMine = new Set(orders.map((o) => o.ID));
+  }
+
+  return rows.filter((r) => {
+    if (r.StoreID != null) return mine.has(String(r.StoreID));
+    if (r.OrderID) return linkedMine.has(r.OrderID);
+    return names.has(r.StoreName?.trim().toLowerCase());
+  });
+}
+
+export async function getOnlineOrders() {
+  return fetchMyOnlineOrders();
 }
 
 export async function getPendingOnlineOrdersCount() {
-  const { count, error } = await supabase
-    .from("online_orders")
-    .select("*", { count: "exact", head: true })
-    .eq('"Status"', "pending");
-  if (error) throw new Error(error.message);
-  return count ?? 0;
+  return (await fetchMyOnlineOrders()).filter((r) => r.Status === "pending").length;
 }
 
 export async function acceptOnlineOrder(id, note) {
@@ -2248,7 +2271,7 @@ export async function rejectOnlineOrder(id, note) {
 // Records an online order taken by staff inside the POS: it is saved already
 // accepted and linked to the real (unpaid) order created alongside it, so it
 // shows on both the Online Orders and Orders pages.
-export async function createOnlineOrderRecord({ customerName, phone, items, total, currency, storeName, orderId, notes }) {
+export async function createOnlineOrderRecord({ customerName, phone, items, total, currency, storeId, storeName, orderId, notes }) {
   const userId = parseInt(localStorage.getItem("ID")) || null;
   const record = throwOnError(
     await supabase.from("online_orders").insert({
@@ -2257,6 +2280,7 @@ export async function createOnlineOrderRecord({ customerName, phone, items, tota
       Items:        items,
       Total:        total,
       Currency:     currency,
+      StoreID:      parseInt(storeId) || null,
       StoreName:    storeName || null,
       Status:       "accepted",
       Notes:        notes || null,
