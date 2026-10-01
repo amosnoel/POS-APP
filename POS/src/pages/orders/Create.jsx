@@ -10,7 +10,7 @@ import {
   Typography, Snackbar, Alert, DialogActions, FormControl,
   FormLabel, RadioGroup, FormControlLabel, Radio, Card, CardContent,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -45,7 +45,8 @@ export default function CreateOrder() {
   const [exchangeProductColor, setExchangeProductColor] = useState("");
   const [exchangeProductStorage, setExchangeProductStorage] = useState("");
   const [exchangeProductSalePrice, setExchangeProductSalePrice] = useState("");
-  const [exchangeProductImei, setExchangeProductImei] = useState("");
+  const [exchangeImeis, setExchangeImeis] = useState([""]); // one IMEI input per unit of quantity
+  const exchangeImeiRefs = useRef([]);
   const [customers, setCustomers] = useState([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [discounts, setDiscounts] = useState({});
@@ -107,6 +108,29 @@ export default function CreateOrder() {
     });
     getPhoneModels().then(setPhoneModels).catch(console.error);
   }, []);
+
+  const handleExchangeQuantityChange = (val) => {
+    const n = Math.max(1, parseInt(val, 10) || 1);
+    setExchangeProductQuantity(n);
+    setExchangeImeis((prev) => {
+      const next = prev.slice(0, n);
+      while (next.length < n) next.push("");
+      return next;
+    });
+  };
+
+  const focusNextEmptyExchangeImei = (idx, val) => {
+    const filled = exchangeImeis.map((v, i) => (i === idx ? val : v).trim());
+    const order = [...filled.keys()];
+    const next = [...order.slice(idx + 1), ...order.slice(0, idx)].find((i) => !filled[i]);
+    if (next !== undefined) exchangeImeiRefs.current[next]?.focus();
+  };
+
+  const handleExchangeImeiChange = (idx, val) => {
+    // A scan or paste lands as one complete 15-digit IMEI — jump to the next empty field
+    if (/^\d{15}$/.test(val.trim())) focusNextEmptyExchangeImei(idx, val);
+    setExchangeImeis((prev) => prev.map((v, i) => (i === idx ? val : v)));
+  };
 
   const calculateTotal = () => {
     const base = selectedProducts.reduce((acc, p) => {
@@ -791,18 +815,28 @@ export default function CreateOrder() {
               renderInput={(params) => <TextField {...params} label="Emri i produktit" fullWidth />}
             />
             <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
-              <TextField label="Sasia" type="number" value={exchangeProductQuantity} onChange={(e) => setExchangeProductQuantity(Number(e.target.value))} sx={{ flex: "1 1 100px" }} />
+              <TextField label="Sasia" type="number" value={exchangeProductQuantity} onChange={(e) => handleExchangeQuantityChange(e.target.value)} sx={{ flex: "1 1 100px" }} />
               <TextField label="Çmimi blerjes" type="number" value={exchangeProductPrice} onChange={(e) => setExchangeProductPrice(Number(e.target.value))} sx={{ flex: "1 1 120px" }} />
               <TextField label="Çmimi shitjes" type="number" value={exchangeProductSalePrice} onChange={(e) => setExchangeProductSalePrice(Number(e.target.value))} sx={{ flex: "1 1 120px" }} />
               <TextField label="Ngjyra" value={exchangeProductColor} onChange={(e) => setExchangeProductColor(e.target.value)} sx={{ flex: "1 1 100px" }} />
               <TextField label="Specifikimet" value={exchangeProductStorage} onChange={(e) => setExchangeProductStorage(e.target.value)} sx={{ flex: "1 1 120px" }} placeholder="p.sh. 128GB, 25W" />
             </Box>
-            <TextField
-              label="IMEI" fullWidth value={exchangeProductImei}
-              onChange={(e) => setExchangeProductImei(e.target.value)}
-              inputProps={{ maxLength: 15 }}
-              placeholder="IMEI i produktit që merret si shkëmbim"
-            />
+            {exchangeImeis.map((val, idx) => (
+              <TextField
+                key={idx}
+                label={exchangeImeis.length > 1 ? `IMEI #${idx + 1}` : "IMEI"}
+                fullWidth value={val}
+                onChange={(e) => handleExchangeImeiChange(idx, e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  focusNextEmptyExchangeImei(idx, e.target.value);
+                }}
+                inputRef={(el) => { exchangeImeiRefs.current[idx] = el; }}
+                inputProps={{ maxLength: 15 }}
+                placeholder="IMEI i produktit që merret si shkëmbim"
+              />
+            ))}
           </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -811,20 +845,21 @@ export default function CreateOrder() {
             variant="contained"
             disabled={!exchangeProductName.trim()}
             onClick={() => {
-              setExchangedProducts((prev) => [...prev, {
+              // One entry per unit so each carries its own IMEI
+              setExchangedProducts((prev) => [...prev, ...exchangeImeis.map((imei) => ({
                 name: exchangeProductName,
-                quantity: exchangeProductQuantity,
+                quantity: 1,
                 price: exchangeProductPrice,
                 color: exchangeProductColor,
                 storage: exchangeProductStorage,
                 salePrice: exchangeProductSalePrice,
                 currency: currency,
-                imei: exchangeProductImei,
-              }]);
+                imei: imei.trim(),
+              }))]);
               setExchangeProductName(""); setExchangeProductQuantity(1);
               setExchangeProductPrice(""); setExchangeProductColor("");
               setExchangeProductStorage(""); setExchangeProductSalePrice("");
-              setExchangeProductImei("");
+              setExchangeImeis([""]);
               setShowAddProductModal(false);
             }}
           >
