@@ -1923,6 +1923,10 @@ export async function downloadStoreReport(reportType, storeId) {
 
 // ─── BONUSES ──────────────────────────────────────────────────────────────────
 
+// Flat bonus label for staff-recorded online orders; kept out of the
+// per-turn accessory bonus progression (see getTurnBonusCount).
+export const ONLINE_BONUS_LABEL = "Porosi online";
+
 export async function createBonuses(bonusList) {
   return throwOnError(await supabase.from("bonuses").insert(bonusList).select());
 }
@@ -1937,7 +1941,8 @@ export async function getTurnBonusCount(turnId) {
   const { count, error: be } = await supabase
     .from("bonuses")
     .select("*", { count: "exact", head: true })
-    .in('"OrderID"', ids);
+    .in('"OrderID"', ids)
+    .neq('"ProductName"', ONLINE_BONUS_LABEL);
   return be ? 0 : (count ?? 0);
 }
 
@@ -2237,5 +2242,29 @@ export async function rejectOnlineOrder(id, note) {
     }).eq('"ID"', id).select().single()
   );
   logAudit("reject_online_order", "online_orders", id, { customer: record.CustomerName, note });
+  return record;
+}
+
+// Records an online order taken by staff inside the POS: it is saved already
+// accepted and linked to the real (unpaid) order created alongside it, so it
+// shows on both the Online Orders and Orders pages.
+export async function createOnlineOrderRecord({ customerName, phone, items, total, currency, storeName, orderId, notes }) {
+  const userId = parseInt(localStorage.getItem("ID")) || null;
+  const record = throwOnError(
+    await supabase.from("online_orders").insert({
+      CustomerName: customerName,
+      Phone:        phone || null,
+      Items:        items,
+      Total:        total,
+      Currency:     currency,
+      StoreName:    storeName || null,
+      Status:       "accepted",
+      Notes:        notes || null,
+      AcceptedBy:   userId,
+      AcceptedAt:   new Date().toISOString(),
+      OrderID:      orderId,
+    }).select().single()
+  );
+  logAudit("create_online_order", "online_orders", record.ID, { customer: customerName, orderId });
   return record;
 }

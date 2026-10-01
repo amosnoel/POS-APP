@@ -11,16 +11,19 @@ import {
   FormLabel, RadioGroup, FormControlLabel, Radio, Card, CardContent,
 } from "@mui/material";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getProducts, getStores, createOrder, createBonuses, getTurnBonusCount, getPhoneModels } from "../../services/api";
+import { getProducts, getStores, createOrder, createOnlineOrderRecord, createBonuses, ONLINE_BONUS_LABEL, getTurnBonusCount, getPhoneModels } from "../../services/api";
 import { supabase } from "../../lib/supabase";
 import PageHeader from "../../components/PageHeader";
 import { matchesSearch } from "../../utils/search";
 
 export default function CreateOrder() {
   const navigate = useNavigate();
+  // Opened from the Online Orders page: same flow, but the order is saved
+  // unpaid and also recorded as an online order.
+  const isOnline = !!useLocation().state?.online;
 
   const [products, setProducts] = useState([]);
   const [selectedProducts, setSelectedProducts] = useState([]);
@@ -115,7 +118,7 @@ export default function CreateOrder() {
   };
 
   useEffect(() => {
-    setAmountPaid(calculateTotal().toFixed(2));
+    setAmountPaid(isOnline ? "0" : calculateTotal().toFixed(2));
   }, [selectedProducts, customPrices, paymentMethod]);
 
   const handleSelectProduct = (product) => {
@@ -197,7 +200,7 @@ export default function CreateOrder() {
   };
 
   const submitOrder = async () => {
-    const paid = parseFloat(amountPaid);
+    const paid = isOnline ? 0 : parseFloat(amountPaid);
     const total = calculateTotal();
     const turnId = await resolveTurnId();
     try {
@@ -284,6 +287,50 @@ export default function CreateOrder() {
             console.error("Bonus error:", e);
             alert("Porosia u krijua, por bonusi dështoi:\n" + e.message);
           }
+        }
+      }
+
+      if (isOnline && result?.order_id) {
+        try {
+          const customer = customers.find((c) => String(c.ID) === String(selectedCustomerId));
+          await createOnlineOrderRecord({
+            customerName: clientName,
+            phone: customer?.Phone,
+            items: selectedProducts.map((p) => {
+              const disc = parseFloat(discounts[p.ID]) || 0;
+              return {
+                name: p.Name, color: p.Color, memory: p.Storage, quality: p.Condition || "I ri",
+                price: ((parseFloat(customPrices[p.ID]) || 0) * (1 - disc / 100)).toFixed(2),
+                currency, quantity: 1,
+              };
+            }),
+            total,
+            currency,
+            storeName: stores.find((s) => String(s.StoreID) === String(effectiveStoreId))?.StoreName,
+            orderId: result.order_id,
+            notes: orderNote.trim(),
+          });
+        } catch (e) {
+          console.error("Online order record error:", e);
+          alert("Porosia u krijua, por regjistrimi si porosi online dështoi:\n" + e.message);
+        }
+        // Flat 500 ALL bonus for whoever recorded the online sale
+        try {
+          await createBonuses([{
+            OrderID:       result.order_id,
+            TurnID:        parseInt(turnId ?? 0),
+            AgentID:       parseInt(localStorage.getItem("ID")),
+            StoreID:       parseInt(effectiveStoreId),
+            ProductName:   ONLINE_BONUS_LABEL,
+            SalePrice:     total,
+            Currency:      currency,
+            BonusAmount:   500,
+            BonusCurrency: "ALL",
+            Status:        "Unpaid",
+          }]);
+        } catch (e) {
+          console.error("Online bonus error:", e);
+          alert("Porosia u krijua, por bonusi dështoi:\n" + e.message);
         }
       }
 
@@ -452,7 +499,7 @@ export default function CreateOrder() {
 
   return (
     <Box>
-      <PageHeader title="Porosi e Re">
+      <PageHeader title={isOnline ? "Porosi Online e Re" : "Porosi e Re"}>
         <Button variant="outlined" startIcon={<Print />} onClick={handlePrintInvoice}>
           Printo faturën
         </Button>
@@ -649,6 +696,8 @@ export default function CreateOrder() {
             <TextField
               fullWidth label="Pagesa këtë herë" type="number" value={amountPaid}
               onChange={(e) => setAmountPaid(e.target.value)} sx={{ mb: 2 }}
+              disabled={isOnline}
+              helperText={isOnline ? "Porosi online — ruhet e papaguar" : undefined}
             />
             <TextField select fullWidth label="Mënyra e pagesës" value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value)} sx={{ mb: 2 }}>

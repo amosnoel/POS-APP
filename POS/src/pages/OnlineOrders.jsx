@@ -4,7 +4,8 @@ import {
   Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, Snackbar, Alert, Collapse,
 } from "@mui/material";
-import { CheckCircle, Block, ExpandMore, ExpandLess, Public } from "@mui/icons-material";
+import { CheckCircle, Block, ExpandMore, ExpandLess, Public, Add } from "@mui/icons-material";
+import { useNavigate } from "react-router-dom";
 import { fmtDateTime } from "../lib/date";
 import { getOnlineOrders, acceptOnlineOrder, rejectOnlineOrder } from "../services/api";
 import PageHeader from "../components/PageHeader";
@@ -52,6 +53,7 @@ function ItemsList({ items }) {
 }
 
 export default function OnlineOrdersPage() {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
@@ -104,7 +106,11 @@ export default function OnlineOrdersPage() {
 
   return (
     <Box>
-      <PageHeader title="Porositë Online" subtitle="Porosi të bëra nga faqja e internetit" />
+      <PageHeader title="Porositë Online" subtitle="Porosi të bëra nga faqja e internetit">
+        <Button variant="contained" startIcon={<Add />} onClick={() => navigate("/orders-create", { state: { online: true } })}>
+          Regjistro porosi online
+        </Button>
+      </PageHeader>
 
       <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 2.5 }}>
         {FILTERS.map((f) => {
@@ -168,6 +174,14 @@ export default function OnlineOrdersPage() {
                       )}
                     </Box>
                   </Collapse>
+
+                  {o.OrderID && (
+                    <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 1.5 }}>
+                      <Button size="small" variant="outlined" onClick={() => navigate(`/order/${o.OrderID}`)}>
+                        Shiko porosinë #{o.OrderID}
+                      </Button>
+                    </Box>
+                  )}
 
                   {o.Status === "pending" && (
                     <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", mt: 1.5 }}>
