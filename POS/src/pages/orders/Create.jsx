@@ -306,7 +306,6 @@ export default function CreateOrder() {
             }),
             total,
             currency,
-            storeId: effectiveStoreId,
             storeName: stores.find((s) => String(s.StoreID) === String(effectiveStoreId))?.StoreName,
             orderId: result.order_id,
             notes: orderNote.trim(),
