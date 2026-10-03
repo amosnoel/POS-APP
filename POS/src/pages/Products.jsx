@@ -354,6 +354,7 @@ export default function ProductsPage() {
                           <TableCell>{isAdmin ? "Çmimi Blerjes" : "Çmimi Shitjes"}</TableCell>
                           <TableCell>Ngjyra</TableCell>
                           <TableCell>Memoria</TableCell>
+                          <TableCell>Gjendja</TableCell>
                           <TableCell>Furnitori</TableCell>
                           <TableCell />
                         </TableRow>
@@ -369,7 +370,7 @@ export default function ProductsPage() {
                           <Fragment key={product.ID}>
                             {showGroupHeader && (
                               <TableRow>
-                                <TableCell colSpan={8} sx={{ bgcolor: "action.hover", fontWeight: 700, py: 0.75 }}>
+                                <TableCell colSpan={9} sx={{ bgcolor: "action.hover", fontWeight: 700, py: 0.75 }}>
                                   {product.Name || "—"} ({groupCount})
                                 </TableCell>
                               </TableRow>
@@ -383,6 +384,7 @@ export default function ProductsPage() {
                             <TableCell>{displayPrice(product)} {product.Currency}</TableCell>
                             <TableCell>{product.Color || "—"}</TableCell>
                             <TableCell>{product.Storage || "—"}</TableCell>
+                            <TableCell>{product.Condition || "I ri"}</TableCell>
                             <TableCell sx={{ color: "text.secondary" }}>
                               {supplies.find((s) => s.ID === product.SupplierID)?.SupplierName ?? "—"}
                             </TableCell>
@@ -415,7 +417,7 @@ export default function ProductsPage() {
                         })}
                         {rows.length === 0 && (
                           <TableRow>
-                            <TableCell colSpan={8} align="center" sx={{ py: 3, color: "text.secondary" }}>
+                            <TableCell colSpan={9} align="center" sx={{ py: 3, color: "text.secondary" }}>
                               {groupByModel
                                 ? "Nuk ka telefona në këtë dyqan."
                                 : anyFilterActive ? "Nuk ka produkte që përputhen me filtrat." : "Nuk ka produkte në këtë dyqan."}
