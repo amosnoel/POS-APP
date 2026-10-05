@@ -66,6 +66,11 @@ export default function ProductHistoryPage() {
   const isInStock = result?.stock.length > 0;
   const wasSold = result?.sold.length > 0;
   const inService = result?.service.some((s) => s.Status === "at_service");
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
+  // Buy price for a sold item: taken from the supply record with the same IMEI
+  const buyPriceByImei = Object.fromEntries(
+    (result?.supply ?? []).filter((sp) => sp.IMEI).map((sp) => [sp.IMEI, sp])
+  );
 
   return (
     <Box>
@@ -130,7 +135,7 @@ export default function ProductHistoryPage() {
                 <Row key={sp.ID}>
                   <Typography fontWeight={600} fontSize={14}>{sp.Name} · {sp.Color} · {sp.Storage}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    IMEI: {sp.IMEI || "—"} · Furnitor: {sp.supply?.SupplierName || "—"} · Data: {sp.supply?.Date ? fmtDateTime(sp.supply.Date) : "—"} · Dyqani: {sp.stores?.StoreName || "—"}
+                    IMEI: {sp.IMEI || "—"} · Furnitor: {sp.supply?.SupplierName || "—"} ·{isAdmin && ` Çmimi blerje: ${sp.Price ?? "—"} ${sp.Currency || ""} ·`} Data: {sp.supply?.Date ? fmtDateTime(sp.supply.Date) : "—"} · Dyqani: {sp.stores?.StoreName || "—"}
                   </Typography>
                 </Row>
               ))}
@@ -140,7 +145,9 @@ export default function ProductHistoryPage() {
               icon={<LocalMall fontSize="small" color="success" />}
               title="Historia e Shitjeve" color="success" count={result.sold.length}
             >
-              {result.sold.map((item) => (
+              {result.sold.map((item) => {
+                const bought = buyPriceByImei[item.IMEI];
+                return (
                 <Row key={item.ID}>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
                     <Typography fontWeight={600} fontSize={14}>Porosi #{item.orders?.ID ?? item.OrderID}</Typography>
@@ -155,10 +162,11 @@ export default function ProductHistoryPage() {
                   </Box>
                   <Typography variant="caption" color="text.secondary">
                     Klient: {item.orders?.ClientName || "—"} · Data: {item.orders?.OrderDate ? fmtDateTime(item.orders.OrderDate) : "—"} ·{" "}
-                    Çmimi: {parseFloat(item.Price || 0).toFixed(2)} {item.orders?.Currency || ""} · Dyqani: {item.orders?.stores?.StoreName || "—"}
+                    {isAdmin && <>Çmimi blerje: {bought ? `${bought.Price} ${bought.Currency || ""}` : "—"} · Çmimi shitje: </>}{!isAdmin && "Çmimi: "}{parseFloat(item.Price || 0).toFixed(2)} {item.orders?.Currency || ""} · Dyqani: {item.orders?.stores?.StoreName || "—"}
                   </Typography>
                 </Row>
-              ))}
+                );
+              })}
             </Section>
 
             <Section
