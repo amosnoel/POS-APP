@@ -10,7 +10,8 @@ import {
 import { ArrowBack, Edit, Print, Undo } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getOrder, getOrderItems, getUsers, getStores, processReturn, updateOrder, updateOrderItem } from "../../services/api";
+import { getOrder, getOrderItems, getUsers, getStores, processReturn, updateOrder, updateOrderItem, getEurToAllRate } from "../../services/api";
+import { itemCostProfit, fmtProfit } from "../../lib/profit";
 import PageHeader from "../../components/PageHeader";
 
 const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
@@ -20,6 +21,8 @@ export default function OrderDetail() {
   const navigate = useNavigate();
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const [order, setOrder] = useState(null);
+  const [eurAllRate, setEurAllRate] = useState(108);
+  useEffect(() => { if (isAdmin) getEurToAllRate().then(setEurAllRate).catch(() => {}); }, [isAdmin]);
   const [items, setItems] = useState([]);
   const [users, setUsers] = useState([]);
   const [stores, setStores] = useState([]);
@@ -401,12 +404,16 @@ export default function OrderDetail() {
                   <TableCell>IMEI</TableCell>
                   <TableCell>Ngjyra</TableCell>
                   <TableCell>Memoria</TableCell>
+                  {isAdmin && <TableCell align="right">Blerë</TableCell>}
                   <TableCell align="right">Çmimi</TableCell>
+                  {isAdmin && <TableCell align="right">Fitimi</TableCell>}
                   {isAdmin && <TableCell />}
                 </TableRow>
               </TableHead>
               <TableBody>
-                {items.map((item) => (
+                {items.map((item) => {
+                  const cp = isAdmin ? itemCostProfit(item, order.Currency, eurAllRate) : null;
+                  return (
                   <TableRow key={item.ID}>
                     <TableCell sx={{ fontWeight: 500 }}>{item.ProductName || "—"}</TableCell>
                     <TableCell sx={{ fontFamily: "monospace", fontSize: 13, color: "text.secondary" }}>
@@ -414,9 +421,19 @@ export default function OrderDetail() {
                     </TableCell>
                     <TableCell>{item.Color || "—"}</TableCell>
                     <TableCell>{item.ProductSpec || "—"}</TableCell>
+                    {isAdmin && (
+                      <TableCell align="right">
+                        {cp ? `${cp.cost.toFixed(2)} ${order.Currency}` : "—"}
+                      </TableCell>
+                    )}
                     <TableCell align="right" sx={{ fontWeight: 600 }}>
                       {parseFloat(item.Price ?? item.SalePrice ?? 0).toFixed(2)} {order.Currency}
                     </TableCell>
+                    {isAdmin && (
+                      <TableCell align="right" sx={{ fontWeight: 600, color: cp ? (cp.profit >= 0 ? "success.main" : "error.main") : "text.secondary" }}>
+                        {cp ? `${fmtProfit(cp.profit)} ${order.Currency}` : "—"}
+                      </TableCell>
+                    )}
                     {isAdmin && (
                       <TableCell align="right">
                         <IconButton size="small" onClick={() => handleOpenEditItem(item)}>
@@ -425,10 +442,11 @@ export default function OrderDetail() {
                       </TableCell>
                     )}
                   </TableRow>
-                ))}
+                  );
+                })}
                 {items.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={isAdmin ? 6 : 5} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                    <TableCell colSpan={isAdmin ? 8 : 5} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka produkte.
                     </TableCell>
                   </TableRow>

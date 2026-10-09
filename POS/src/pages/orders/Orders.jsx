@@ -10,8 +10,9 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import dayjs from "dayjs";
-import { getOrders, getUsers, getStores, searchOrderByImei, getOrderItems } from "../../services/api";
+import { getOrders, getUsers, getStores, searchOrderByImei, getOrderItems, getEurToAllRate } from "../../services/api";
 import { fmtDateTime } from "../../lib/date";
+import { itemCostProfit, fmtProfit } from "../../lib/profit";
 import PageHeader from "../../components/PageHeader";
 
 const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
@@ -20,6 +21,8 @@ export default function Orders() {
   const navigate = useNavigate();
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const myStoreId = localStorage.getItem("StoreID");
+  const [eurAllRate, setEurAllRate] = useState(108);
+  useEffect(() => { if (isAdmin) getEurToAllRate().then(setEurAllRate).catch(() => {}); }, [isAdmin]);
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
   const [stores, setStores] = useState([]);
@@ -264,9 +267,22 @@ export default function Orders() {
                                         {item.WarrantyMonths ? ` · Garancia: ${item.WarrantyMonths} muaj` : ""}
                                       </Typography>
                                     </Box>
-                                    <Typography variant="body2" fontWeight={600}>
-                                      {parseFloat(item.Price ?? item.SalePrice ?? 0).toFixed(2)} {order.Currency}
-                                    </Typography>
+                                    <Box sx={{ textAlign: "right" }}>
+                                      <Typography variant="body2" fontWeight={600}>
+                                        {parseFloat(item.Price ?? item.SalePrice ?? 0).toFixed(2)} {order.Currency}
+                                      </Typography>
+                                      {isAdmin && (() => {
+                                        const cp = itemCostProfit(item, order.Currency, eurAllRate);
+                                        return cp ? (
+                                          <Typography variant="caption" color="text.secondary">
+                                            Blerë: {cp.cost.toFixed(2)} · Fitimi:{" "}
+                                            <Box component="span" sx={{ color: cp.profit >= 0 ? "success.main" : "error.main", fontWeight: 600 }}>
+                                              {fmtProfit(cp.profit)} {order.Currency}
+                                            </Box>
+                                          </Typography>
+                                        ) : null;
+                                      })()}
+                                    </Box>
                                   </Box>
                                 ))}
                               </Box>

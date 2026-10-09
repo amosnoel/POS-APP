@@ -32,7 +32,7 @@ export default function CreateOrder() {
   const [searchTerm, setSearchTerm] = useState("");
   const [amountPaid, setAmountPaid] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
-  const [currency, setCurrency] = useState("EUR");
+  const [currency, setCurrency] = useState("ALL");
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "info" });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [exchangeType, setExchangeType] = useState("normal");
