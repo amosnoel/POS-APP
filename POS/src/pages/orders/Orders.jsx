@@ -275,7 +275,7 @@ export default function Orders() {
                                         const cp = itemCostProfit(item, order.Currency, eurAllRate);
                                         return cp ? (
                                           <Typography variant="caption" color="text.secondary">
-                                            Blerë: {cp.cost.toFixed(2)} · Fitimi:{" "}
+                                            Blerë: {cp.costRaw.toFixed(2)} {cp.costCurrency} · Fitimi:{" "}
                                             <Box component="span" sx={{ color: cp.profit >= 0 ? "success.main" : "error.main", fontWeight: 600 }}>
                                               {fmtProfit(cp.profit)} {order.Currency}
                                             </Box>

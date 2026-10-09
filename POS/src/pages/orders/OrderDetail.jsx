@@ -423,7 +423,7 @@ export default function OrderDetail() {
                     <TableCell>{item.ProductSpec || "—"}</TableCell>
                     {isAdmin && (
                       <TableCell align="right">
-                        {cp ? `${cp.cost.toFixed(2)} ${order.Currency}` : "—"}
+                        {cp ? `${cp.costRaw.toFixed(2)} ${cp.costCurrency}` : "—"}
                       </TableCell>
                     )}
                     <TableCell align="right" sx={{ fontWeight: 600 }}>
