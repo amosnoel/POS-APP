@@ -1306,12 +1306,14 @@ export async function getPaidOrderMargins() {
 export async function getTodayOrderMargins() {
   const storeIds = getMyStoreIds();
   const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
-  const todayStr = new Date().toISOString().split("T")[0];
-  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowStr = tomorrow.toISOString().split("T")[0];
+  // Local-day boundaries, so late-night sales aren't pushed onto the wrong UTC day
+  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1);
+  const todayStr = dayStart.toISOString();
+  const tomorrowStr = dayEnd.toISOString();
 
   const [{ data: paidOrders, error: oe }, { data: services, error: se }] = await Promise.all([
-    applyFilter(supabase.from("orders").select('"ID","Currency"').eq('"Status"', "Paid").gte('"OrderDate"', todayStr).lt('"OrderDate"', tomorrowStr)),
+    applyFilter(supabase.from("orders").select('"ID","Currency"').neq('"Status"', "Returned").gte('"OrderDate"', todayStr).lt('"OrderDate"', tomorrowStr)),
     applyFilter(supabase.from("client_service").select('"Price","Cost","Currency","CostCurrency"').eq('"Status"', "paid").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
   ]);
   if (oe) throw new Error(oe.message);
