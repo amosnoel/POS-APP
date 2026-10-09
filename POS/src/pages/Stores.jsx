@@ -4,12 +4,13 @@ import {
   IconButton, TableContainer, CircularProgress,
   Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, MenuItem, DialogContentText, Box, Card, CardContent,
-  Snackbar, Alert, Typography,
+  Snackbar, Alert, Typography, ToggleButton, ToggleButtonGroup,
 } from "@mui/material";
 import { Add, Delete as DeleteIcon } from "@mui/icons-material";
 import { BarChart } from "@mui/x-charts/BarChart";
 import { LineChart } from "@mui/x-charts/LineChart";
-import { getStores, addStore, deleteStore, downloadStoreReport, getDailySalesByStore } from "../services/api";
+import { getStores, addStore, deleteStore, downloadStoreReport, getDailySalesByStore, getOrderLinesForProfit, getEurToAllRate } from "../services/api";
+import { itemCostProfit, fmtProfit } from "../lib/profit";
 import PageHeader from "../components/PageHeader";
 
 export default function StoresPage() {
@@ -21,13 +22,55 @@ export default function StoresPage() {
   const [selectedStore, setSelectedStore] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [dailyByStore, setDailyByStore] = useState(null);
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
+  const [profitLines, setProfitLines] = useState([]);
+  const [eurAllRate, setEurAllRate] = useState(108);
+  const [period, setPeriod] = useState("today");
 
   useEffect(() => {
     Promise.all([getStores(), getDailySalesByStore()])
       .then(([s, d]) => { setStores(s); setDailyByStore(d); })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+    if (isAdmin) {
+      Promise.all([getOrderLinesForProfit(6), getEurToAllRate()])
+        .then(([lines, rate]) => { setProfitLines(lines); setEurAllRate(rate); })
+        .catch(console.error);
+    }
+  }, [isAdmin]);
+
+  // Last 6 calendar months, newest first, as { key: "2026-10", label: "Tet 2026" }
+  const monthOptions = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
+    return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: d.toLocaleDateString("sq-AL", { month: "long", year: "numeric" }) };
+  });
+
+  const inPeriod = (dateStr) => {
+    const d = new Date(dateStr);
+    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+    if (period === "today") return d >= startOfToday;
+    if (period === "7d" || period === "30d") {
+      const from = new Date(startOfToday);
+      from.setDate(from.getDate() - (period === "7d" ? 6 : 29));
+      return d >= from;
+    }
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` === period;
+  };
+
+  // Profit per store, kept in the currency the order was sold in (no EUR/ALL mixing)
+  const profitByStore = (() => {
+    const out = {};
+    for (const l of profitLines) {
+      if (!inPeriod(l.OrderDate)) continue;
+      const cp = itemCostProfit(l, l.OrderCurrency, eurAllRate);
+      if (!cp) continue;
+      const row = (out[l.StoreID] ??= { eur: 0, all: 0 });
+      if (l.OrderCurrency === "EUR") row.eur += cp.profit; else row.all += cp.profit;
+    }
+    return out;
+  })();
+  const profitTotals = Object.values(profitByStore).reduce(
+    (t, r) => ({ eur: t.eur + r.eur, all: t.all + r.all }), { eur: 0, all: 0 });
 
   const handleExcelDownload = async (storeId, reportType) => {
     try {
@@ -122,6 +165,56 @@ export default function StoresPage() {
           )}
         </CardContent>
       </Card>
+
+      {isAdmin && (
+        <Card sx={{ mb: 3 }}>
+          <Box sx={{ px: 3, py: 2, borderBottom: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            <Typography fontWeight={700} fontSize={15} sx={{ flex: 1 }}>Fitimi sipas dyqanit</Typography>
+            <ToggleButtonGroup size="small" exclusive value={["today", "7d", "30d"].includes(period) ? period : null}
+              onChange={(_, v) => v && setPeriod(v)}>
+              <ToggleButton value="today">Sot</ToggleButton>
+              <ToggleButton value="7d">7 ditë</ToggleButton>
+              <ToggleButton value="30d">30 ditë</ToggleButton>
+            </ToggleButtonGroup>
+            <TextField select size="small" label="Muaji" sx={{ minWidth: 160 }}
+              value={["today", "7d", "30d"].includes(period) ? "" : period}
+              onChange={(e) => setPeriod(e.target.value)}>
+              {monthOptions.map((m) => <MenuItem key={m.key} value={m.key}>{m.label}</MenuItem>)}
+            </TextField>
+          </Box>
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Dyqani</TableCell>
+                  <TableCell align="right">Fitimi EUR</TableCell>
+                  <TableCell align="right">Fitimi ALL</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {stores.map((s) => {
+                  const r = profitByStore[s.StoreID] ?? { eur: 0, all: 0 };
+                  return (
+                    <TableRow key={s.StoreID}>
+                      <TableCell sx={{ fontWeight: 500 }}>{s.StoreName}</TableCell>
+                      <TableCell align="right" sx={{ color: r.eur < 0 ? "error.main" : "success.main", fontWeight: 600 }}>€ {fmtProfit(r.eur)}</TableCell>
+                      <TableCell align="right" sx={{ color: r.all < 0 ? "error.main" : "success.main", fontWeight: 600 }}>{fmtProfit(r.all)} L</TableCell>
+                    </TableRow>
+                  );
+                })}
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 700 }}>Gjithsej</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>€ {fmtProfit(profitTotals.eur)}</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700 }}>{fmtProfit(profitTotals.all)} L</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 3, py: 1.5 }}>
+            Fitimi = çmimi i shitjes − çmimi i blerjes, sipas monedhës së shitjes. Porositë e kthyera dhe artikujt pa çmim blerjeje nuk llogariten.
+          </Typography>
+        </Card>
+      )}
 
       {/* Per-store daily line charts */}
       {!loading && dailyByStore && dailyByStore.days.length > 0 && (() => {

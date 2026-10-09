@@ -1352,6 +1352,43 @@ export async function getTodayOrderMargins() {
   return { totalCostEur, totalCostAll, revenueEur, revenueAll };
 }
 
+// Every non-returned order line from the last `months` months, flattened with its
+// order's store/currency/date, so callers can bucket profit by store and period.
+export async function getOrderLinesForProfit(months = 6) {
+  const storeIds = getMyStoreIds();
+  const since = new Date();
+  since.setMonth(since.getMonth() - months + 1, 1);
+  since.setHours(0, 0, 0, 0);
+
+  const orders = [];
+  for (let from = 0; ; from += 1000) {
+    let q = supabase.from("orders").select('"ID","StoreID","Currency","OrderDate"')
+      .neq('"Status"', "Returned").gte('"OrderDate"', since.toISOString())
+      .order('"ID"').range(from, from + 999);
+    if (storeIds) q = q.in('"StoreID"', storeIds);
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    orders.push(...data);
+    if (data.length < 1000) break;
+  }
+
+  const byId = Object.fromEntries(orders.map((o) => [o.ID, o]));
+  const ids = orders.map((o) => o.ID);
+  const lines = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase
+      .from("order_item")
+      .select('"OrderID","Price","CostPrice","CostCurrency"')
+      .in('"OrderID"', ids.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+    for (const it of data) {
+      const o = byId[it.OrderID];
+      lines.push({ ...it, StoreID: o.StoreID, OrderCurrency: o.Currency, OrderDate: o.OrderDate });
+    }
+  }
+  return lines;
+}
+
 // ─── ANALYTICS ────────────────────────────────────────────────────────────────
 
 export async function getDailySales() {
