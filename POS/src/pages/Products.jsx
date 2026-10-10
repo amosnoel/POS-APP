@@ -22,6 +22,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [stores, setStores] = useState([]);
   const [supplies, setSupplies] = useState([]);
+  const supplyDate = (product) => supplies.find((s) => s.ID === product.SupplierID)?.Date;
   const [phoneModels, setPhoneModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [openDialog, setOpenDialog] = useState(false);
@@ -203,7 +204,7 @@ export default function ProductsPage() {
     doc.text(`Data: ${fmtDateTime(new Date().toISOString())}   Gjithsej: ${list.length} telefona`, 14, 26);
     autoTable(doc, {
       startY: 32,
-      head: [["Nr", "Emri", "IMEI", isAdmin ? "Çmimi Blerjes" : "Çmimi Shitjes", "Ngjyra", "Memoria", "Gjendja", "Furnitori"]],
+      head: [["Nr", "Emri", "IMEI", isAdmin ? "Çmimi Blerjes" : "Çmimi Shitjes", "Ngjyra", "Memoria", "Gjendja", "Furnitori", "Furnizuar më"]],
       body: list.map((p, i) => [
         i + 1,
         p.Name || "—",
@@ -213,6 +214,7 @@ export default function ProductsPage() {
         p.Storage || "—",
         p.Condition || "—",
         supplies.find((s) => s.ID === p.SupplierID)?.SupplierName ?? "—",
+        supplyDate(p) ? fmtDate(supplyDate(p)) : "—",
       ]),
       styles: { fontSize: 7 },
       headStyles: { fillColor: [124, 58, 237] },
@@ -356,6 +358,7 @@ export default function ProductsPage() {
                           <TableCell>Memoria</TableCell>
                           <TableCell>Gjendja</TableCell>
                           <TableCell>Furnitori</TableCell>
+                          <TableCell>Furnizuar më</TableCell>
                           <TableCell />
                         </TableRow>
                       </TableHead>
@@ -370,7 +373,7 @@ export default function ProductsPage() {
                           <Fragment key={product.ID}>
                             {showGroupHeader && (
                               <TableRow>
-                                <TableCell colSpan={9} sx={{ bgcolor: "action.hover", fontWeight: 700, py: 0.75 }}>
+                                <TableCell colSpan={10} sx={{ bgcolor: "action.hover", fontWeight: 700, py: 0.75 }}>
                                   {product.Name || "—"} ({groupCount})
                                 </TableCell>
                               </TableRow>
@@ -387,6 +390,9 @@ export default function ProductsPage() {
                             <TableCell>{product.Condition || "I ri"}</TableCell>
                             <TableCell sx={{ color: "text.secondary" }}>
                               {supplies.find((s) => s.ID === product.SupplierID)?.SupplierName ?? "—"}
+                            </TableCell>
+                            <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
+                              {supplyDate(product) ? fmtDate(supplyDate(product)) : "—"}
                             </TableCell>
                             <TableCell align="right">
                               <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
