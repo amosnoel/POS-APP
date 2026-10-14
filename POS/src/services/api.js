@@ -440,7 +440,7 @@ export async function getSupplyProducts(supplierId) {
 export async function updateSupply(supplyId, fields) {
   if (fields.SupplyValue != null || fields.AmountPaid != null || fields.SupplyCurrency != null) {
     const before = throwOnError(
-      await supabase.from("supply").select('"SupplyValue","AmountPaid","SupplyCurrency","StoreID"').eq('"ID"', supplyId).single()
+      await supabase.from("supply").select('"SupplyValue","AmountPaid","SupplyCurrency","StoreID","Type","TurnID"').eq('"ID"', supplyId).single()
     );
     const oldPaid  = parseFloat(before.AmountPaid) || 0;
     const newPaid  = fields.AmountPaid != null ? parseFloat(fields.AmountPaid) || 0 : oldPaid;
@@ -455,6 +455,24 @@ export async function updateSupply(supplyId, fields) {
       delta[oldCur === "EUR" ? "EUR" : "ALL"] += oldPaid;
       delta[newCur === "EUR" ? "EUR" : "ALL"] -= newPaid;
       await adjustStoredBalance("stores", "StoreID", before.StoreID, delta);
+    }
+
+    // A supply created by an exchange order took its full value out of that
+    // order's turn (in the supply's currency), so a currency change moves that
+    // deduction from the old currency to the new one — and into the store's
+    // balance too when the turn is already closed (closing rolls it into the store).
+    if (before.Type === "Exchange" && before.TurnID && oldCur !== newCur) {
+      const oldValue = parseFloat(before.SupplyValue) || 0;
+      const delta = { EUR: 0, ALL: 0 };
+      delta[oldCur === "EUR" ? "EUR" : "ALL"] += oldValue;
+      delta[newCur === "EUR" ? "EUR" : "ALL"] -= newValue;
+      await adjustStoredBalance("sales_turns", "TurnID", before.TurnID, delta);
+      const turn = throwOnError(
+        await supabase.from("sales_turns").select('"ClosedAt","StoreID"').eq('"TurnID"', before.TurnID).single()
+      );
+      if (turn.ClosedAt && turn.StoreID) {
+        await adjustStoredBalance("stores", "StoreID", turn.StoreID, delta);
+      }
     }
 
     const amountDue = Math.max(0, newValue - newPaid);
