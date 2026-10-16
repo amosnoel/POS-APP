@@ -660,7 +660,7 @@ export default function SupplyPage() {
 
   const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
 
-  const renderInvoicePage = (doc, s, products, isFirst) => {
+  const renderInvoicePage = (doc, s, products, isFirst, detailed = false) => {
     if (!isFirst) doc.addPage();
     const cur = s.SupplyCurrency || "EUR";
     doc.setFontSize(16); doc.setFont("helvetica", "bold");
@@ -685,6 +685,36 @@ export default function SupplyPage() {
     };
 
     let startY = 54;
+
+    // Single-supply invoice: one row per unit with every detail
+    if (detailed) {
+      const money = (p) => `${parseFloat(p.Price || 0).toFixed(2)} ${p.Currency || cur}`;
+      const unitRows = (list) => [...list]
+        .sort((a, b) => (a.Name || "").localeCompare(b.Name || ""))
+        .map((p, i) => [
+          i + 1, p.Name || "—", p.IMEI || "—", p.Color || "—", p.Storage || "—",
+          p.Condition || "—", money(p),
+        ]);
+      const sections = [
+        ["Telefona", phones, [37, 99, 235]],
+        ["Aksesorë", accs, [16, 150, 72]],
+      ];
+      for (const [title, list, color] of sections) {
+        if (!list.length) continue;
+        doc.setFontSize(10); doc.setFont("helvetica", "bold");
+        doc.text(`${title} (${list.length})`, 14, startY); startY += 2;
+        autoTable(doc, {
+          startY,
+          head: [["Nr", "Emri", "IMEI", "Ngjyra", "Memoria", "Gjendja", "Çmimi"]],
+          body: unitRows(list),
+          styles: { fontSize: 8 },
+          headStyles: { fillColor: color },
+          margin: { left: 14, right: 14 },
+        });
+        startY = doc.lastAutoTable.finalY + 6;
+      }
+      return;
+    }
 
     if (phones.length > 0) {
       const rows = groupBy(phones, (p) => `${p.Name}||${p.Storage || ""}`).map((g) => [
@@ -728,7 +758,7 @@ export default function SupplyPage() {
     try {
       const products = await getSupplyProducts(s.ID);
       const doc = new jsPDF();
-      renderInvoicePage(doc, s, products, true);
+      renderInvoicePage(doc, s, products, true, true);
       doc.save(`fatura_${s.ID}.pdf`);
     } catch (err) { console.error(err); }
   };
