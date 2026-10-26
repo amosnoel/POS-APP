@@ -3,15 +3,84 @@ import {
   Table, TableHead, TableRow, TableCell, TableBody, Typography,
   TableContainer, CircularProgress, Button, Dialog, DialogTitle,
   DialogContent, DialogActions, MenuItem,
-  Box, Card, CardContent, Chip, Snackbar, Alert, TextField, InputAdornment, List,
+  Box, Card, CardContent, Chip, Snackbar, Alert, TextField, InputAdornment, List, Autocomplete,
+  Popover, Checkbox, FormControlLabel, Divider,
 } from "@mui/material";
-import { ChangeCircle, Download, MoveDown, PictureAsPdf, Search, Sort } from "@mui/icons-material";
+import { ArrowDownward, ArrowUpward, ChangeCircle, Download, FilterAlt, MoveDown, PictureAsPdf, Search, Sort } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { fmtDate, fmtDateTime } from "../lib/date";
 import { getProducts, getChainProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels, getUsers, transferProduct } from "../services/api";
 import PageHeader from "../components/PageHeader";
 import { matchesSearch, matchesAny } from "../utils/search";
+
+const storageValue = (p) => p.Storage || "—";
+const conditionValue = (p) => p.Condition || "I ri";
+
+// Excel-style column header: click to sort and/or pick which values to show.
+function ColumnHeader({ label, active, sortDir, onSort, options, selected, onSelect, range, onRange }) {
+  const [anchor, setAnchor] = useState(null);
+  const filtered = (options && selected) || (range && (range.min !== "" || range.max !== ""));
+  return (
+    <TableCell>
+      <Box
+        onClick={(e) => setAnchor(e.currentTarget)}
+        sx={{ display: "inline-flex", alignItems: "center", gap: 0.25, cursor: "pointer", userSelect: "none" }}
+      >
+        {label}
+        {active && (sortDir === "asc" ? <ArrowUpward sx={{ fontSize: 14 }} /> : <ArrowDownward sx={{ fontSize: 14 }} />)}
+        <FilterAlt sx={{ fontSize: 15, color: filtered ? "primary.main" : "text.disabled" }} />
+      </Box>
+      <Popover open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)}>
+        <Box sx={{ p: 1.5, minWidth: 200, maxWidth: 260 }}>
+          <Button size="small" fullWidth startIcon={<ArrowUpward fontSize="small" />} onClick={() => { onSort("asc"); setAnchor(null); }}
+            sx={{ justifyContent: "flex-start" }}>Rendit nga më e vogla</Button>
+          <Button size="small" fullWidth startIcon={<ArrowDownward fontSize="small" />} onClick={() => { onSort("desc"); setAnchor(null); }}
+            sx={{ justifyContent: "flex-start" }}>Rendit nga më e madhja</Button>
+          {active && <Button size="small" fullWidth color="inherit" onClick={() => { onSort(null); setAnchor(null); }}
+            sx={{ justifyContent: "flex-start" }}>Hiq renditjen</Button>}
+          <Divider sx={{ my: 1 }} />
+          {options && (
+            <Box sx={{ maxHeight: 220, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+              {options.map((o) => (
+                <FormControlLabel
+                  key={o}
+                  label={o}
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={!selected || selected.has(o)}
+                      onChange={(e) => {
+                        const next = new Set(selected || options);
+                        e.target.checked ? next.add(o) : next.delete(o);
+                        onSelect(next.size === options.length ? null : next);
+                        setAnchor(null);
+                      }}
+                    />
+                  }
+                />
+              ))}
+            </Box>
+          )}
+          {range && (
+            <Box sx={{ display: "flex", gap: 1 }}>
+              <TextField size="small" type="number" label="Min" value={range.min}
+                onChange={(e) => onRange({ ...range, min: e.target.value })} />
+              <TextField size="small" type="number" label="Max" value={range.max}
+                onChange={(e) => onRange({ ...range, max: e.target.value })} />
+            </Box>
+          )}
+          {filtered && (
+            <Button size="small" fullWidth color="inherit" sx={{ mt: 1 }}
+              onClick={() => { options ? onSelect(null) : onRange({ min: "", max: "" }); setAnchor(null); }}>
+              Pastro filtrin
+            </Button>
+          )}
+        </Box>
+      </Popover>
+    </TableCell>
+  );
+}
 
 export default function ProductsPage() {
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
@@ -39,6 +108,10 @@ export default function ProductsPage() {
   const [brandFilter, setBrandFilter] = useState("");
   const [nameFilter, setNameFilter] = useState("");
   const [imeiFilter, setImeiFilter] = useState("");
+  const [colSort, setColSort] = useState(null); // { key: "Storage"|"Condition"|"Price", dir }
+  const [storageSel, setStorageSel] = useState(null); // null = all values
+  const [conditionSel, setConditionSel] = useState(null);
+  const [priceRange, setPriceRange] = useState({ min: "", max: "" });
 
   useEffect(() => {
     Promise.all([getProducts(), getStores(), getSupply(), getPhoneModels(), getUsers()])
@@ -234,13 +307,33 @@ export default function ProductsPage() {
   const applyFilters = (list) =>
     list.filter((p) => {
       const brandMatch = !brandFilter || brandModelNames.has(p.Name);
-      const nameMatch = !nameFilter || matchesSearch(p.Name, nameFilter);
+      // Searching a phone model shouldn't surface cases/accessories whose names mention it.
+      const nameMatch = !nameFilter || ((p.Type === "Telefon" || (!p.Type && p.IMEI)) && matchesSearch(p.Name, nameFilter));
       const imeiMatch = !imeiFilter || p.IMEI?.toLowerCase().includes(imeiFilter.toLowerCase());
-      return brandMatch && nameMatch && imeiMatch;
+      const storageMatch = !storageSel || storageSel.has(storageValue(p));
+      const conditionMatch = !conditionSel || conditionSel.has(conditionValue(p));
+      const price = Number(displayPrice(p));
+      const priceMatch =
+        (priceRange.min === "" || price >= Number(priceRange.min)) &&
+        (priceRange.max === "" || price <= Number(priceRange.max));
+      return brandMatch && nameMatch && imeiMatch && storageMatch && conditionMatch && priceMatch;
     });
 
+  const sortValue = (p) =>
+    colSort.key === "Price" ? Number(displayPrice(p)) : colSort.key === "Storage" ? storageValue(p) : conditionValue(p);
+  const applyColSort = (list) => {
+    if (!colSort) return list;
+    const m = colSort.dir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      const x = sortValue(a), y = sortValue(b);
+      return m * (typeof x === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true }));
+    });
+  };
+  const storageOptions = [...new Set(products.map(storageValue))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const conditionOptions = [...new Set(products.map(conditionValue))].sort();
+
   const visibleStores = isAdmin ? stores : stores.filter((s) => String(s.StoreID) === String(myStoreId));
-  const anyFilterActive = brandFilter || nameFilter || imeiFilter;
+  const anyFilterActive = brandFilter || nameFilter || imeiFilter || storageSel || conditionSel || priceRange.min !== "" || priceRange.max !== "";
 
   const totalVisible = visibleStores.reduce(
     (sum, store) => sum + applyFilters(products.filter((p) => p.StoreID === store.StoreID)).length,
@@ -283,10 +376,23 @@ export default function ProductsPage() {
               <MenuItem value="">Të gjitha markat</MenuItem>
               {brands.map((b) => <MenuItem key={b} value={b}>{b}</MenuItem>)}
             </TextField>
-            <TextField
-              label="Kërko sipas modelit"
-              value={nameFilter}
-              onChange={(e) => setNameFilter(e.target.value)}
+            <Autocomplete
+              freeSolo
+              options={phoneModels}
+              inputValue={nameFilter}
+              onInputChange={(_, v) => setNameFilter(v)}
+              onChange={(_, v) => setNameFilter(typeof v === "string" ? v : v?.model_name ?? "")}
+              getOptionLabel={(o) => (typeof o === "string" ? o : o.model_name)}
+              filterOptions={(opts, { inputValue }) =>
+                opts.filter((m) => matchesAny(inputValue, m.model_name, `${m.brand} ${m.model_name}`)).slice(0, 50)
+              }
+              renderOption={(props, m) => (
+                <li {...props} key={m.id}>
+                  <Typography fontSize={13} color="text.secondary" sx={{ mr: 1 }}>{m.brand}</Typography>
+                  {m.model_name}
+                </li>
+              )}
+              renderInput={(params) => <TextField {...params} label="Kërko sipas modelit" />}
               sx={{ flex: "2 1 180px" }}
             />
             <TextField
@@ -299,7 +405,7 @@ export default function ProductsPage() {
             {anyFilterActive && (
               <Button
                 variant="outlined" color="inherit"
-                onClick={() => { setBrandFilter(""); setNameFilter(""); setImeiFilter(""); }}
+                onClick={() => { setBrandFilter(""); setNameFilter(""); setImeiFilter(""); setStorageSel(null); setConditionSel(null); setPriceRange({ min: "", max: "" }); setColSort(null); }}
                 sx={{ height: 40 }}
               >
                 Pastro
@@ -321,10 +427,10 @@ export default function ProductsPage() {
           // row, then "17 Pro", etc. — and leave accessories out of this
           // view entirely; grouping by exact name isn't useful for them.
           const rows = groupByModel
-            ? [...filtered.filter(isPhoneRow)].sort((a, b) =>
-                (a.Name || "").localeCompare(b.Name || "") || (a.Storage || "").localeCompare(b.Storage || "")
+            ? applyColSort(filtered.filter(isPhoneRow)).sort((a, b) =>
+                (a.Name || "").localeCompare(b.Name || "") || (colSort ? 0 : (a.Storage || "").localeCompare(b.Storage || ""))
               )
-            : filtered;
+            : applyColSort(filtered);
           let lastModel = null;
           return (
             <Box key={store.StoreID} sx={{ mb: 3 }}>
@@ -353,10 +459,25 @@ export default function ProductsPage() {
                           <TableCell>NR</TableCell>
                           <TableCell>Emri</TableCell>
                           <TableCell sx={{ fontFamily: "monospace" }}>IMEI</TableCell>
-                          <TableCell>{isAdmin ? "Çmimi Blerjes" : "Çmimi Shitjes"}</TableCell>
+                          <ColumnHeader
+                            label={isAdmin ? "Çmimi Blerjes" : "Çmimi Shitjes"}
+                            active={colSort?.key === "Price"} sortDir={colSort?.dir}
+                            onSort={(dir) => setColSort(dir ? { key: "Price", dir } : null)}
+                            range={priceRange} onRange={setPriceRange}
+                          />
                           <TableCell>Ngjyra</TableCell>
-                          <TableCell>Memoria</TableCell>
-                          <TableCell>Gjendja</TableCell>
+                          <ColumnHeader
+                            label="Memoria"
+                            active={colSort?.key === "Storage"} sortDir={colSort?.dir}
+                            onSort={(dir) => setColSort(dir ? { key: "Storage", dir } : null)}
+                            options={storageOptions} selected={storageSel} onSelect={setStorageSel}
+                          />
+                          <ColumnHeader
+                            label="Gjendja"
+                            active={colSort?.key === "Condition"} sortDir={colSort?.dir}
+                            onSort={(dir) => setColSort(dir ? { key: "Condition", dir } : null)}
+                            options={conditionOptions} selected={conditionSel} onSelect={setConditionSel}
+                          />
                           <TableCell>Furnitori</TableCell>
                           <TableCell>Furnizuar më</TableCell>
                           <TableCell />
