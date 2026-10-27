@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useMemo } from "react";
+import { Fragment, useState, useEffect, useMemo, useDeferredValue } from "react";
 import {
   Table, TableHead, TableRow, TableCell, TableBody, Typography,
   TableContainer, CircularProgress, Button, Dialog, DialogTitle,
@@ -91,7 +91,8 @@ export default function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [stores, setStores] = useState([]);
   const [supplies, setSupplies] = useState([]);
-  const supplyDate = (product) => supplies.find((s) => s.ID === product.SupplierID)?.Date;
+  const suppliesById = useMemo(() => new Map(supplies.map((s) => [s.ID, s])), [supplies]);
+  const supplyDate = (product) => suppliesById.get(product.SupplierID)?.Date;
   const [phoneModels, setPhoneModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [openDialog, setOpenDialog] = useState(false);
@@ -286,7 +287,7 @@ export default function ProductsPage() {
         p.Color || "—",
         p.Storage || "—",
         p.Condition || "—",
-        supplies.find((s) => s.ID === p.SupplierID)?.SupplierName ?? "—",
+        suppliesById.get(p.SupplierID)?.SupplierName ?? "—",
         supplyDate(p) ? fmtDate(supplyDate(p)) : "—",
       ]),
       styles: { fontSize: 7 },
@@ -297,27 +298,44 @@ export default function ProductsPage() {
   };
 
   // Unique brands from phone_models
-  const brands = [...new Set(phoneModels.map((m) => m.brand))].sort();
+  const brands = useMemo(() => [...new Set(phoneModels.map((m) => m.brand))].sort(), [phoneModels]);
 
-  // Model names for the selected brand (for matching)
-  const brandModelNames = brandFilter
-    ? new Set(phoneModels.filter((m) => m.brand === brandFilter).map((m) => m.model_name))
-    : null;
+  // Typing stays responsive: the (expensive) list filtering runs on deferred values.
+  const deferredName = useDeferredValue(nameFilter);
+  const deferredImei = useDeferredValue(imeiFilter);
 
-  const applyFilters = (list) =>
-    list.filter((p) => {
-      const brandMatch = !brandFilter || brandModelNames.has(p.Name);
+  // Filter every store's products once per filter change (not once per render/store).
+  const filteredByStore = useMemo(() => {
+    const brandModelNames = brandFilter
+      ? new Set(phoneModels.filter((m) => m.brand === brandFilter).map((m) => m.model_name))
+      : null;
+    const imeiQuery = deferredImei.toLowerCase();
+    const minPrice = priceRange.min === "" ? null : Number(priceRange.min);
+    const maxPrice = priceRange.max === "" ? null : Number(priceRange.max);
+    // Many units share a name, so run the fuzzy match once per distinct name.
+    const nameCache = new Map();
+    const nameMatches = (name) => {
+      if (!nameCache.has(name)) nameCache.set(name, matchesSearch(name, deferredName));
+      return nameCache.get(name);
+    };
+    const byStore = new Map();
+    for (const p of products) {
+      if (brandModelNames && !brandModelNames.has(p.Name)) continue;
       // Searching a phone model shouldn't surface cases/accessories whose names mention it.
-      const nameMatch = !nameFilter || ((p.Type === "Telefon" || (!p.Type && p.IMEI)) && matchesSearch(p.Name, nameFilter));
-      const imeiMatch = !imeiFilter || p.IMEI?.toLowerCase().includes(imeiFilter.toLowerCase());
-      const storageMatch = !storageSel || storageSel.has(storageValue(p));
-      const conditionMatch = !conditionSel || conditionSel.has(conditionValue(p));
-      const price = Number(displayPrice(p));
-      const priceMatch =
-        (priceRange.min === "" || price >= Number(priceRange.min)) &&
-        (priceRange.max === "" || price <= Number(priceRange.max));
-      return brandMatch && nameMatch && imeiMatch && storageMatch && conditionMatch && priceMatch;
-    });
+      if (deferredName && !((p.Type === "Telefon" || (!p.Type && p.IMEI)) && nameMatches(p.Name))) continue;
+      if (imeiQuery && !p.IMEI?.toLowerCase().includes(imeiQuery)) continue;
+      if (storageSel && !storageSel.has(storageValue(p))) continue;
+      if (conditionSel && !conditionSel.has(conditionValue(p))) continue;
+      if (minPrice !== null || maxPrice !== null) {
+        const price = Number(displayPrice(p));
+        if (minPrice !== null && price < minPrice) continue;
+        if (maxPrice !== null && price > maxPrice) continue;
+      }
+      if (!byStore.has(p.StoreID)) byStore.set(p.StoreID, []);
+      byStore.get(p.StoreID).push(p);
+    }
+    return byStore;
+  }, [products, phoneModels, brandFilter, deferredName, deferredImei, storageSel, conditionSel, priceRange, isAdmin]);
 
   const sortValue = (p) =>
     colSort.key === "Price" ? Number(displayPrice(p)) : colSort.key === "Storage" ? storageValue(p) : conditionValue(p);
@@ -329,16 +347,16 @@ export default function ProductsPage() {
       return m * (typeof x === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true }));
     });
   };
-  const storageOptions = [...new Set(products.map(storageValue))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  const conditionOptions = [...new Set(products.map(conditionValue))].sort();
+  const storageOptions = useMemo(
+    () => [...new Set(products.map(storageValue))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    [products]
+  );
+  const conditionOptions = useMemo(() => [...new Set(products.map(conditionValue))].sort(), [products]);
 
   const visibleStores = isAdmin ? stores : stores.filter((s) => String(s.StoreID) === String(myStoreId));
   const anyFilterActive = brandFilter || nameFilter || imeiFilter || storageSel || conditionSel || priceRange.min !== "" || priceRange.max !== "";
 
-  const totalVisible = visibleStores.reduce(
-    (sum, store) => sum + applyFilters(products.filter((p) => p.StoreID === store.StoreID)).length,
-    0
-  );
+  const totalVisible = visibleStores.reduce((sum, store) => sum + (filteredByStore.get(store.StoreID)?.length ?? 0), 0);
 
   return (
     <Box>
@@ -421,7 +439,7 @@ export default function ProductsPage() {
         </Box>
       ) : (
         visibleStores.map((store) => {
-          const filtered = applyFilters(products.filter((p) => p.StoreID === store.StoreID));
+          const filtered = filteredByStore.get(store.StoreID) ?? [];
           const isPhoneRow = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
           // Cluster identical phone models together — "17 Pro Max" all in a
           // row, then "17 Pro", etc. — and leave accessories out of this
@@ -432,6 +450,8 @@ export default function ProductsPage() {
               )
             : applyColSort(filtered);
           let lastModel = null;
+          const groupCounts = new Map();
+          if (groupByModel) rows.forEach((p) => groupCounts.set(p.Name, (groupCounts.get(p.Name) ?? 0) + 1));
           return (
             <Box key={store.StoreID} sx={{ mb: 3 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5, flexWrap: "wrap" }}>
@@ -487,9 +507,7 @@ export default function ProductsPage() {
                         {rows.map((product) => {
                           const showGroupHeader = groupByModel && isPhoneRow(product) && product.Name !== lastModel;
                           if (showGroupHeader) lastModel = product.Name;
-                          const groupCount = showGroupHeader
-                            ? rows.filter((p) => isPhoneRow(p) && p.Name === product.Name).length
-                            : 0;
+                          const groupCount = showGroupHeader ? groupCounts.get(product.Name) : 0;
                           return (
                           <Fragment key={product.ID}>
                             {showGroupHeader && (
@@ -510,7 +528,7 @@ export default function ProductsPage() {
                             <TableCell>{product.Storage || "—"}</TableCell>
                             <TableCell>{product.Condition || "I ri"}</TableCell>
                             <TableCell sx={{ color: "text.secondary" }}>
-                              {supplies.find((s) => s.ID === product.SupplierID)?.SupplierName ?? "—"}
+                              {suppliesById.get(product.SupplierID)?.SupplierName ?? "—"}
                             </TableCell>
                             <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
                               {supplyDate(product) ? fmtDate(supplyDate(product)) : "—"}
