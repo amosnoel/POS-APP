@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   Box, TextField, Button, Alert, Card, CardContent,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Grid, Divider, Typography,
+  Grid, Typography,
 } from "@mui/material";
 import { Add } from "@mui/icons-material";
 import { getPhoneModels, addPhoneModel, getAccessoryModels, addAccessoryModel } from "../services/api";
@@ -10,40 +10,37 @@ import PageHeader from "../components/PageHeader";
 
 function ModelsSection({ title, columns, rows, emptyLabel, form }) {
   return (
-    <Grid container spacing={3} sx={{ mb: 1 }}>
-      <Grid item xs={12} md={4}>
-        <Card>
-          <CardContent sx={{ p: 3 }}>
-            {form}
-          </CardContent>
-        </Card>
-      </Grid>
-      <Grid item xs={12} md={8}>
-        <Card>
-          <CardContent sx={{ p: 0 }}>
-            <TableContainer>
-              <Table>
-                <TableHead>
+    <Box>
+      <Typography fontWeight={700} fontSize={15} mb={1.5}>{title}</Typography>
+      <Card sx={{ mb: 2 }}>
+        <CardContent sx={{ p: 3 }}>
+          {form}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent sx={{ p: 0 }}>
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  {columns.map((c) => <TableCell key={c}>{c}</TableCell>)}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows}
+                {React.Children.count(rows) === 0 && (
                   <TableRow>
-                    {columns.map((c) => <TableCell key={c}>{c}</TableCell>)}
+                    <TableCell colSpan={columns.length} align="center" sx={{ py: 4, color: "text.secondary" }}>
+                      {emptyLabel}
+                    </TableCell>
                   </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows}
-                  {React.Children.count(rows) === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={columns.length} align="center" sx={{ py: 4, color: "text.secondary" }}>
-                        {emptyLabel}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </CardContent>
-        </Card>
-      </Grid>
-    </Grid>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </CardContent>
+      </Card>
+    </Box>
   );
 }
 
@@ -102,8 +99,10 @@ const PhoneModels = () => {
     <Box>
       <PageHeader title="Modelet" subtitle="Menaxho modelet e telefonave dhe aksesorëve" />
 
-      <Typography fontWeight={700} fontSize={15} mb={1.5}>Telefona</Typography>
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, md: 6 }}>
       <ModelsSection
+        title="Telefona"
         columns={["ID", "Brand", "Modeli"]}
         emptyLabel="Nuk u gjet asnjë model."
         form={
@@ -124,10 +123,10 @@ const PhoneModels = () => {
         ))}
       />
 
-      <Divider sx={{ my: 3 }} />
-
-      <Typography fontWeight={700} fontSize={15} mb={1.5}>Aksesorë</Typography>
+        </Grid>
+        <Grid size={{ xs: 12, md: 6 }}>
       <ModelsSection
+        title="Aksesorë"
         columns={["ID", "Kategoria", "Emri"]}
         emptyLabel="Nuk u gjet asnjë aksesor."
         form={
@@ -147,6 +146,8 @@ const PhoneModels = () => {
           </TableRow>
         ))}
       />
+        </Grid>
+      </Grid>
     </Box>
   );
 };
