@@ -1076,7 +1076,7 @@ export default function SupplyPage() {
                   <Typography variant="body2" fontWeight={600} mb={0.5} color="text.secondary">Memoria</Typography>
                   <TextField select fullWidth value={newProduct.storage} onChange={(e) => setNewProduct({ ...newProduct, storage: e.target.value })}>
                     <MenuItem value="">— Pa memorie —</MenuItem>
-                    {["32GB","64GB","128GB","256GB","512GB","1TB"].map((s) => (
+                    {["32GB","64GB","128GB","256GB","512GB","1TB","2TB"].map((s) => (
                       <MenuItem key={s} value={s}>{s}</MenuItem>
                     ))}
                   </TextField>
