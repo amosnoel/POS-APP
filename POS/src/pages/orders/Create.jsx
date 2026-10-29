@@ -35,6 +35,8 @@ export default function CreateOrder() {
   const [currency, setCurrency] = useState("ALL");
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "info" });
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [exchangeType, setExchangeType] = useState("normal");
   const [exchangedProducts, setExchangedProducts] = useState([]);
   const [showAddProductModal, setShowAddProductModal] = useState(false);
@@ -253,10 +255,14 @@ export default function CreateOrder() {
   };
 
   const submitOrder = async () => {
+    // Ref lock: state updates are async, so a fast double click would slip past `submitting`
+    if (submitLock.current) return;
+    submitLock.current = true;
+    setSubmitting(true);
     const paid = isOnline ? 0 : parseFloat(amountPaid);
     const total = calculateTotal();
-    const turnId = await resolveTurnId();
     try {
+      const turnId = await resolveTurnId();
       const result = await createOrder({
         ClientName: clientName,
         TotalValue: total,
@@ -392,6 +398,8 @@ export default function CreateOrder() {
       setTimeout(() => navigate("/orders"), 1000);
     } catch (error) {
       showSnackbar("Gabim gjatë krijimit të porosisë: " + error.message, "error");
+      submitLock.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -566,7 +574,7 @@ export default function CreateOrder() {
         <Button variant="outlined" startIcon={<Print />} onClick={handlePrintInvoice}>
           Printo faturën
         </Button>
-        <Button variant="contained" color="success" startIcon={<Save />} onClick={handleCreateOrder}>
+        <Button variant="contained" color="success" startIcon={<Save />} onClick={handleCreateOrder} disabled={submitting}>
           Ruaj porosinë
         </Button>
       </PageHeader>
@@ -848,7 +856,7 @@ export default function CreateOrder() {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setConfirmOpen(false)} color="inherit">Jo</Button>
-          <Button onClick={() => { setConfirmOpen(false); submitOrder(); }} variant="contained">Po</Button>
+          <Button onClick={() => { setConfirmOpen(false); submitOrder(); }} variant="contained" disabled={submitting}>Po</Button>
         </DialogActions>
       </Dialog>
 

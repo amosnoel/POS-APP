@@ -122,6 +122,7 @@ export default function SupplyPage() {
   const [savingEdits, setSavingEdits] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   const [supplierSearch, setSupplierSearch] = useState("");
@@ -329,7 +330,9 @@ export default function SupplyPage() {
   };
 
   const handleSubmitSupply = async () => {
-    if (submitting) return;
+    // Ref lock: state updates are async, so a fast double click would slip past `submitting`
+    if (submitLock.current) return;
+    submitLock.current = true;
     setSubmitting(true);
     try {
       await addSupply({ supplierName: newSupply.supplierName, supplierRefId: newSupply.supplierRefId, supplyCurrency: newSupply.supplyCurrency, storeSupplied: newSupply.storeSupplied, products: newSupply.products, turnId, paid: paidOnCreate });
@@ -337,12 +340,15 @@ export default function SupplyPage() {
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
       setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
 
   const handleAddAccessory = async () => {
-    if (submitting) return;
+    // Ref lock: state updates are async, so a fast double click would slip past `submitting`
+    if (submitLock.current) return;
+    submitLock.current = true;
     setSubmitting(true);
     try {
       await addSupply({
@@ -362,6 +368,7 @@ export default function SupplyPage() {
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
       setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
@@ -380,7 +387,9 @@ export default function SupplyPage() {
   };
 
   const handleSubmitServiceParts = async () => {
-    if (submitting) return;
+    // Ref lock: state updates are async, so a fast double click would slip past `submitting`
+    if (submitLock.current) return;
+    submitLock.current = true;
     setSubmitting(true);
     try {
       await addSupply({
@@ -403,6 +412,7 @@ export default function SupplyPage() {
       setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
       setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
