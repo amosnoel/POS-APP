@@ -22,7 +22,7 @@ import {
 } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
-const StatBox = ({ label, value, border = "#dcfce7" }) => (
+const StatBox = ({ label, value, border = "rgba(22,163,74,0.16)" }) => (
   <Box sx={{ p: 2, bgcolor: "background.paper", borderRadius: 2, border: `1px solid ${border}`, flex: "1 1 120px" }}>
     <Typography variant="caption" color="text.secondary">{label}</Typography>
     <Typography fontWeight={700} fontSize={16} color="text.primary">{value}</Typography>
@@ -315,7 +315,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
                 ? (orderProfit ?? 0) + (serviceProfit ?? 0)
                 : null;
               return isAdmin && total !== null && (
-                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap", bgcolor: total >= 0 ? "#f0fdf4" : "#fff7f7" }}>
+                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap", bgcolor: total >= 0 ? "rgba(22,163,74,0.09)" : "rgba(220,38,38,0.07)" }}>
                   <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">Marzhi i Fitimit</Typography>
                   <Typography fontWeight={700} fontSize={15} color={total >= 0 ? "success.main" : "error.main"}>
                     {total >= 0 ? "+" : ""}€ {total.toFixed(2)}
@@ -376,7 +376,7 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
   });
 
   return (
-    <Card sx={{ mb: 2, border: "1px solid #bbf7d0", overflow: "hidden" }}>
+    <Card sx={{ mb: 2, border: "1px solid rgba(22,163,74,0.30)", overflow: "hidden" }}>
       <Box sx={{ px: 3, py: 2, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 0.5, flexWrap: "wrap" }}>
@@ -498,7 +498,7 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
                 ? (orderProfit ?? 0) + (serviceProfit ?? 0)
                 : null;
               return total !== null && (
-                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap", bgcolor: total >= 0 ? "#f0fdf4" : "#fff7f7" }}>
+                <Box sx={{ px: 2.5, py: 1.5, borderTop: "1px solid", borderColor: "divider", display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap", bgcolor: total >= 0 ? "rgba(22,163,74,0.09)" : "rgba(220,38,38,0.07)" }}>
                   <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase">Marzhi i Fitimit</Typography>
                   <Typography fontWeight={700} fontSize={15} color={total >= 0 ? "success.main" : "error.main"}>
                     {total >= 0 ? "+" : ""}€ {total.toFixed(2)}
@@ -547,6 +547,7 @@ const TurnPage = () => {
   const [lastRefresh,  setLastRefresh]  = useState(new Date());
   const [openTurnDialog,  setOpenTurnDialog]  = useState(false);
   const [selectedStore,   setSelectedStore]   = useState("");
+  const [historyStoreFilter, setHistoryStoreFilter] = useState(""); // "" = all stores
   const [openingAdmin,    setOpeningAdmin]    = useState(false);
 
   const [loading,  setLoading]  = useState(true);
@@ -726,12 +727,29 @@ const TurnPage = () => {
 
         <Divider sx={{ my: 3 }} />
 
-        <Typography fontWeight={700} fontSize={18} mb={2} color="text.primary">
-          Historiku i Turneve — Të gjitha dyqanet
-        </Typography>
-        {adminHistory.filter((t) => t.ClosedAt).map((turn, i) => (
-          <TurnHistoryRow key={turn.TurnID ?? i} turn={turn} index={i} rate={eurAllRate} />
-        ))}
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5, mb: 2 }}>
+          <Typography fontWeight={700} fontSize={18} color="text.primary">
+            Historiku i Turneve — {historyStoreFilter ? (stores.find((s) => s.StoreID === historyStoreFilter)?.StoreName ?? "Dyqani") : "Të gjitha dyqanet"}
+          </Typography>
+          <FormControl size="small" sx={{ minWidth: 200 }}>
+            <InputLabel>Filtro sipas dyqanit</InputLabel>
+            <Select
+              label="Filtro sipas dyqanit"
+              value={historyStoreFilter}
+              onChange={(e) => setHistoryStoreFilter(e.target.value)}
+            >
+              <MenuItem value="">Të gjitha dyqanet</MenuItem>
+              {stores.map((s) => (
+                <MenuItem key={s.StoreID} value={s.StoreID}>{s.StoreName}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Box>
+        {adminHistory
+          .filter((t) => t.ClosedAt && (!historyStoreFilter || t.StoreID === historyStoreFilter))
+          .map((turn, i) => (
+            <TurnHistoryRow key={turn.TurnID ?? i} turn={turn} index={i} rate={eurAllRate} />
+          ))}
 
         {/* Open turn dialog */}
         <Dialog open={openTurnDialog} onClose={() => { setOpenTurnDialog(false); setSelectedStore(""); }} maxWidth="xs" fullWidth>
@@ -773,7 +791,7 @@ const TurnPage = () => {
       <PageHeader title="Turni" subtitle="Turni i dyqanit tuaj" />
 
       {turnData ? (
-        <Card sx={{ mb: 3, border: "1px solid #bbf7d0", bgcolor: "#f0fdf4" }}>
+        <Card sx={{ mb: 3, border: "1px solid rgba(22,163,74,0.30)", bgcolor: "rgba(22,163,74,0.09)" }}>
           <CardContent sx={{ p: 3 }}>
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 2, mb: 2 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -794,7 +812,7 @@ const TurnPage = () => {
           </CardContent>
         </Card>
       ) : (
-        <Card sx={{ mb: 3, border: "1px solid #fee2e2", bgcolor: "#fff7f7" }}>
+        <Card sx={{ mb: 3, border: "1px solid rgba(220,38,38,0.14)", bgcolor: "rgba(220,38,38,0.07)" }}>
           <CardContent sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 2, p: 2.5 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Lock color="error" fontSize="small" />
