@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Box, Card, CardContent, Typography, CircularProgress, Chip,
   Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
@@ -70,7 +71,7 @@ export default function OnlineOrdersPage() {
 
   const show = (message, severity = "success") => setSnackbar({ open: true, message, severity });
 
-  const handleAccept = async (o) => {
+  const handleAccept = useSubmitLock(async (o) => {
     setActing(true);
     try {
       await acceptOnlineOrder(o.ID);
@@ -81,9 +82,9 @@ export default function OnlineOrdersPage() {
     } finally {
       setActing(false);
     }
-  };
+  });
 
-  const handleReject = async () => {
+  const handleReject = useSubmitLock(async () => {
     if (!rejectTarget) return;
     setActing(true);
     try {
@@ -97,7 +98,7 @@ export default function OnlineOrdersPage() {
     } finally {
       setActing(false);
     }
-  };
+  });
 
   const visible = filter === "all" ? orders : orders.filter((o) => o.Status === filter);
   const pendingCount = orders.filter((o) => o.Status === "pending").length;

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import { fmtDateTime, fmtTime } from "../lib/date";
 import {
   Box, Typography, Button, Card, CardContent, CircularProgress,
@@ -122,7 +123,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
   const [loading, setLoading] = useState(false);
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
 
-  const handleToggle = async () => {
+  const handleToggle = useSubmitLock(async () => {
     if (open) { setOpen(false); return; }
     setOpen(true);
     if (details) return;
@@ -132,7 +133,7 @@ const TurnHistoryRow = ({ turn, index, rate }) => {
       setDetails({ orders: o, supplies: s, services: svc });
     } catch { setDetails({ orders: [], supplies: [], services: [] }); }
     finally { setLoading(false); }
-  };
+  });
 
   const handleZReport = () => {
     if (!details) return;
@@ -369,10 +370,10 @@ const AdminLiveTurnCard = ({ turn, users, onClose, rate }) => {
     if (!details) loadDetails();
   };
 
-  const handleClose = async () => {
+  const handleClose = useSubmitLock(async () => {
     setClosing(true);
     try { await onClose(turn.StoreID); } finally { setClosing(false); }
-  };
+  });
 
   return (
     <Card sx={{ mb: 2, border: "1px solid #bbf7d0", overflow: "hidden" }}>
@@ -613,7 +614,7 @@ const TurnPage = () => {
 
   // ─── Agent actions ────────────────────────────────────────────────────────────
 
-  const handleOpenTurn = async () => {
+  const handleOpenTurn = useSubmitLock(async () => {
     setOpening(true);
     try {
       const turn = await getOrOpenStoreTurn(storeId, userId);
@@ -629,9 +630,9 @@ const TurnPage = () => {
     } finally {
       setOpening(false);
     }
-  };
+  });
 
-  const handleCloseTurnAgent = async () => {
+  const handleCloseTurnAgent = useSubmitLock(async () => {
     setClosingTurn(true);
     try {
       await closeStoreTurn(storeId);
@@ -648,11 +649,11 @@ const TurnPage = () => {
     } finally {
       setClosingTurn(false);
     }
-  };
+  });
 
   // ─── Admin actions ────────────────────────────────────────────────────────────
 
-  const handleCloseStoreTurn = async (sid) => {
+  const handleCloseStoreTurn = useSubmitLock(async (sid) => {
     try {
       await closeStoreTurn(sid);
       await loadAdminLive();
@@ -662,9 +663,9 @@ const TurnPage = () => {
     } catch (e) {
       setSnackbar({ open: true, message: "Gabim: " + e.message, severity: "error" });
     }
-  };
+  });
 
-  const handleOpenTurnAdmin = async () => {
+  const handleOpenTurnAdmin = useSubmitLock(async () => {
     if (!selectedStore) return;
     setOpeningAdmin(true);
     try {
@@ -680,7 +681,7 @@ const TurnPage = () => {
     } finally {
       setOpeningAdmin(false);
     }
-  };
+  });
 
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}><CircularProgress /></Box>;
 

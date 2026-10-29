@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Box, TextField, Button, Alert, Card, CardContent,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -67,7 +68,7 @@ const PhoneModels = () => {
 
   useEffect(() => { fetchPhoneModels(); fetchAccModels(); }, []);
 
-  const handleAddPhone = async (e) => {
+  const handleAddPhone = useSubmitLock(async (e) => {
     e.preventDefault();
     setPhoneError(""); setPhoneSuccess("");
     try {
@@ -79,9 +80,9 @@ const PhoneModels = () => {
       setPhoneError(err.message?.includes("duplicate") || err.message?.includes("unique")
         ? "Ky model ekziston tashmë." : "Gabim: " + err.message);
     }
-  };
+  });
 
-  const handleAddAcc = async (e) => {
+  const handleAddAcc = useSubmitLock(async (e) => {
     e.preventDefault();
     setAccError(""); setAccSuccess("");
     try {
@@ -93,7 +94,7 @@ const PhoneModels = () => {
       setAccError(err.message?.includes("duplicate") || err.message?.includes("unique")
         ? "Ky aksesor ekziston tashmë." : "Gabim: " + err.message);
     }
-  };
+  });
 
   return (
     <Box>

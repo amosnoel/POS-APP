@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, useMemo, useDeferredValue } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Table, TableHead, TableRow, TableCell, TableBody, Typography,
   TableContainer, CircularProgress, Button, Dialog, DialogTitle,
@@ -147,7 +148,7 @@ export default function ProductsPage() {
     setDialogSearch("");
   };
 
-  const handleSubmitRequest = async () => {
+  const handleSubmitRequest = useSubmitLock(async () => {
     if (!targetProductId || !selectedProduct) return;
     const userId = parseInt(localStorage.getItem("ID"));
     const product2 = chainProducts.find((p) => p.ID === parseInt(targetProductId));
@@ -167,9 +168,9 @@ export default function ProductsPage() {
     } catch (err) {
       setSnackbar({ open: true, message: "Dështoi kërkesa: " + err.message, severity: "error" });
     }
-  };
+  });
 
-  const handleConfirmTransfer = async () => {
+  const handleConfirmTransfer = useSubmitLock(async () => {
     const { product, targetStoreId } = transferDialog;
     if (!product || !targetStoreId) return;
     setTransferDialog((d) => ({ ...d, submitting: true }));
@@ -183,7 +184,7 @@ export default function ProductsPage() {
       setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
       setTransferDialog((d) => ({ ...d, submitting: false }));
     }
-  };
+  });
 
   const handleDownloadStock = async () => {
     try {

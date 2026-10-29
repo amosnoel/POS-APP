@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useSubmitLock from "../../hooks/useSubmitLock";
 import { useParams, useNavigate } from "react-router-dom";
 import { fmtDateTime } from "../../lib/date";
 import {
@@ -53,7 +54,7 @@ export default function OrderDetail() {
     setEditOrderOpen(true);
   };
 
-  const handleSaveOrder = async () => {
+  const handleSaveOrder = useSubmitLock(async () => {
     setSavingOrder(true);
     try {
       await updateOrder(order.ID, { ClientName: editOrderForm.ClientName.trim(), Notes: editOrderForm.Notes.trim() || null, Currency: editOrderForm.Currency });
@@ -65,7 +66,7 @@ export default function OrderDetail() {
     } finally {
       setSavingOrder(false);
     }
-  };
+  });
 
   const handleOpenEditItem = (item) => {
     setEditItem(item);
@@ -78,7 +79,7 @@ export default function OrderDetail() {
     });
   };
 
-  const handleSaveItem = async () => {
+  const handleSaveItem = useSubmitLock(async () => {
     setSavingItem(true);
     try {
       await updateOrderItem(editItem.ID, {
@@ -96,7 +97,7 @@ export default function OrderDetail() {
     } finally {
       setSavingItem(false);
     }
-  };
+  });
 
   const agentName = users.find((u) => u.ID === order?.AgentID)?.Name ?? "—";
   const storeName = stores.find((s) => s.StoreID === order?.StoreID)?.StoreName ?? "—";
@@ -253,7 +254,7 @@ export default function OrderDetail() {
     window.open(doc.output("bloburl"), "_blank");
   };
 
-  const handleReturn = async () => {
+  const handleReturn = useSubmitLock(async () => {
     setReturning(true);
     try {
       await processReturn({
@@ -278,7 +279,7 @@ export default function OrderDetail() {
     } finally {
       setReturning(false);
     }
-  };
+  });
 
   if (loading) {
     return (

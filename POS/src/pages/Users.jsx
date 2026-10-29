@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Table, TableHead, TableRow, TableCell, TableBody,
   Button, IconButton, TableContainer, CircularProgress,
@@ -27,7 +28,7 @@ export default function UsersPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleAddUser = async () => {
+  const handleAddUser = useSubmitLock(async () => {
     try {
       const created = await addUser(newUser);
       setUsers((prev) => [
@@ -40,9 +41,9 @@ export default function UsersPage() {
     } catch (err) {
       setSnackbar({ open: true, message: err.message || "Gabim gjatë shtimit.", severity: "error" });
     }
-  };
+  });
 
-  const handleDeleteUser = async (userId) => {
+  const handleDeleteUser = useSubmitLock(async (userId) => {
     try {
       await deleteUser(userId);
       setUsers((prev) => prev.filter((u) => u.ID !== userId));
@@ -53,7 +54,7 @@ export default function UsersPage() {
       setConfirmOpen(false);
       setSelectedUser(null);
     }
-  };
+  });
 
   const ROLE_COLOR = { admin: "primary", Admin: "primary", Agjent: "secondary" };
 

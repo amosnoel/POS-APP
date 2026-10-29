@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useSubmitLock from "../../hooks/useSubmitLock";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, CircularProgress,
@@ -36,7 +37,7 @@ export default function ReturnOrder() {
     });
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = useSubmitLock(async () => {
     if (selectedIds.size === 0) {
       setSnackbar({ open: true, message: "Zgjidhni të paktën një produkt.", severity: "warning" });
       return;
@@ -76,7 +77,7 @@ export default function ReturnOrder() {
     } finally {
       setLoading(false);
     }
-  };
+  });
 
   if (!order) return (
     <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>

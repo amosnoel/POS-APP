@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress,
   Divider, IconButton, InputAdornment, Snackbar, Table, TableBody,
@@ -49,7 +50,7 @@ export default function ServicePage() {
     }
   };
 
-  const handleSend = async () => {
+  const handleSend = useSubmitLock(async () => {
     if (!selected) return;
     if (!reason.trim()) { showSnack("Shkruani arsyen e dërgimit.", "warning"); return; }
     setSubmitting(true);
@@ -63,9 +64,9 @@ export default function ServicePage() {
     } finally {
       setSubmitting(false);
     }
-  };
+  });
 
-  const handleReturn = async (serviceId) => {
+  const handleReturn = useSubmitLock(async (serviceId) => {
     try {
       await returnFromService(serviceId);
       showSnack("Produkti u kthye në stok!", "success");
@@ -73,7 +74,7 @@ export default function ServicePage() {
     } catch (err) {
       showSnack("Gabim: " + err.message, "error");
     }
-  };
+  });
 
   return (
     <Box>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Table, TableHead, TableRow, TableCell, TableBody, Button,
   IconButton, TableContainer, CircularProgress,
@@ -80,7 +81,7 @@ export default function StoresPage() {
     }
   };
 
-  const handleAddStore = async () => {
+  const handleAddStore = useSubmitLock(async () => {
     try {
       const created = await addStore({ storeName: newStore.storeName, location: newStore.location });
       setStores((prev) => [...prev, created]);
@@ -90,9 +91,9 @@ export default function StoresPage() {
     } catch {
       setSnackbar({ open: true, message: "Gabim gjatë shtimit.", severity: "error" });
     }
-  };
+  });
 
-  const handleDeleteStore = async (id) => {
+  const handleDeleteStore = useSubmitLock(async (id) => {
     try {
       await deleteStore(id);
       setStores((prev) => prev.filter((s) => s.StoreID !== id));
@@ -103,7 +104,7 @@ export default function StoresPage() {
       setConfirmOpen(false);
       setSelectedStore(null);
     }
-  };
+  });
 
   return (
     <Box>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Add, Delete, Payment, Handshake,
 } from "@mui/icons-material";
@@ -76,7 +77,7 @@ export default function SuppliersPage() {
     { eur: 0, all: 0 }
   );
 
-  const handleAdd = async () => {
+  const handleAdd = useSubmitLock(async () => {
     if (!newSupplier.name.trim()) return;
     setAdding(true);
     try {
@@ -90,9 +91,9 @@ export default function SuppliersPage() {
     } finally {
       setAdding(false);
     }
-  };
+  });
 
-  const handleDelete = async (id) => {
+  const handleDelete = useSubmitLock(async (id) => {
     try {
       await deleteSupplier(id);
       showSnack("Furnitori u fshi.");
@@ -101,7 +102,7 @@ export default function SuppliersPage() {
     } catch (e) {
       showSnack(e.message, "error");
     }
-  };
+  });
 
   const handlePayOpen = async (supplier) => {
     setSelectedSupplier(supplier);
@@ -118,7 +119,7 @@ export default function SuppliersPage() {
     }
   };
 
-  const handlePay = async (record) => {
+  const handlePay = useSubmitLock(async (record) => {
     const amount = parseFloat(payAmounts[record.ID] ?? 0);
     if (!amount || amount <= 0) return;
     setPayingId(record.ID);
@@ -134,7 +135,7 @@ export default function SuppliersPage() {
     } finally {
       setPayingId(null);
     }
-  };
+  });
 
   if (loading) {
     return (

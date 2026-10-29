@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Alert, Autocomplete, Box, Button, Card, CardContent, Chip, CircularProgress,
   Dialog, DialogActions, DialogContent, DialogTitle, Grid,
@@ -123,7 +124,7 @@ export default function ClientServicePage() {
   const show = (message, severity = "success") =>
     setSnackbar({ open: true, message, severity });
 
-  const handleCreate = async () => {
+  const handleCreate = useSubmitLock(async () => {
     if (!form.clientName.trim() || !form.deviceName.trim()) return;
     setSaving(true);
     try {
@@ -138,7 +139,7 @@ export default function ClientServicePage() {
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   const openEdit = (o) => {
     setEditForm({
@@ -149,7 +150,7 @@ export default function ClientServicePage() {
     setEditTarget(o);
   };
 
-  const handleEditSave = async () => {
+  const handleEditSave = useSubmitLock(async () => {
     if (!editTarget || !editForm.clientName.trim() || !editForm.deviceName.trim()) return;
     setSavingEdit(true);
     try {
@@ -162,18 +163,18 @@ export default function ClientServicePage() {
     } finally {
       setSavingEdit(false);
     }
-  };
+  });
 
-  const handleStatus = async (id, status) => {
+  const handleStatus = useSubmitLock(async (id, status) => {
     try {
       await updateClientServiceStatus(id, status);
       setOrders((prev) => prev.map((o) => o.ID === id ? { ...o, Status: status } : o));
     } catch (err) {
       show("Gabim: " + err.message, "error");
     }
-  };
+  });
 
-  const handlePay = async () => {
+  const handlePay = useSubmitLock(async () => {
     if (!payTarget) return;
     setPaying(true);
     try {
@@ -186,9 +187,9 @@ export default function ClientServicePage() {
     } finally {
       setPaying(false);
     }
-  };
+  });
 
-  const handleDelete = async () => {
+  const handleDelete = useSubmitLock(async () => {
     if (!deleteTarget) return;
     try {
       await deleteClientServiceOrder(deleteTarget.ID);
@@ -198,7 +199,7 @@ export default function ClientServicePage() {
     } catch (err) {
       show("Gabim: " + err.message, "error");
     }
-  };
+  });
 
   const visible = filter === "all" ? orders : orders.filter((o) => o.Status === filter);
 

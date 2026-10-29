@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import { fmtDateTime } from "../lib/date";
 import {
   Box, Card, CardContent, Chip, CircularProgress, MenuItem,
@@ -45,7 +46,7 @@ export default function BonusesPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handlePay = async (bonus) => {
+  const handlePay = useSubmitLock(async (bonus) => {
     setPayingId(bonus.ID);
     try {
       await payBonus(bonus.ID, bonus.StoreID);
@@ -57,9 +58,9 @@ export default function BonusesPage() {
     } finally {
       setPayingId(null);
     }
-  };
+  });
 
-  const handlePayAll = async (key, unpaid) => {
+  const handlePayAll = useSubmitLock(async (key, unpaid) => {
     setPayingMonth(key);
     try {
       for (const b of unpaid) {
@@ -73,7 +74,7 @@ export default function BonusesPage() {
     } finally {
       setPayingMonth(null);
     }
-  };
+  });
 
   const filtered = bonuses.filter((b) => {
     const agentMatch = !agentFilter || String(b.AgentID) === agentFilter;

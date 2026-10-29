@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import { fmtDateTime } from "../lib/date";
 import {
   Box, Card, CardContent, Grid, Typography, Button, Dialog, DialogTitle,
@@ -63,7 +64,7 @@ export default function ExpensesPage() {
     fetchAll().catch(console.error).finally(() => setLoading(false));
   }, []);
 
-  const handleAdd = async () => {
+  const handleAdd = useSubmitLock(async () => {
     if (!form.category || !form.amount || !form.storeId) {
       setSnackbar({ open: true, message: "Plotësoni të gjitha fushat e detyrueshme.", severity: "warning" });
       return;
@@ -77,7 +78,7 @@ export default function ExpensesPage() {
     } catch (err) {
       setSnackbar({ open: true, message: err.message || "Gabim gjatë shtimit.", severity: "error" });
     }
-  };
+  });
 
   const filtered = expenses.filter((e) => {
     const catMatch = !filterCategory || e.Category === filterCategory;

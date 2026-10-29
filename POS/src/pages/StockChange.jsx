@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import { DataGrid, GridToolbar } from "@mui/x-data-grid";
 import {
   TextField, InputAdornment, IconButton, Box, Card, CardContent, Typography,
@@ -21,14 +22,14 @@ const ProductsTable = () => {
     }
   };
 
-  const handleSave = async (updatedRow) => {
+  const handleSave = useSubmitLock(async (updatedRow) => {
     try {
       await updateProduct(updatedRow.ID, updatedRow);
     } catch (err) {
       console.error("Save failed:", err);
     }
     return updatedRow;
-  };
+  });
 
   const columns = [
     { field: "ID", headerName: "ID", width: 70 },

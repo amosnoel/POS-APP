@@ -1,4 +1,5 @@
 import { Box, Button, Card, CardContent, TextField, Typography, Alert, CircularProgress, Divider } from "@mui/material";
+import useSubmitLock from "../../hooks/useSubmitLock";
 import { Payment } from "@mui/icons-material";
 import { useParams, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
@@ -17,7 +18,7 @@ export default function PayOrderForm() {
     getOrder(orderId).then(setOrder).catch(console.error);
   }, [orderId]);
 
-  const handlePayment = async () => {
+  const handlePayment = useSubmitLock(async () => {
     setError("");
     const parsed = parseFloat(amount);
     if (!parsed || parsed <= 0) {
@@ -38,7 +39,7 @@ export default function PayOrderForm() {
     } finally {
       setLoading(false);
     }
-  };
+  });
 
   if (!order) return (
     <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>

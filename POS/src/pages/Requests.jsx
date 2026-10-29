@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import { fmtDateTime } from "../lib/date";
 import {
   Table, TableHead, TableRow, TableCell, TableBody,
@@ -85,7 +86,7 @@ export default function Requests() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleAction = async (id, status) => {
+  const handleAction = useSubmitLock(async (id, status) => {
     try {
       await updateRequest(id, status);
       setRequests((prev) => prev.map((r) => r.RequestID === id ? { ...r, Status: status } : r));
@@ -93,7 +94,7 @@ export default function Requests() {
     } catch (err) {
       setSnackbar({ open: true, message: err.message || "Gabim gjatë përditësimit.", severity: "error" });
     }
-  };
+  });
 
   const userName = (id) => users.find((u) => u.ID === id)?.Name ?? "—";
 

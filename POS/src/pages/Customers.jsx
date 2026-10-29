@@ -1,4 +1,5 @@
 import { Add, Delete, Search } from "@mui/icons-material";
+import useSubmitLock from "../hooks/useSubmitLock";
 import { fmtDateTime } from "../lib/date";
 import {
   Alert, Box, Button, Card, CardContent, Dialog, DialogActions,
@@ -25,7 +26,7 @@ export default function CustomersPage() {
 
   useEffect(() => { fetchCustomers(); }, []);
 
-  const handleAdd = async () => {
+  const handleAdd = useSubmitLock(async () => {
     if (!form.Name.trim()) return;
     const { error } = await supabase.from("customers").insert({ Name: form.Name, Phone: form.Phone, Email: form.Email }).select().single();
     if (error) {
@@ -36,9 +37,9 @@ export default function CustomersPage() {
     setAddOpen(false);
     setForm({ Name: "", Phone: "", Email: "" });
     fetchCustomers();
-  };
+  });
 
-  const handleDelete = async (id) => {
+  const handleDelete = useSubmitLock(async (id) => {
     const { error } = await supabase.from("customers").delete().eq('"ID"', id);
     if (error) {
       setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
@@ -46,7 +47,7 @@ export default function CustomersPage() {
     }
     setSnackbar({ open: true, message: "Klienti u fshi!", severity: "success" });
     setCustomers((prev) => prev.filter((c) => c.ID !== id));
-  };
+  });
 
   const filtered = customers.filter((c) => {
     const q = search.toLowerCase();

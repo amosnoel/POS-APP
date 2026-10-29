@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Box, Card, CardContent, Typography, Button, IconButton, Chip,
   Table, TableHead, TableRow, TableCell, TableBody, TableContainer,
@@ -62,7 +63,7 @@ function BusinessRow({ business, chains, onDelete, snack }) {
     }
   };
 
-  const handleAddStore = async () => {
+  const handleAddStore = useSubmitLock(async () => {
     try {
       const created = await addStore({ storeName: newStore.storeName, location: newStore.location, businessId: business.BusinessID });
       setStores((p) => [...p, created]);
@@ -72,9 +73,9 @@ function BusinessRow({ business, chains, onDelete, snack }) {
     } catch (err) {
       snack("error", err.message || "Gabim.");
     }
-  };
+  });
 
-  const handleAddUser = async () => {
+  const handleAddUser = useSubmitLock(async () => {
     try {
       const created = await addUser({ ...newUser, businessId: business.BusinessID });
       setUsers((p) => [...p, created]);
@@ -84,7 +85,7 @@ function BusinessRow({ business, chains, onDelete, snack }) {
     } catch (err) {
       snack("error", err.message || "Gabim.");
     }
-  };
+  });
 
   return (
     <>
@@ -242,7 +243,7 @@ export default function SuperAdminPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleAddChain = async () => {
+  const handleAddChain = useSubmitLock(async () => {
     try {
       const created = await addChain({ chainName: newChainName });
       setChains((p) => [...p, created]);
@@ -252,9 +253,9 @@ export default function SuperAdminPage() {
     } catch (err) {
       snack("error", err.message || "Gabim.");
     }
-  };
+  });
 
-  const handleDeleteChain = async () => {
+  const handleDeleteChain = useSubmitLock(async () => {
     try {
       await deleteChain(deleteChainTarget);
       setChains((p) => p.filter((c) => c.ChainID !== deleteChainTarget));
@@ -265,9 +266,9 @@ export default function SuperAdminPage() {
     } finally {
       setDeleteChainTarget(null);
     }
-  };
+  });
 
-  const handleAddBusiness = async () => {
+  const handleAddBusiness = useSubmitLock(async () => {
     try {
       const created = await addBusiness({ businessName: newBiz.businessName, chainId: newBiz.chainId || null });
       setBusinesses((p) => [...p, { ...created, chains: chains.find((c) => c.ChainID === created.ChainID) ?? null }]);
@@ -277,9 +278,9 @@ export default function SuperAdminPage() {
     } catch (err) {
       snack("error", err.message || "Gabim.");
     }
-  };
+  });
 
-  const handleDeleteBusiness = async () => {
+  const handleDeleteBusiness = useSubmitLock(async () => {
     try {
       await deleteBusiness(deleteBizTarget);
       setBusinesses((p) => p.filter((b) => b.BusinessID !== deleteBizTarget));
@@ -289,7 +290,7 @@ export default function SuperAdminPage() {
     } finally {
       setDeleteBizTarget(null);
     }
-  };
+  });
 
   if (loading) {
     return (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Box, Card, CardContent, Typography, CircularProgress, Chip,
   Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
@@ -170,7 +171,7 @@ export default function SchedulePage() {
     setPatternDraft((prev) => prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]);
   };
 
-  const handleSavePattern = async () => {
+  const handleSavePattern = useSubmitLock(async () => {
     if (!selectedWorkerId) return;
     setSavingPattern(true);
     try {
@@ -183,9 +184,9 @@ export default function SchedulePage() {
     } finally {
       setSavingPattern(false);
     }
-  };
+  });
 
-  const handleCreateRequest = async () => {
+  const handleCreateRequest = useSubmitLock(async () => {
     if (!requestForm.date) return;
     setSavingRequest(true);
     try {
@@ -199,9 +200,9 @@ export default function SchedulePage() {
     } finally {
       setSavingRequest(false);
     }
-  };
+  });
 
-  const handleReview = async (req, decision) => {
+  const handleReview = useSubmitLock(async (req, decision) => {
     try {
       await reviewScheduleRequest(req.ID, decision);
       setPendingRequests((prev) => prev.filter((r) => r.ID !== req.ID));
@@ -215,9 +216,9 @@ export default function SchedulePage() {
     } catch (err) {
       show("Gabim: " + err.message, "error");
     }
-  };
+  });
 
-  const handleSaveOverride = async () => {
+  const handleSaveOverride = useSubmitLock(async () => {
     if (!overrideForm.userId || !overrideForm.date) return;
     setSavingOverride(true);
     try {
@@ -233,7 +234,7 @@ export default function SchedulePage() {
     } finally {
       setSavingOverride(false);
     }
-  };
+  });
 
   return (
     <Box>
