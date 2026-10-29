@@ -45,6 +45,7 @@ export default function CreateOrder() {
   const [exchangeProductColor, setExchangeProductColor] = useState("");
   const [exchangeProductStorage, setExchangeProductStorage] = useState("");
   const [exchangeProductSalePrice, setExchangeProductSalePrice] = useState("");
+  const [exchangeProductCondition, setExchangeProductCondition] = useState("I ri");
   const [exchangeImeis, setExchangeImeis] = useState([""]); // one IMEI input per unit of quantity
   const exchangeImeiRefs = useRef([]);
   const [customers, setCustomers] = useState([]);
@@ -108,6 +109,29 @@ export default function CreateOrder() {
     });
     getPhoneModels().then(setPhoneModels).catch(console.error);
   }, []);
+
+  const handleEditExchanged = (index, field, value) =>
+    setExchangedProducts((prev) => prev.map((p, i) => (i === index ? { ...p, [field]: value } : p)));
+
+  const handleAddExchanged = () => {
+    // One entry per unit so each carries its own IMEI
+    setExchangedProducts((prev) => [...prev, ...exchangeImeis.map((imei) => ({
+      name: exchangeProductName,
+      quantity: 1,
+      price: exchangeProductPrice,
+      color: exchangeProductColor,
+      storage: exchangeProductStorage,
+      salePrice: exchangeProductSalePrice,
+      condition: exchangeProductCondition,
+      currency: currency,
+      imei: imei.trim(),
+    }))]);
+    setExchangeProductName(""); setExchangeProductQuantity(1);
+    setExchangeProductPrice(""); setExchangeProductColor("");
+    setExchangeProductStorage(""); setExchangeProductSalePrice("");
+    setExchangeProductCondition("I ri");
+    setExchangeImeis([""]);
+  };
 
   const handleExchangeQuantityChange = (val) => {
     const n = Math.max(1, parseInt(val, 10) || 1);
@@ -269,6 +293,7 @@ export default function CreateOrder() {
           SalePrice: p.salePrice,
           Currency: p.currency,
           IMEI: p.imei || null,
+          Condition: p.condition || "I ri",
         })),
       });
 
@@ -797,74 +822,122 @@ export default function CreateOrder() {
         </DialogActions>
       </Dialog>
 
-      {/* Exchange product dialog */}
-      <Dialog open={showAddProductModal} onClose={() => setShowAddProductModal(false)} maxWidth="sm" fullWidth>
+      {/* Exchange product dialog — same layout as the "Shto Furnizim" product form */}
+      <Dialog open={showAddProductModal} onClose={() => setShowAddProductModal(false)} maxWidth="lg" fullWidth>
         <DialogTitle sx={{ fontWeight: 600 }}>Shto Produkt për Shkëmbim</DialogTitle>
         <DialogContent>
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 1 }}>
-            <Autocomplete
-              freeSolo
-              options={phoneModels}
-              groupBy={(opt) => opt.brand}
-              getOptionLabel={(opt) => typeof opt === "string" ? opt : opt.model_name}
-              inputValue={exchangeProductName}
-              onInputChange={(_, val) => setExchangeProductName(val)}
-              onChange={(_, val) => {
-                if (val && typeof val === "object") setExchangeProductName(val.model_name);
-              }}
-              renderInput={(params) => <TextField {...params} label="Emri i produktit" fullWidth />}
-            />
-            <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
-              <TextField label="Sasia" type="number" value={exchangeProductQuantity} onChange={(e) => handleExchangeQuantityChange(e.target.value)} sx={{ flex: "1 1 100px" }} />
-              <TextField label="Çmimi blerjes" type="number" value={exchangeProductPrice} onChange={(e) => setExchangeProductPrice(Number(e.target.value))} sx={{ flex: "1 1 120px" }} />
-              <TextField label="Çmimi shitjes" type="number" value={exchangeProductSalePrice} onChange={(e) => setExchangeProductSalePrice(Number(e.target.value))} sx={{ flex: "1 1 120px" }} />
-              <TextField label="Ngjyra" value={exchangeProductColor} onChange={(e) => setExchangeProductColor(e.target.value)} sx={{ flex: "1 1 100px" }} />
-              <TextField label="Specifikimet" value={exchangeProductStorage} onChange={(e) => setExchangeProductStorage(e.target.value)} sx={{ flex: "1 1 120px" }} placeholder="p.sh. 128GB, 25W" />
-            </Box>
-            {exchangeImeis.map((val, idx) => (
-              <TextField
-                key={idx}
-                label={exchangeImeis.length > 1 ? `IMEI #${idx + 1}` : "IMEI"}
-                fullWidth value={val}
-                onChange={(e) => handleExchangeImeiChange(idx, e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter") return;
-                  e.preventDefault();
-                  focusNextEmptyExchangeImei(idx, e.target.value);
-                }}
-                inputRef={(el) => { exchangeImeiRefs.current[idx] = el; }}
-                inputProps={{ maxLength: 15 }}
-                placeholder="IMEI i produktit që merret si shkëmbim"
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
+            <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <Typography variant="subtitle2" fontWeight={600} color="text.secondary">
+                Shto produkt
+              </Typography>
+              <Autocomplete
+                options={phoneModels}
+                groupBy={(opt) => opt.brand}
+                getOptionLabel={(opt) => (typeof opt === "string" ? opt : opt.model_name)}
+                isOptionEqualToValue={(opt, val) => opt.model_name === (typeof val === "string" ? val : val?.model_name)}
+                value={phoneModels.find((m) => m.model_name === exchangeProductName) ?? null}
+                inputValue={exchangeProductName}
+                onInputChange={(_, val) => setExchangeProductName(val)}
+                onChange={(_, val) => setExchangeProductName(val && typeof val === "object" ? val.model_name : "")}
+                renderInput={(params) => <TextField {...params} label="Emri i produktit *" fullWidth />}
               />
-            ))}
+              <Grid container spacing={1.5}>
+                <Grid size={{ xs: 6 }}><TextField label={`Çmimi blerjes (${currency})`} fullWidth type="number" value={exchangeProductPrice} onChange={(e) => setExchangeProductPrice(parseFloat(e.target.value))} /></Grid>
+                <Grid size={{ xs: 6 }}><TextField label={`Çmimi shitjes (${currency})`} fullWidth type="number" value={exchangeProductSalePrice} onChange={(e) => setExchangeProductSalePrice(parseFloat(e.target.value))} /></Grid>
+                <Grid size={{ xs: 6 }}><TextField label="Ngjyra" fullWidth value={exchangeProductColor} onChange={(e) => setExchangeProductColor(e.target.value)} /></Grid>
+                <Grid size={{ xs: 6 }}>
+                  <TextField label="Sasia" fullWidth type="number" value={exchangeProductQuantity}
+                    onChange={(e) => handleExchangeQuantityChange(e.target.value)} inputProps={{ min: 1 }} />
+                </Grid>
+                <Grid size={{ xs: 12 }}>
+                  <Typography variant="body2" fontWeight={600} mb={0.5} color="text.secondary">Gjendja</Typography>
+                  <TextField select fullWidth value={exchangeProductCondition} onChange={(e) => setExchangeProductCondition(e.target.value)}>
+                    <MenuItem value="I ri">I ri</MenuItem>
+                    <MenuItem value="I përdorur">I përdorur</MenuItem>
+                  </TextField>
+                </Grid>
+                <Grid size={{ xs: 12 }}>
+                  <Typography variant="body2" fontWeight={600} mb={0.5} color="text.secondary">Memoria</Typography>
+                  <TextField select fullWidth value={exchangeProductStorage} onChange={(e) => setExchangeProductStorage(e.target.value)}>
+                    <MenuItem value="">— Pa memorie —</MenuItem>
+                    {["32GB","64GB","128GB","256GB","512GB","1TB","2TB"].map((m) => (
+                      <MenuItem key={m} value={m}>{m}</MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+              </Grid>
+
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                {exchangeImeis.map((val, idx) => (
+                  <TextField
+                    key={idx}
+                    label={exchangeImeis.length > 1 ? `IMEI #${idx + 1}` : "IMEI"}
+                    size="small" fullWidth value={val}
+                    onChange={(e) => handleExchangeImeiChange(idx, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      focusNextEmptyExchangeImei(idx, e.target.value);
+                    }}
+                    inputRef={(el) => { exchangeImeiRefs.current[idx] = el; }}
+                    inputProps={{ maxLength: 15 }}
+                    placeholder="IMEI i produktit që merret si shkëmbim"
+                  />
+                ))}
+                <Box sx={{ display: "flex", gap: 1 }}>
+                  <Button
+                    variant="contained"
+                    onClick={handleAddExchanged}
+                    disabled={!exchangeProductName.trim()}
+                    sx={{ whiteSpace: "nowrap" }}
+                  >
+                    Shto {exchangeImeis.length > 1 ? `(${exchangeImeis.length})` : ""}
+                  </Button>
+                </Box>
+              </Box>
+            </Box>
+
+            {/* Added products summary */}
+            {exchangedProducts.length > 0 && (
+              <Box sx={{ bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, p: 2 }}>
+                <Typography variant="caption" fontWeight={700} color="#16a34a" display="block" mb={1}>
+                  {exchangedProducts.length} produkte të shtuara
+                </Typography>
+                {exchangedProducts.map((p, i) => (
+                  <Box key={i} sx={{
+                    display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", py: 0.75,
+                    borderBottom: i < exchangedProducts.length - 1 ? "1px solid" : "none", borderColor: "#bbf7d0",
+                  }}>
+                    <TextField size="small" variant="standard" label="Emri" value={p.name}
+                      onChange={(e) => handleEditExchanged(i, "name", e.target.value)} sx={{ flex: "1 1 130px" }} />
+                    <TextField size="small" variant="standard" label="IMEI" value={p.imei}
+                      onChange={(e) => handleEditExchanged(i, "imei", e.target.value)}
+                      sx={{ flex: "1 1 130px" }} InputProps={{ style: { fontFamily: "monospace", fontSize: 13 } }} />
+                    <TextField size="small" variant="standard" type="number" label="Çmimi" value={p.price}
+                      onChange={(e) => handleEditExchanged(i, "price", parseFloat(e.target.value))} sx={{ width: 70 }} />
+                    <TextField size="small" variant="standard" type="number" label="Çmimi shitjes" value={p.salePrice}
+                      onChange={(e) => handleEditExchanged(i, "salePrice", parseFloat(e.target.value))} sx={{ width: 90 }} />
+                    <TextField size="small" variant="standard" label="Ngjyra" value={p.color}
+                      onChange={(e) => handleEditExchanged(i, "color", e.target.value)} sx={{ flex: "1 1 90px" }} />
+                    <TextField size="small" variant="standard" label="Memoria" value={p.storage}
+                      onChange={(e) => handleEditExchanged(i, "storage", e.target.value)} sx={{ flex: "1 1 90px" }} />
+                    <TextField size="small" variant="standard" select label="Gjendja" value={p.condition || "I ri"}
+                      onChange={(e) => handleEditExchanged(i, "condition", e.target.value)} sx={{ width: 100 }}>
+                      <MenuItem value="I ri">I ri</MenuItem>
+                      <MenuItem value="I përdorur">I përdorur</MenuItem>
+                    </TextField>
+                    <IconButton size="small" color="error" onClick={() => setExchangedProducts((prev) => prev.filter((_, j) => j !== i))}>
+                      <Delete fontSize="small" />
+                    </IconButton>
+                  </Box>
+                ))}
+              </Box>
+            )}
           </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setShowAddProductModal(false)} color="inherit">Anulo</Button>
-          <Button
-            variant="contained"
-            disabled={!exchangeProductName.trim()}
-            onClick={() => {
-              // One entry per unit so each carries its own IMEI
-              setExchangedProducts((prev) => [...prev, ...exchangeImeis.map((imei) => ({
-                name: exchangeProductName,
-                quantity: 1,
-                price: exchangeProductPrice,
-                color: exchangeProductColor,
-                storage: exchangeProductStorage,
-                salePrice: exchangeProductSalePrice,
-                currency: currency,
-                imei: imei.trim(),
-              }))]);
-              setExchangeProductName(""); setExchangeProductQuantity(1);
-              setExchangeProductPrice(""); setExchangeProductColor("");
-              setExchangeProductStorage(""); setExchangeProductSalePrice("");
-              setExchangeImeis([""]);
-              setShowAddProductModal(false);
-            }}
-          >
-            Shto
-          </Button>
+          <Button onClick={() => setShowAddProductModal(false)} variant="contained" color="inherit">Mbyll</Button>
         </DialogActions>
       </Dialog>
 
