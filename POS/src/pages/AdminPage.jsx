@@ -465,7 +465,7 @@ export default function AdminHome() {
                                         </Typography>
                                         <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
                                           IMEI: {item.IMEI || "—"} · Gjendja: {item.Condition || "I ri"}
-                                          {item.WarrantyMonths ? ` · Garancia: ${item.WarrantyMonths} muaj` : ""}
+                                          {item.IMEI && item.WarrantyMonths ? ` · Garancia: ${item.WarrantyMonths} muaj` : ""}
                                         </Typography>
                                       </Box>
                                       <Typography variant="body2" fontWeight={600}>

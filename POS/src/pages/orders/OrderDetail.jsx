@@ -134,7 +134,7 @@ export default function OrderDetail() {
           item.ProductName || "-",
           item.IMEI || "-",
           item.Condition || "I ri",
-          item.WarrantyMonths ? `${item.WarrantyMonths} muaj` : "-",
+          item.IMEI && item.WarrantyMonths ? `${item.WarrantyMonths} muaj` : "-",
           "1",
           `${price.toFixed(2)} ${order.Currency}`,
           `${price.toFixed(2)} ${order.Currency}`,
@@ -190,6 +190,8 @@ export default function OrderDetail() {
     doc.setFontSize(9);
     doc.text("info@3vfejzo.al   |   +355696644433   |   https://3vfejzoshop.com/", 105, 280, { align: "center" });
 
+    // Warranty terms page only when the order has a phone (accessories have no warranty)
+    if (items.some((item) => item.IMEI)) {
     doc.addPage();
     doc.setFont("helvetica", "bold");
     doc.setFontSize(15);
@@ -244,6 +246,8 @@ export default function OrderDetail() {
     doc.text("3V Fejzo Mobile Shop", 10, yPos);
     doc.text("3vfejzo_muhametgjollesha  |  069 66 444 33", 47, yPos);
     doc.text("Klienti", 200, yPos, { align: "right" });
+
+    }
 
     doc.autoPrint();
     window.open(doc.output("bloburl"), "_blank");

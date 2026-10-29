@@ -264,7 +264,7 @@ export default function Orders() {
                                       </Typography>
                                       <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
                                         IMEI: {item.IMEI || "—"} · Gjendja: {item.Condition || "I ri"}
-                                        {item.WarrantyMonths ? ` · Garancia: ${item.WarrantyMonths} muaj` : ""}
+                                        {item.IMEI && item.WarrantyMonths ? ` · Garancia: ${item.WarrantyMonths} muaj` : ""}
                                       </Typography>
                                     </Box>
                                     <Box sx={{ textAlign: "right" }}>

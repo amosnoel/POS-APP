@@ -55,7 +55,11 @@ export default function CreateOrder() {
   const [newClientName, setNewClientName] = useState("");
   const [newClientPhone, setNewClientPhone] = useState("");
   const [savingClient, setSavingClient] = useState(false);
-  const [warrantyMonths, setWarrantyMonths] = useState("12");
+  const [warrantyMonths, setWarrantyMonths] = useState("12"); // default for phones
+  const [warranties, setWarranties] = useState({}); // per-product override: { [productId]: months }
+  const warrantyFor = (p) => warranties[p.ID] ?? warrantyMonths;
+  // Only phones carry a warranty — accessories never do.
+  const isPhoneProduct = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
   const [orderNote, setOrderNote] = useState("");
   const [stores, setStores] = useState([]);
   // Admins aren't tied to one store, so they can sell from either — the
@@ -199,6 +203,7 @@ export default function CreateOrder() {
     });
     setCustomPrices((prev) => { const u = { ...prev }; delete u[productId]; return u; });
     setDiscounts((prev) => { const u = { ...prev }; delete u[productId]; return u; });
+    setWarranties((prev) => { const u = { ...prev }; delete u[productId]; return u; });
   };
 
   const validateOrder = () => {
@@ -281,7 +286,7 @@ export default function CreateOrder() {
             SupplierID:     p.SupplierID ?? null,
             DiscountPercent: disc,
             Condition:      p.Condition || "I ri",
-            WarrantyMonths: warrantyMonths || null,
+            WarrantyMonths: isPhoneProduct(p) ? (warrantyFor(p) || null) : null,
           };
         }),
         ExchangedProducts: exchangedProducts.map((p) => ({
@@ -431,7 +436,7 @@ export default function CreateOrder() {
           product.Name || "-",
           product.IMEI || "-",
           product.Condition || "I ri",
-          warrantyMonths ? `${warrantyMonths} muaj` : "-",
+          isPhoneProduct(product) && warrantyFor(product) ? `${warrantyFor(product)} muaj` : "-",
           "1",
           `${price.toFixed(2)} ${currency}`,
           `${price.toFixed(2)} ${currency}`,
@@ -487,6 +492,8 @@ export default function CreateOrder() {
     doc.setFontSize(9);
     doc.text("info@3vfejzo.al   |   +355696644433   |   https://3vfejzoshop.com/", 105, 280, { align: "center" });
 
+    // Warranty terms page only when the order has a phone
+    if (selectedProducts.some(isPhoneProduct)) {
     doc.addPage();
     doc.setFont("helvetica", "bold");
     doc.setFontSize(15);
@@ -507,7 +514,12 @@ export default function CreateOrder() {
     };
 
     wPrint("Perpara perdorimit te produktit qe keni blere, lexoni me kujdes manualin/udhëzimet e prodhuesit dhe me pas veproni ne perputhje me rregullat e percaktuara per te perfituar rezultate maksimale te pajisjes tuaj si dhe perdorim te sigurt.");
-    wPrint(`Periudha e Garancise eshte ${warrantyMonths || "—"} muaj nga data e blerjes dhe perfundon ne afatin e shprehur ne Fleten e Garancise.`);
+    const phoneItems = selectedProducts.filter(isPhoneProduct);
+    const periods = [...new Set(phoneItems.map((p) => warrantyFor(p) || "—"))];
+    const periodText = periods.length === 1
+      ? `${periods[0]} muaj`
+      : phoneItems.map((p) => `${p.Name} (${warrantyFor(p) || "—"} muaj)`).join(", ");
+    wPrint(`Periudha e Garancise eshte ${periodText} nga data e blerjes dhe perfundon ne afatin e shprehur ne Fleten e Garancise.`);
     wPrint("Garancia hyn ne fuqi vetem per produktet qe shiten nga dyqani, duke paraqitur fleten e garancise. Ruani paketimin origjinal derisa te siguroheni qe pajisja qe keni blere funksionon ne rregull.");
     wPrint("Garancia mbulohet sipas kushteve me poshte:", true);
     wPrint("• Garancia mbulon riparimin (kthimin ne gjendje pune) falas te produkteve te shitura nga 3V Fejzo Mobile Shop (brenda 1-7 dite pune nga momenti i blerjes, ne rast se konstatohen probleme me origjine fabrike/prodhimi).");
@@ -541,6 +553,8 @@ export default function CreateOrder() {
     doc.text("3V Fejzo Mobile Shop", 10, yPos);
     doc.text("3vfejzo_muhametgjollesha  |  069 66 444 33", 47, yPos);
     doc.text("Klienti", 200, yPos, { align: "right" });
+
+    }
 
     doc.autoPrint();
     window.open(doc.output("bloburl"), "_blank");
@@ -662,6 +676,19 @@ export default function CreateOrder() {
                           inputProps={{ min: 0, max: 100, step: 1 }}
                           sx={{ width: 90 }}
                         />
+                        {isPhoneProduct(product) && (
+                          <TextField
+                            select label="Garancia" size="small"
+                            value={warrantyFor(product)}
+                            onChange={(e) => setWarranties((prev) => ({ ...prev, [product.ID]: e.target.value }))}
+                            sx={{ width: 110 }}
+                          >
+                            {["3", "6", "12", "24", "36"].map((m) => (
+                              <MenuItem key={m} value={m}>{m} muaj</MenuItem>
+                            ))}
+                            <MenuItem value="">Pa garanci</MenuItem>
+                          </TextField>
+                        )}
                       </Box>
                       <Box sx={{ mt: 1 }}>
                         {disc > 0 ? (
@@ -767,13 +794,16 @@ export default function CreateOrder() {
               <MenuItem value="EUR">EUR (€)</MenuItem>
               <MenuItem value="ALL">ALL (L)</MenuItem>
             </TextField>
-            <TextField fullWidth select label="Garancia (muaj)" value={warrantyMonths}
-              onChange={(e) => setWarrantyMonths(e.target.value)} sx={{ mb: 2 }}>
-              {["3", "6", "12", "24", "36"].map((m) => (
-                <MenuItem key={m} value={m}>{m} muaj</MenuItem>
-              ))}
-              <MenuItem value="">Pa garanci</MenuItem>
-            </TextField>
+            {(selectedProducts.length === 0 || selectedProducts.some(isPhoneProduct)) && (
+              <TextField fullWidth select label="Garancia për të gjitha (muaj)" value={warrantyMonths}
+                onChange={(e) => { setWarrantyMonths(e.target.value); setWarranties({}); }} sx={{ mb: 2 }}
+                helperText="Ndryshoje për secilin produkt te lista e zgjedhur">
+                {["3", "6", "12", "24", "36"].map((m) => (
+                  <MenuItem key={m} value={m}>{m} muaj</MenuItem>
+                ))}
+                <MenuItem value="">Pa garanci</MenuItem>
+              </TextField>
+            )}
             <TextField
               fullWidth
               label="Shënim (opsionale)"
