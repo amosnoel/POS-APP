@@ -90,7 +90,8 @@ export default function LoginPage() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        bgcolor: "#f1f5f9",
+        bgcolor: "#f5f6fa",
+        backgroundImage: "radial-gradient(900px 500px at 50% -10%, rgba(79,70,229,0.12), transparent 70%)",
         p: 2,
       }}
     >
@@ -99,17 +100,17 @@ export default function LoginPage() {
           width: "100%",
           maxWidth: 420,
           bgcolor: "#fff",
-          borderRadius: 3,
-          border: "1px solid #e2e8f0",
+          borderRadius: 5,
+          border: "1px solid #e8eaf0",
           p: 4,
-          boxShadow: "0 4px 24px rgba(15,23,42,0.08)",
+          boxShadow: "0 12px 40px rgba(16,24,40,0.08)",
         }}
       >
         {/* Header */}
         <Box sx={{ mb: 4, textAlign: "center" }}>
           <Box
             sx={{
-              width: 48, height: 48, borderRadius: 2, bgcolor: "#2563eb",
+              width: 48, height: 48, borderRadius: 2, bgcolor: "#4f46e5", boxShadow: "0 8px 20px rgba(79,70,229,0.35)",
               display: "flex", alignItems: "center", justifyContent: "center",
               mx: "auto", mb: 2,
             }}

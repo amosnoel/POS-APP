@@ -250,16 +250,18 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
   // Keep browser chrome colour in sync with mode
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", isDark ? "#0f172a" : "#f1f5f9");
+      ?.setAttribute("content", isDark ? "#16181f" : "#f5f6fa");
   }, [isDark]);
 
   const sb = {
-    bg:        isDark ? "#0f172a" : "#1e293b",
-    border:    isDark ? "#1e293b" : "#334155",
-    text:      "#fff",
-    textMuted: isDark ? "#64748b" : "#94a3b8",
-    hover:     isDark ? "#1e293b" : "#334155",
-    search:    isDark ? "#1e293b" : "#334155",
+    bg:        isDark ? "#1a1d25" : "#ffffff",
+    border:    isDark ? "#2e323e" : "#e8eaf0",
+    text:      isDark ? "#e4e6ec" : "#111827",
+    textMuted: isDark ? "#a1a7b6" : "#6b7280",
+    hover:     isDark ? "#252934" : "#f3f4f8",
+    search:    isDark ? "#252934" : "#f3f4f8",
+    accent:    isDark ? "#a5b4fc" : "#4f46e5",
+    accentBg:  isDark ? "rgba(129,140,248,0.16)" : "rgba(79,70,229,0.09)",
   };
 
   const isActive = (path) =>
@@ -275,11 +277,11 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
             sx={{
               borderRadius: "10px",
               py: 1,
-              color: active ? "#fff" : sb.textMuted,
-              bgcolor: active ? "#2563eb" : "transparent",
+              color: active ? sb.accent : sb.textMuted,
+              bgcolor: active ? sb.accentBg : "transparent",
               "&:hover": {
-                bgcolor: active ? "#1d4ed8" : sb.hover,
-                color: sb.text,
+                bgcolor: active ? sb.accentBg : sb.hover,
+                color: active ? sb.accent : sb.text,
               },
               transition: "all 0.15s ease",
             }}
@@ -287,7 +289,7 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
             <ListItemIcon sx={{ color: "inherit", minWidth: 34 }}>{item.icon}</ListItemIcon>
             <ListItemText
               primary={item.label}
-              primaryTypographyProps={{ fontSize: 14, fontWeight: active ? 600 : 400 }}
+              primaryTypographyProps={{ fontSize: 14, fontWeight: active ? 600 : 500 }}
             />
           </ListItemButton>
         </ListItem>
@@ -295,10 +297,10 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
     });
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", bgcolor: sb.bg }}>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", bgcolor: sb.bg, borderRight: `1px solid ${sb.border}` }}>
       {/* Logo */}
       <Box sx={{ px: 3, py: 2.5, borderBottom: `1px solid ${sb.border}` }}>
-        <Typography variant="h6" fontWeight={700} color={sb.text} letterSpacing={0.5}>
+        <Typography variant="h6" fontWeight={700} color={sb.text} letterSpacing="-0.02em">
           POS App
         </Typography>
         <Typography variant="caption" color={sb.textMuted}>
@@ -357,7 +359,7 @@ function SidebarContent({ onNavigate, onLogout, showBanner, enableNotifications,
       {/* User + logout */}
       <Box sx={{ p: 2, borderTop: `1px solid ${sb.border}` }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
-          <Avatar sx={{ bgcolor: "#2563eb", width: 34, height: 34, fontSize: 14, fontWeight: 700 }}>
+          <Avatar sx={{ bgcolor: "#4f46e5", color: "#fff", width: 34, height: 34, fontSize: 14, fontWeight: 700 }}>
             {name?.[0]?.toUpperCase()}
           </Avatar>
           <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -439,6 +441,7 @@ export default function Layout({ children }) {
   const [logoutDialog, setLogoutDialog] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const userId = localStorage.getItem("ID");
+  const isDark = useColorMode().mode === "dark";
   const { showBanner, enableNotifications, permission, showIOSPrompt } = useAdminNotifications();
 
   // Force-logout all clients sharing a turn when that turn is closed (agents only)
@@ -557,15 +560,17 @@ export default function Layout({ children }) {
           elevation={0}
           sx={{
             display: { md: "none" },
-            bgcolor: "#0f172a",
-            borderBottom: "1px solid #1e293b",
+            bgcolor: isDark ? "rgba(26,29,37,0.85)" : "rgba(255,255,255,0.85)",
+            backdropFilter: "blur(12px)",
+            color: isDark ? "#e4e6ec" : "#111827",
+            borderBottom: `1px solid ${isDark ? "#2e323e" : "#e8eaf0"}`,
           }}
         >
           <Toolbar sx={{ minHeight: 56 }}>
             <IconButton color="inherit" edge="start" onClick={() => setMobileOpen(true)} sx={{ mr: 1 }}>
               <MenuIcon />
             </IconButton>
-            <Typography variant="h6" fontWeight={700} color="#fff">
+            <Typography variant="h6" fontWeight={700} color="inherit">
               POS App
             </Typography>
           </Toolbar>

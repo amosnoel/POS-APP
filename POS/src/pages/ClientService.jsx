@@ -376,7 +376,7 @@ export default function ClientServicePage() {
                     )}
                   />
                   {selectedParts.length > 0 && (
-                    <Box sx={{ mt: 1, p: 1.5, bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2 }}>
+                    <Box sx={{ mt: 1, p: 1.5, bgcolor: "rgba(234,88,12,0.09)", border: "1px solid rgba(234,88,12,0.30)", borderRadius: 2 }}>
                       {selectedParts.map((p, i) => {
                         const converted = convertPrice(p.Price, p.Currency, form.costCurrency, eurRate);
                         const differs = p.Currency !== form.costCurrency;
@@ -509,7 +509,7 @@ export default function ClientServicePage() {
         <DialogContent>
           {payTarget && (
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-              <Box sx={{ p: 1.5, bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2 }}>
+              <Box sx={{ p: 1.5, bgcolor: "rgba(22,163,74,0.09)", border: "1px solid rgba(22,163,74,0.30)", borderRadius: 2 }}>
                 <Typography variant="caption" color="text.secondary" display="block">Klienti</Typography>
                 <Typography fontWeight={700}>{payTarget.ClientName}</Typography>
                 <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>Pajisja</Typography>

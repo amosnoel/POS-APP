@@ -64,7 +64,7 @@ export default function AgentHome() {
 
       {/* Turn status */}
       {turn ? (
-        <Card sx={{ mb: 3, border: "1px solid #bbf7d0", bgcolor: "#f0fdf4" }}>
+        <Card sx={{ mb: 3, border: "1px solid rgba(22,163,74,0.30)", bgcolor: "rgba(22,163,74,0.09)" }}>
           <CardContent sx={{ p: 2.5 }}>
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 2 }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -93,7 +93,7 @@ export default function AgentHome() {
           </CardContent>
         </Card>
       ) : (
-        <Card sx={{ mb: 3, border: "1px solid #fee2e2", bgcolor: "#fff7f7" }}>
+        <Card sx={{ mb: 3, border: "1px solid rgba(220,38,38,0.14)", bgcolor: "rgba(220,38,38,0.07)" }}>
           <CardContent sx={{ p: 2, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <Lock color="error" fontSize="small" />

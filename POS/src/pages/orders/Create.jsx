@@ -938,14 +938,14 @@ export default function CreateOrder() {
 
             {/* Added products summary */}
             {exchangedProducts.length > 0 && (
-              <Box sx={{ bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, p: 2 }}>
+              <Box sx={{ bgcolor: "rgba(22,163,74,0.09)", border: "1px solid rgba(22,163,74,0.30)", borderRadius: 2, p: 2 }}>
                 <Typography variant="caption" fontWeight={700} color="#16a34a" display="block" mb={1}>
                   {exchangedProducts.length} produkte të shtuara
                 </Typography>
                 {exchangedProducts.map((p, i) => (
                   <Box key={i} sx={{
                     display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", py: 0.75,
-                    borderBottom: i < exchangedProducts.length - 1 ? "1px solid" : "none", borderColor: "#bbf7d0",
+                    borderBottom: i < exchangedProducts.length - 1 ? "1px solid" : "none", borderColor: "rgba(22,163,74,0.30)",
                   }}>
                     <TextField size="small" variant="standard" label="Emri" value={p.name}
                       onChange={(e) => handleEditExchanged(i, "name", e.target.value)} sx={{ flex: "1 1 130px" }} />

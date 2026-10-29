@@ -860,12 +860,12 @@ export default function SupplyPage() {
             <Box sx={{ mt: 2 }}>
               {imeiResult && imeiResult.length > 0 ? (
                 <Box>
-                  <Typography variant="body2" fontWeight={700} color="#15803d" mb={1}>
+                  <Typography variant="body2" fontWeight={700} color="success.main" mb={1}>
                     {imeiResult.length} produkt{imeiResult.length > 1 ? "e" : ""} u gjet{imeiResult.length > 1 ? "ën" : ""}
                   </Typography>
                   {imeiResult.map((item, idx) => (
-                    <Box key={idx} sx={{ p: 2, bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, mb: 1 }}>
-                      <Typography variant="caption" fontWeight={700} color="#15803d" display="block" mb={0.5}>
+                    <Box key={idx} sx={{ p: 2, bgcolor: "rgba(22,163,74,0.09)", border: "1px solid rgba(22,163,74,0.30)", borderRadius: 2, mb: 1 }}>
+                      <Typography variant="caption" fontWeight={700} color="success.main" display="block" mb={0.5}>
                         IMEI: {item.IMEI} · Furnizimi #{item.supply?.ID}
                       </Typography>
                       <Grid container spacing={1.5}>
@@ -902,8 +902,8 @@ export default function SupplyPage() {
                   ))}
                 </Box>
               ) : (
-                <Box sx={{ p: 2, bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2 }}>
-                  <Typography variant="body2" color="#c2410c">IMEI nuk u gjet në asnjë furnizim.</Typography>
+                <Box sx={{ p: 2, bgcolor: "rgba(234,88,12,0.09)", border: "1px solid rgba(234,88,12,0.30)", borderRadius: 2 }}>
+                  <Typography variant="body2" color="#ea580c">IMEI nuk u gjet në asnjë furnizim.</Typography>
                 </Box>
               )}
             </Box>
@@ -914,18 +914,18 @@ export default function SupplyPage() {
       {/* Balance cards — admin only */}
       {isAdmin && <Grid container spacing={2.5} sx={{ mb: 3 }}>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <Card sx={{ bgcolor: "#eff6ff", border: "1px solid #bfdbfe" }}>
+          <Card sx={{ bgcolor: "rgba(37,99,235,0.09)", border: "1px solid rgba(37,99,235,0.30)" }}>
             <CardContent>
               <Typography variant="caption" color="#3b82f6" fontWeight={600} textTransform="uppercase">Balanca EUR</Typography>
-              <Typography variant="h4" fontWeight={700} color="#1e40af">€ {balance}</Typography>
+              <Typography variant="h4" fontWeight={700} color="primary.main">€ {balance}</Typography>
             </CardContent>
           </Card>
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <Card sx={{ bgcolor: "#f5f3ff", border: "1px solid #ddd6fe" }}>
+          <Card sx={{ bgcolor: "rgba(124,58,237,0.09)", border: "1px solid rgba(124,58,237,0.30)" }}>
             <CardContent>
               <Typography variant="caption" color="#7c3aed" fontWeight={600} textTransform="uppercase">Balanca ALL</Typography>
-              <Typography variant="h4" fontWeight={700} color="#5b21b6">{ALL_Balance} L</Typography>
+              <Typography variant="h4" fontWeight={700} color="#8b5cf6">{ALL_Balance} L</Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -1135,14 +1135,14 @@ export default function SupplyPage() {
 
             {/* Added products summary */}
             {newSupply.products.length > 0 && (
-              <Box sx={{ bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, p: 2 }}>
+              <Box sx={{ bgcolor: "rgba(22,163,74,0.09)", border: "1px solid rgba(22,163,74,0.30)", borderRadius: 2, p: 2 }}>
                 <Typography variant="caption" fontWeight={700} color="#16a34a" display="block" mb={1}>
                   {newSupply.products.length} produkte të shtuara
                 </Typography>
                 {newSupply.products.map((p, i) => (
                   <Box key={i} sx={{
                     display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", py: 0.75,
-                    borderBottom: i < newSupply.products.length - 1 ? "1px solid" : "none", borderColor: "#bbf7d0",
+                    borderBottom: i < newSupply.products.length - 1 ? "1px solid" : "none", borderColor: "rgba(22,163,74,0.30)",
                   }}>
                     <TextField size="small" variant="standard" label="Emri" value={p.name}
                       onChange={(e) => handleEditStagedProduct(i, "name", e.target.value)} sx={{ flex: "1 1 130px" }} />
@@ -1266,14 +1266,14 @@ export default function SupplyPage() {
 
             {/* Added accessories list */}
             {newAccesoriesSupply.accesories.length > 0 && (
-              <Box sx={{ bgcolor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 2, p: 2 }}>
+              <Box sx={{ bgcolor: "rgba(22,163,74,0.09)", border: "1px solid rgba(22,163,74,0.30)", borderRadius: 2, p: 2 }}>
                 <Typography variant="caption" fontWeight={700} color="#16a34a" display="block" mb={1}>
                   {newAccesoriesSupply.accesories.length} aksesorë të shtuar
                 </Typography>
                 {newAccesoriesSupply.accesories.map((acc, i) => (
                   <Box key={i} sx={{
                     display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", py: 0.75,
-                    borderBottom: i < newAccesoriesSupply.accesories.length - 1 ? "1px solid" : "none", borderColor: "#bbf7d0",
+                    borderBottom: i < newAccesoriesSupply.accesories.length - 1 ? "1px solid" : "none", borderColor: "rgba(22,163,74,0.30)",
                   }}>
                     <TextField size="small" variant="standard" label="Emri" value={acc.name}
                       onChange={(e) => handleEditStagedAccessory(i, "name", e.target.value)} sx={{ flex: "1 1 130px" }} />
@@ -1368,14 +1368,14 @@ export default function SupplyPage() {
             </Box>
 
             {newServicePartsSupply.parts.length > 0 && (
-              <Box sx={{ bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2, p: 2 }}>
+              <Box sx={{ bgcolor: "rgba(234,88,12,0.09)", border: "1px solid rgba(234,88,12,0.30)", borderRadius: 2, p: 2 }}>
                 <Typography variant="caption" fontWeight={700} color="#d97706" display="block" mb={1}>
                   {newServicePartsSupply.parts.length} pjesë të shtuara
                 </Typography>
                 {newServicePartsSupply.parts.map((p, i) => (
                   <Box key={i} sx={{
                     display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", py: 0.75,
-                    borderBottom: i < newServicePartsSupply.parts.length - 1 ? "1px solid" : "none", borderColor: "#fed7aa",
+                    borderBottom: i < newServicePartsSupply.parts.length - 1 ? "1px solid" : "none", borderColor: "rgba(234,88,12,0.30)",
                   }}>
                     <TextField size="small" variant="standard" label="Emri" value={p.name}
                       onChange={(e) => handleEditStagedServicePart(i, "name", e.target.value)} sx={{ flex: "1 1 160px" }} />
@@ -1428,25 +1428,25 @@ export default function SupplyPage() {
                   </Box>
                 </Grid>
                 <Grid size={{ xs: 4 }}>
-                  <Box sx={{ p: 1.5, bgcolor: "#eff6ff", borderRadius: 2, border: "1px solid #bfdbfe" }}>
+                  <Box sx={{ p: 1.5, bgcolor: "rgba(37,99,235,0.09)", borderRadius: 2, border: "1px solid rgba(37,99,235,0.30)" }}>
                     <Typography variant="caption" color="#3b82f6" display="block">Totali</Typography>
-                    <Typography fontWeight={700} fontSize={15} color="#1d4ed8">
+                    <Typography fontWeight={700} fontSize={15} color="primary.main">
                       {selectedSupplier.SupplyValue} {selectedSupplier.SupplyCurrency}
                     </Typography>
                   </Box>
                 </Grid>
                 <Grid size={{ xs: 4 }}>
-                  <Box sx={{ p: 1.5, bgcolor: "#f0fdf4", borderRadius: 2, border: "1px solid #bbf7d0" }}>
+                  <Box sx={{ p: 1.5, bgcolor: "rgba(22,163,74,0.09)", borderRadius: 2, border: "1px solid rgba(22,163,74,0.30)" }}>
                     <Typography variant="caption" color="#16a34a" display="block">Paguar</Typography>
-                    <Typography fontWeight={700} fontSize={15} color="#15803d">
+                    <Typography fontWeight={700} fontSize={15} color="success.main">
                       {selectedSupplier.AmountPaid} {selectedSupplier.SupplyCurrency}
                     </Typography>
                   </Box>
                 </Grid>
                 <Grid size={{ xs: 4 }}>
-                  <Box sx={{ p: 1.5, bgcolor: "#fff7ed", borderRadius: 2, border: "1px solid #fed7aa" }}>
+                  <Box sx={{ p: 1.5, bgcolor: "rgba(234,88,12,0.09)", borderRadius: 2, border: "1px solid rgba(234,88,12,0.30)" }}>
                     <Typography variant="caption" color="#d97706" display="block">Mbetur</Typography>
-                    <Typography fontWeight={700} fontSize={15} color="#c2410c">
+                    <Typography fontWeight={700} fontSize={15} color="#ea580c">
                       {selectedSupplier.AmountDue} {selectedSupplier.SupplyCurrency}
                     </Typography>
                   </Box>
@@ -1761,7 +1761,7 @@ export default function SupplyPage() {
               <Typography variant="body2">
                 Produkti do të hiqet nga stoku dhe vlera e tij do të zbritet nga furnizimi.
               </Typography>
-              <Box sx={{ p: 1.5, bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2 }}>
+              <Box sx={{ p: 1.5, bgcolor: "rgba(234,88,12,0.09)", border: "1px solid rgba(234,88,12,0.30)", borderRadius: 2 }}>
                 <Typography variant="caption" color="text.secondary" display="block">Produkt</Typography>
                 <Typography fontWeight={700}>{returnProduct.Name}</Typography>
                 <Typography variant="caption" sx={{ fontFamily: "monospace" }} color="text.secondary">{returnProduct.IMEI}</Typography>
@@ -1857,7 +1857,7 @@ export default function SupplyPage() {
                     {importRows.map((row, i) => {
                       const invalid = !row.Name || (importType === "phone" && !row.IMEI);
                       return (
-                        <TableRow key={i} sx={invalid ? { bgcolor: "#fff7ed" } : {}}>
+                        <TableRow key={i} sx={invalid ? { bgcolor: "rgba(234,88,12,0.09)" } : {}}>
                           <TableCell sx={{ color: "text.secondary" }}>{i + 1}</TableCell>
                           <TableCell sx={{ fontWeight: 500, color: !row.Name ? "error.main" : "inherit" }}>
                             {row.Name || "—"}
@@ -1917,7 +1917,7 @@ export default function SupplyPage() {
               <Typography variant="body2">
                 Ky veprim do të fshijë furnizimin dhe të gjitha produktet e tij nga stoku. Ky veprim nuk mund të kthehet.
               </Typography>
-              <Box sx={{ p: 1.5, bgcolor: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 2 }}>
+              <Box sx={{ p: 1.5, bgcolor: "rgba(234,88,12,0.09)", border: "1px solid rgba(234,88,12,0.30)", borderRadius: 2 }}>
                 <Typography variant="caption" color="text.secondary" display="block">Furnizimi</Typography>
                 <Typography fontWeight={700}>#{deleteSupplyTarget.ID} · {deleteSupplyTarget.SupplierName}</Typography>
                 <Typography variant="body2" color="error.main" fontWeight={600} mt={0.5}>

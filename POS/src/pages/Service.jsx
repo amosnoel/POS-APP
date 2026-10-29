@@ -123,7 +123,7 @@ export default function ServicePage() {
                     p: 1.5, mb: 1, border: "2px solid",
                     borderColor: selected?.ID === p.ID ? "primary.main" : "divider",
                     borderRadius: 2, cursor: "pointer",
-                    bgcolor: selected?.ID === p.ID ? "#eff6ff" : "transparent",
+                    bgcolor: selected?.ID === p.ID ? "rgba(37,99,235,0.09)" : "transparent",
                     "&:hover": { borderColor: "primary.main" },
                   }}
                 >
@@ -139,7 +139,7 @@ export default function ServicePage() {
           {selected && (
             <>
               <Divider sx={{ mb: 2 }} />
-              <Box sx={{ p: 1.5, bgcolor: "#eff6ff", borderRadius: 2, mb: 2 }}>
+              <Box sx={{ p: 1.5, bgcolor: "rgba(37,99,235,0.09)", borderRadius: 2, mb: 2 }}>
                 <Typography variant="body2" fontWeight={600}>{selected.Name}</Typography>
                 <Typography variant="caption" color="text.secondary">
                   IMEI: {selected.IMEI || "—"} · {selected.Color} · {selected.Storage}

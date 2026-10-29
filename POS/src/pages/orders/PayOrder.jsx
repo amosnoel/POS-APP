@@ -68,7 +68,7 @@ export default function PayOrderForm() {
               <Typography variant="caption" color="text.secondary">Paguar</Typography>
               <Typography fontWeight={700} color="success.main">{order.AmountPaid} {order.Currency}</Typography>
             </Box>
-            <Box sx={{ p: 2, bgcolor: "#fef9c3", borderRadius: 2, gridColumn: "span 2" }}>
+            <Box sx={{ p: 2, bgcolor: "rgba(234,179,8,0.16)", borderRadius: 2, gridColumn: "span 2" }}>
               <Typography variant="caption" color="text.secondary">Mbetur pa paguar</Typography>
               <Typography fontWeight={700} color="warning.dark" fontSize={18}>{remaining} {order.Currency}</Typography>
             </Box>

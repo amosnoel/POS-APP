@@ -74,9 +74,9 @@ function MonthCalendar({ year, month, offWeekdays, overrides }) {
                 aspectRatio: "1",
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
                 borderRadius: 2,
-                bgcolor: status === "off" ? "#fee2e2" : "#dcfce7",
+                bgcolor: status === "off" ? "rgba(220,38,38,0.14)" : "rgba(22,163,74,0.16)",
                 border: isToday ? "2px solid" : "1px solid",
-                borderColor: isToday ? "primary.main" : (status === "off" ? "#fecaca" : "#bbf7d0"),
+                borderColor: isToday ? "primary.main" : (status === "off" ? "rgba(220,38,38,0.30)" : "rgba(22,163,74,0.30)"),
                 position: "relative",
               }}
             >
@@ -265,11 +265,11 @@ export default function SchedulePage() {
               )}
               <Box sx={{ display: "flex", gap: 2, mt: 2 }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                  <Box sx={{ width: 12, height: 12, borderRadius: 1, bgcolor: "#dcfce7", border: "1px solid #bbf7d0" }} />
+                  <Box sx={{ width: 12, height: 12, borderRadius: 1, bgcolor: "rgba(22,163,74,0.16)", border: "1px solid rgba(22,163,74,0.30)" }} />
                   <Typography variant="caption" color="text.secondary">Në punë</Typography>
                 </Box>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                  <Box sx={{ width: 12, height: 12, borderRadius: 1, bgcolor: "#fee2e2", border: "1px solid #fecaca" }} />
+                  <Box sx={{ width: 12, height: 12, borderRadius: 1, bgcolor: "rgba(220,38,38,0.14)", border: "1px solid rgba(220,38,38,0.30)" }} />
                   <Typography variant="caption" color="text.secondary">Pushim</Typography>
                 </Box>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
