@@ -3,7 +3,7 @@ import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Box, Card, CardContent, Typography, CircularProgress, Chip,
   Button, IconButton, Dialog, DialogTitle, DialogContent, DialogActions,
-  TextField, Snackbar, Alert, Collapse,
+  TextField, Snackbar, Alert, Collapse, Tooltip,
 } from "@mui/material";
 import { CheckCircle, Block, ExpandMore, ExpandLess, Public, Add } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
@@ -76,7 +76,8 @@ export default function OnlineOrdersPage() {
     try {
       await acceptOnlineOrder(o.ID);
       setOrders((prev) => prev.map((r) => r.ID === o.ID ? { ...r, Status: "accepted" } : r));
-      show("Porosia u pranua! Krijoni porosinë reale te Shitjet duke përdorur detajet e klientit.");
+      show(`Porosia u pranua!${o.Email ? " Klienti do të marrë konfirmim me email." : ""} Krijoni porosinë reale te Shitjet duke përdorur detajet e klientit.`);
+      setTimeout(load, 6000); // pick up the email status the website reports back
     } catch (err) {
       show("Gabim: " + err.message, "error");
     } finally {
@@ -90,7 +91,8 @@ export default function OnlineOrdersPage() {
     try {
       await rejectOnlineOrder(rejectTarget.ID, rejectNote);
       setOrders((prev) => prev.map((r) => r.ID === rejectTarget.ID ? { ...r, Status: "rejected", Notes: rejectNote } : r));
-      show("Porosia u refuzua.");
+      show(rejectTarget.Email ? "Porosia u refuzua. Klienti do të njoftohet me email." : "Porosia u refuzua.");
+      setTimeout(load, 6000);
       setRejectTarget(null);
       setRejectNote("");
     } catch (err) {
@@ -160,6 +162,17 @@ export default function OnlineOrdersPage() {
                       {o.Total} {o.Currency}
                     </Typography>
                     <Chip label={meta.label} size="small" color={meta.color} variant="outlined" />
+                    {o.Status !== "pending" && o.Email && (
+                      o.StatusEmailAt ? (
+                        <Chip label="Email u dërgua" size="small" color="success" variant="outlined" />
+                      ) : o.StatusEmailError ? (
+                        <Tooltip title={o.StatusEmailError}>
+                          <Chip label="Email dështoi" size="small" color="error" variant="outlined" />
+                        </Tooltip>
+                      ) : (
+                        <Chip label="Email po dërgohet…" size="small" variant="outlined" />
+                      )
+                    )}
                     <IconButton size="small" onClick={() => setExpandedId(expanded ? null : o.ID)}>
                       {expanded ? <ExpandLess /> : <ExpandMore />}
                     </IconButton>
