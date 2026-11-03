@@ -40,8 +40,16 @@ export default function ServicePage() {
     setSelected(null);
     setResults([]);
     try {
-      const data = await searchProductByIMEI(imeiQuery.trim(), storeId);
-      if (data.length === 0) showSnack("Nuk u gjet asnjë produkt me këtë IMEI.", "warning");
+      const data = await searchProductByIMEI(imeiQuery.trim(), isAdmin ? null : storeId);
+      if (data.length === 0) {
+        const elsewhere = isAdmin ? [] : await searchProductByIMEI(imeiQuery.trim(), null);
+        showSnack(
+          elsewhere.length > 0
+            ? "Ky produkt ndodhet në një dyqan tjetër (ID " + elsewhere[0].StoreID + "), jo në dyqanin tuaj."
+            : "Nuk u gjet asnjë produkt me këtë IMEI.",
+          "warning"
+        );
+      }
       setResults(data);
     } catch (err) {
       showSnack("Gabim gjatë kërkimit: " + err.message, "error");
@@ -129,7 +137,7 @@ export default function ServicePage() {
                 >
                   <Typography fontWeight={600}>{p.Name}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    IMEI: {p.IMEI || "—"} · {p.Color || "—"} · {p.Storage || "—"} · {p.SalePrice} {p.Currency}
+                    IMEI: {p.IMEI || "—"} · {p.Color || "—"} · {p.Storage || "—"} · {p.SalePrice} {p.Currency}{isAdmin ? ` · Dyqani ${p.StoreID}` : ""}
                   </Typography>
                 </Box>
               ))}

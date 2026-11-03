@@ -1525,11 +1525,14 @@ export async function getServiceItems(storeId) {
 }
 
 export async function searchProductByIMEI(imei, storeId) {
-  const { data, error } = await supabase
+  const term = String(imei).replace(/\s+/g, "");
+  let query = supabase
     .from("products")
     .select("*")
-    .ilike('"IMEI"', `%${imei}%`)
-    .eq('"StoreID"', storeId);
+    .ilike('"IMEI"', `%${term}%`)
+    .limit(20);
+  if (storeId) query = query.eq('"StoreID"', storeId);
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   return data;
 }
