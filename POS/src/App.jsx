@@ -349,6 +349,7 @@ function App() {
             <Route path="/bonuses" element={<ProtectedRoute><BonusesPage /></ProtectedRoute>} />
             <Route path="/returns" element={<ProtectedRoute><ReturnsPage /></ProtectedRoute>} />
             <Route path="/suppliers" element={<AdminRoute><SuppliersPage /></AdminRoute>} />
+            <Route path="/supplier-payments" element={<AdminRoute><SupplierPaymentsPage /></AdminRoute>} />
             <Route path="/schedule" element={<ProtectedRoute><SchedulePage /></ProtectedRoute>} />
             <Route path="/online-orders" element={<ProtectedRoute><OnlineOrdersPage /></ProtectedRoute>} />
             <Route path="/superadmin" element={<SuperAdminRoute><SuperAdminPage /></SuperAdminRoute>} />
@@ -360,4 +361,3 @@ function App() {
 }
 
 export default App;
-            <Route path="/supplier-payments" element={<AdminRoute><SupplierPaymentsPage /></AdminRoute>} />
