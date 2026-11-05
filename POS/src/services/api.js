@@ -350,6 +350,9 @@ export async function addSupply(formData) {
   const total = products.reduce((s, p) => s + (parseFloat(p.price) || 0), 0);
   const isServiceParts = supplyType === "service_parts";
 
+  // Service parts never enter live stock; everything else must have unique IMEIs
+  if (!isServiceParts) await assertImeisAvailable(products.map((p) => p.imei));
+
   // Insert supply record
   const supply = throwOnError(
     await supabase
@@ -489,11 +492,15 @@ export async function updateSupply(supplyId, fields) {
 // products share identical column names (Name/Color/Storage/Price/Currency/IMEI).
 export async function updateSupplyProduct(productId, fields) {
   const { data: current } = await supabase.from("supply_products").select('"IMEI"').eq('"ID"', productId).single();
+  if (fields.IMEI && normImei(fields.IMEI) !== normImei(current?.IMEI)) {
+    await assertImeisAvailable([fields.IMEI]);
+  }
   const { error } = await supabase.from("supply_products").update(fields).eq('"ID"', productId);
   if (error) throw new Error(error.message);
 
   if (current?.IMEI) {
-    await supabase.from("products").update(fields).eq('"IMEI"', current.IMEI);
+    const { error: pe } = await supabase.from("products").update(fields).eq('"IMEI"', current.IMEI);
+    if (pe) throw new Error(pe.message);
   }
   logAudit("update_supply_product", "supply_products", productId, fields);
 }
@@ -668,6 +675,31 @@ export async function checkImeiExists(imei) {
     .maybeSingle();
   if (error) throw new Error(error.message);
   return data; // null = not found, object = duplicate exists
+}
+
+const normImei = (v) => String(v ?? "").trim().toUpperCase();
+
+// Throws if any of these IMEIs is repeated in the list or already belongs to
+// a product in live stock. Empty values are ignored. The products-table
+// trigger is the hard guarantee; this gives a clear message up front and
+// stops a half-saved supply (supply row written, product insert rejected).
+export async function assertImeisAvailable(imeis) {
+  const list = imeis.map((v) => String(v ?? "").trim()).filter(Boolean);
+  const seen = new Set();
+  for (const imei of list) {
+    const key = normImei(imei);
+    if (seen.has(key)) throw new Error(`IMEI i përsëritur: ${imei}`);
+    seen.add(key);
+  }
+  for (let i = 0; i < list.length; i += 100) {
+    const chunk = list.slice(i, i + 100);
+    const { data, error } = await supabase
+      .from("products").select('"IMEI","Name"').in('"IMEI"', chunk);
+    if (error) throw new Error(error.message);
+    if (data?.length) {
+      throw new Error(`IMEI ${data[0].IMEI} ekziston tashmë në stok (${data[0].Name})`);
+    }
+  }
 }
 
 export async function transferProduct(productId, targetStoreId) {
@@ -885,6 +917,7 @@ export async function getOrder(orderId) {
 }
 
 export async function createOrder(orderData) {
+  await assertImeisAvailable((orderData.ExchangedProducts ?? []).map((p) => p.IMEI));
   const { data, error } = await supabase.rpc("create_order_transaction", {
     p_client_name:        orderData.ClientName,
     p_total_value:        orderData.TotalValue,
@@ -1018,6 +1051,11 @@ export async function getOrderItemsByIds(orderIds) {
 // parent order's TotalValue so it stays consistent with item prices.
 export async function updateOrderItem(itemId, fields) {
   const { data: current } = await supabase.from("order_item").select('"OrderID","IMEI"').eq('"ID"', itemId).single();
+  if (fields.IMEI && current?.IMEI && normImei(fields.IMEI) !== normImei(current.IMEI)) {
+    // The correction also renames the stock row when this unit is back in stock
+    const inStock = await checkImeiExists(current.IMEI);
+    if (inStock) await assertImeisAvailable([fields.IMEI]);
+  }
   const { error } = await supabase.from("order_item").update(fields).eq('"ID"', itemId);
   if (error) throw new Error(error.message);
 
