@@ -615,10 +615,22 @@ export async function paySupplyAmount(supplierId, storeId, amount) {
     p_supplier_id: supplierId,
     p_store_id: storeId,
     p_amount: amount,
+    p_user_id: parseInt(localStorage.getItem("ID")) || null,
   });
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
   return data;
+}
+
+export async function getSupplierPayments() {
+  const storeIds = getMyStoreIds();
+  let q = supabase
+    .from("supply_payments")
+    .select('*, stores("StoreName"), users("Name")')
+    .order('"PaidAt"', { ascending: false })
+    .range(0, 49999);
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  return throwOnError(await q);
 }
 
 export async function returnSupplyProduct(imei, supplyId, price) {

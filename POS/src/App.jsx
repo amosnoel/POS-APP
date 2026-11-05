@@ -30,6 +30,7 @@ import ReturnsPage from "./pages/Returns";
 import ReportsPage from "./pages/Reports";
 import SuperAdminPage from "./pages/SuperAdminPage";
 import SuppliersPage from "./pages/Suppliers";
+import SupplierPaymentsPage from "./pages/SupplierPayments";
 import ProductHistoryPage from "./pages/ProductHistory";
 import SchedulePage from "./pages/Schedule";
 import OnlineOrdersPage from "./pages/OnlineOrders";
@@ -359,3 +360,4 @@ function App() {
 }
 
 export default App;
+            <Route path="/supplier-payments" element={<AdminRoute><SupplierPaymentsPage /></AdminRoute>} />

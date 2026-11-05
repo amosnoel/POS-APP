@@ -41,6 +41,7 @@ const ADMIN_NAV_ITEMS = [
   { label: "Dyqanet", path: "/stores", icon: <Store fontSize="small" /> },
   { label: "Përdoruesit", path: "/users", icon: <People fontSize="small" /> },
   { label: "Furnitorët", path: "/suppliers", icon: <Handshake fontSize="small" /> },
+  { label: "Pagesat e Furnitorëve", path: "/supplier-payments", icon: <History fontSize="small" /> },
   { label: "Shpenzime", path: "/expenses", icon: <Receipt fontSize="small" /> },
   { label: "Modelet", path: "/models", icon: <PhoneAndroid fontSize="small" /> },
   { label: "Analitika", path: "/analytics", icon: <BarChart fontSize="small" /> },

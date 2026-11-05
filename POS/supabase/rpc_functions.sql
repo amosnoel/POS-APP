@@ -112,9 +112,10 @@ $$;
 --    Deduct from store balance and record payment on supply.
 -- ------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION pay_supply_amount(
-  p_supplier_id INT,
+  p_supplier_id INT,      -- supply.ID
   p_store_id    INT,
-  p_amount      NUMERIC
+  p_amount      NUMERIC,
+  p_user_id     INT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER
@@ -124,7 +125,7 @@ DECLARE
   v_store  RECORD;
   v_new_due NUMERIC;
 BEGIN
-  SELECT "AmountPaid", "AmountDue", "SupplyCurrency"
+  SELECT "AmountPaid", "AmountDue", "SupplyCurrency", "SupplierRefID", "SupplierName"
   INTO   v_supply
   FROM   supply
   WHERE  "ID" = p_supplier_id;
@@ -168,6 +169,9 @@ BEGIN
          "AmountDue"  = v_new_due,
          "SupplyStat" = CASE WHEN v_new_due = 0 THEN 'Paid' ELSE "SupplyStat" END
   WHERE  "ID" = p_supplier_id;
+
+  INSERT INTO supply_payments ("SupplyID","SupplierRefID","SupplierName","StoreID","UserID","Amount","Currency")
+  VALUES (p_supplier_id, v_supply."SupplierRefID", v_supply."SupplierName", p_store_id, p_user_id, p_amount, v_supply."SupplyCurrency");
 
   RETURN jsonb_build_object('message', 'Payment and store balance updated successfully');
 END;
