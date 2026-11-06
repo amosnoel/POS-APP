@@ -149,9 +149,7 @@ BEGIN
   END IF;
 
   IF v_supply."SupplyCurrency" = 'ALL' THEN
-    IF v_store."ALL_Balance" < p_amount THEN
-      RETURN jsonb_build_object('error', 'Insufficient ALL_Balance');
-    END IF;
+    -- No balance check: paying in ALL may take the store balance negative
     UPDATE stores SET "ALL_Balance" = "ALL_Balance" - p_amount WHERE "StoreID" = p_store_id;
 
   ELSIF v_supply."SupplyCurrency" = 'EUR' THEN
