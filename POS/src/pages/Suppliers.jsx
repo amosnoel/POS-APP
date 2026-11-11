@@ -6,7 +6,7 @@ import {
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog,
   DialogActions, DialogContent, DialogTitle, IconButton, MenuItem,
-  Snackbar, Table, TableBody, TableCell, TableContainer, TableHead,
+  Snackbar, Table, TableBody, TableCell, TableContainer, TableFooter, TableHead,
   TableRow, TextField, Tooltip, Typography,
 } from "@mui/material";
 import {
@@ -34,6 +34,8 @@ export default function SuppliersPage() {
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [payAmounts, setPayAmounts] = useState({});
   const [payingId, setPayingId] = useState(null);
+  const [partialAmount, setPartialAmount] = useState("");
+  const [partialCurrency, setPartialCurrency] = useState("");
 
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
@@ -107,6 +109,8 @@ export default function SuppliersPage() {
   const handlePayOpen = async (supplier) => {
     setSelectedSupplier(supplier);
     setPayAmounts({});
+    setPartialAmount("");
+    setPartialCurrency("");
     setPayOpen(true);
     setRecordsLoading(true);
     try {
@@ -133,6 +137,66 @@ export default function SuppliersPage() {
     } catch (e) {
       showSnack(e.message, "error");
     } finally {
+      setPayingId(null);
+    }
+  });
+
+  const totalsByCurrency = supplierRecords.reduce((acc, r) => {
+    const cur = r.SupplyCurrency || "";
+    acc[cur] = (acc[cur] || 0) + (Number(r.AmountDue) || 0);
+    return acc;
+  }, {});
+
+  const handlePayAll = useSubmitLock(async () => {
+    if (!supplierRecords.length) return;
+    setPayingId("all");
+    try {
+      for (const r of supplierRecords) {
+        const due = Number(r.AmountDue) || 0;
+        if (due > 0) await paySupplyAmount(r.ID, r.StoreID, due);
+      }
+      showSnack("Të gjitha borxhet u paguan!");
+    } catch (e) {
+      showSnack(e.message, "error");
+    } finally {
+      const updated = await getSupplierSupplyRecords(selectedSupplier.SupplierID);
+      setSupplierRecords(updated.filter((r) => (r.AmountDue ?? 0) > 0));
+      setPayAmounts({});
+      await loadData();
+      setPayingId(null);
+    }
+  });
+
+  const currencies = Object.keys(totalsByCurrency);
+  const activeCurrency = currencies.includes(partialCurrency) ? partialCurrency : (currencies[0] ?? "");
+  const activeTotal = totalsByCurrency[activeCurrency] || 0;
+
+  // Pays a part of the whole debt, settling the oldest supplies first.
+  const handlePayPartial = useSubmitLock(async () => {
+    let remaining = Math.min(parseFloat(partialAmount) || 0, activeTotal);
+    if (remaining <= 0) return;
+    setPayingId("partial");
+    try {
+      const ordered = supplierRecords
+        .filter((r) => (r.SupplyCurrency || "") === activeCurrency)
+        .sort((a, b) => new Date(a.Date) - new Date(b.Date));
+      for (const r of ordered) {
+        if (remaining <= 0) break;
+        const pay = Math.min(remaining, Number(r.AmountDue) || 0);
+        if (pay > 0) {
+          await paySupplyAmount(r.ID, r.StoreID, pay);
+          remaining = Math.round((remaining - pay) * 100) / 100;
+        }
+      }
+      showSnack("Pagesa u krye!");
+      setPartialAmount("");
+    } catch (e) {
+      showSnack(e.message, "error");
+    } finally {
+      const updated = await getSupplierSupplyRecords(selectedSupplier.SupplierID);
+      setSupplierRecords(updated.filter((r) => (r.AmountDue ?? 0) > 0));
+      setPayAmounts({});
+      await loadData();
       setPayingId(null);
     }
   });
@@ -352,10 +416,21 @@ export default function SuppliersPage() {
                             type="number"
                             placeholder={fmt(r.AmountDue)}
                             value={payAmounts[r.ID] ?? ""}
-                            onChange={(e) => setPayAmounts((p) => ({ ...p, [r.ID]: e.target.value }))}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              const due = Number(r.AmountDue) || 0;
+                              setPayAmounts((p) => ({ ...p, [r.ID]: v !== "" && Number(v) > due ? String(due) : v }));
+                            }}
                             sx={{ width: 100 }}
                             inputProps={{ min: 0, max: r.AmountDue }}
                           />
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={() => setPayAmounts((p) => ({ ...p, [r.ID]: String(r.AmountDue) }))}
+                          >
+                            Të gjitha
+                          </Button>
                           <Button
                             size="small"
                             variant="contained"
@@ -370,6 +445,63 @@ export default function SuppliersPage() {
                     </TableRow>
                   ))}
                 </TableBody>
+                <TableFooter>
+                  <TableRow>
+                    <TableCell colSpan={4} sx={{ fontWeight: 700 }}>Totali i borxhit</TableCell>
+                    <TableCell align="right" colSpan={2} sx={{ fontWeight: 700 }}>
+                      {Object.entries(totalsByCurrency).map(([cur, v]) => `${fmt(v)} ${cur}`).join(" + ")}
+                    </TableCell>
+                    <TableCell align="right">
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="success"
+                        onClick={() => handlePayAll()}
+                        disabled={payingId !== null}
+                      >
+                        {payingId === "all" ? <CircularProgress size={16} color="inherit" /> : "Paguaj të gjitha"}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell colSpan={4} sx={{ fontWeight: 700 }}>Paguaj një pjesë të borxhit</TableCell>
+                    <TableCell align="right" colSpan={3}>
+                      <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", alignItems: "center" }}>
+                        <TextField
+                          size="small"
+                          type="number"
+                          placeholder="Shuma"
+                          value={partialAmount}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setPartialAmount(v !== "" && Number(v) > activeTotal ? String(activeTotal) : v);
+                          }}
+                          sx={{ width: 110 }}
+                          inputProps={{ min: 0, max: activeTotal }}
+                        />
+                        {currencies.length > 1 ? (
+                          <TextField
+                            select size="small" value={activeCurrency}
+                            onChange={(e) => setPartialCurrency(e.target.value)}
+                            sx={{ width: 90 }}
+                          >
+                            {currencies.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                          </TextField>
+                        ) : (
+                          <Typography variant="body2">{activeCurrency}</Typography>
+                        )}
+                        <Button
+                          size="small"
+                          variant="contained"
+                          onClick={() => handlePayPartial()}
+                          disabled={payingId !== null || !(parseFloat(partialAmount) > 0)}
+                        >
+                          {payingId === "partial" ? <CircularProgress size={16} color="inherit" /> : "Paguaj"}
+                        </Button>
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
               </Table>
             </TableContainer>
           )}
