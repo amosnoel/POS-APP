@@ -60,6 +60,20 @@ function throwOnError({ data, error }) {
   return data;
 }
 
+// Supabase caps each response (default 1000 rows), so page through all results.
+// buildQuery(from, to) must return a fresh query with .range(from, to) applied.
+async function fetchAllPages(buildQuery, PAGE = 1000) {
+  let all = [];
+  let from = 0;
+  while (true) {
+    const data = throwOnError(await buildQuery(from, from + PAGE - 1));
+    all = all.concat(data ?? []);
+    if (!data || data.length < PAGE) break;
+    from += PAGE;
+  }
+  return all;
+}
+
 function buildWorkbook(headers, rows, sheetName = "Sheet1") {
   const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
   const wb = XLSX.utils.book_new();
@@ -340,9 +354,13 @@ export async function getSupplierSupplyRecords(supplierRefId) {
 
 export async function getSupply() {
   const storeIds = getMyStoreIds();
-  let q = supabase.from("supply").select("*").order('"Date"', { ascending: false }).range(0, 49999);
-  if (storeIds) q = q.in('"StoreID"', storeIds);
-  return throwOnError(await q);
+  return fetchAllPages((from, to) => {
+    let q = supabase.from("supply").select("*")
+      .order('"Date"', { ascending: false }).order('"ID"', { ascending: false })
+      .range(from, to);
+    if (storeIds) q = q.in('"StoreID"', storeIds);
+    return q;
+  });
 }
 
 export async function addSupply(formData) {
@@ -631,13 +649,15 @@ export async function paySupplyAmount(supplierId, storeId, amount) {
 
 export async function getSupplierPayments() {
   const storeIds = getMyStoreIds();
-  let q = supabase
-    .from("supply_payments")
-    .select('*, stores("StoreName"), users("Name")')
-    .order('"PaidAt"', { ascending: false })
-    .range(0, 49999);
-  if (storeIds) q = q.in('"StoreID"', storeIds);
-  return throwOnError(await q);
+  return fetchAllPages((from, to) => {
+    let q = supabase
+      .from("supply_payments")
+      .select('*, stores("StoreName"), users("Name")')
+      .order('"PaidAt"', { ascending: false }).order('"PaymentID"', { ascending: false })
+      .range(from, to);
+    if (storeIds) q = q.in('"StoreID"', storeIds);
+    return q;
+  });
 }
 
 export async function returnSupplyProduct(imei, supplyId, price) {
@@ -900,14 +920,17 @@ export async function updateRequest(requestId, status) {
 
 export async function getOrders() {
   const storeIds = getMyStoreIds();
-  let q = supabase
-    .from("orders")
-    .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID","Notes"')
-    .neq('"Status"', "Returned")
-    .order('"OrderDate"', { ascending: false })
-    .range(0, 49999);
-  if (storeIds) q = q.in('"StoreID"', storeIds);
-  return throwOnError(await q);
+  return fetchAllPages((from, to) => {
+    let q = supabase
+      .from("orders")
+      .select('"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID","Notes"')
+      .neq('"Status"', "Returned")
+      .order('"OrderDate"', { ascending: false })
+      .order('"ID"', { ascending: false })
+      .range(from, to);
+    if (storeIds) q = q.in('"StoreID"', storeIds);
+    return q;
+  });
 }
 
 export async function getOrder(orderId) {
@@ -1122,9 +1145,11 @@ export async function updateOrderItem(itemId, fields) {
 
 export async function getReturns() {
   const storeIds = getMyStoreIds();
-  let q = supabase.from("returns").select("*").order('"ID"', { ascending: false }).range(0, 49999);
-  if (storeIds) q = q.in('"StoreID"', storeIds);
-  return throwOnError(await q);
+  return fetchAllPages((from, to) => {
+    let q = supabase.from("returns").select("*").order('"ID"', { ascending: false }).range(from, to);
+    if (storeIds) q = q.in('"StoreID"', storeIds);
+    return q;
+  });
 }
 
 export async function processReturn(returnData) {
@@ -1537,13 +1562,15 @@ export async function getWeeklySales() {
 
 export async function getExpenses() {
   const storeIds = getMyStoreIds();
-  let q = supabase
-    .from("expenses")
-    .select('*, stores("StoreName"), users("Name")')
-    .order('"Date"', { ascending: false })
-    .range(0, 49999);
-  if (storeIds) q = q.in('"StoreID"', storeIds);
-  return throwOnError(await q);
+  return fetchAllPages((from, to) => {
+    let q = supabase
+      .from("expenses")
+      .select('*, stores("StoreName"), users("Name")')
+      .order('"Date"', { ascending: false })
+      .range(from, to);
+    if (storeIds) q = q.in('"StoreID"', storeIds);
+    return q;
+  });
 }
 
 export async function addExpense({ category, description, amount, currency, storeId }) {
@@ -2058,14 +2085,16 @@ export async function getTurnBonusCount(turnId) {
 
 export async function getBonuses(agentId) {
   const storeIds = getMyStoreIds();
-  let query = supabase
-    .from("bonuses")
-    .select("*")
-    .order('"ID"', { ascending: false })
-    .range(0, 49999);
-  if (agentId) query = query.eq('"AgentID"', agentId);
-  if (!agentId && storeIds) query = query.in('"StoreID"', storeIds);
-  return throwOnError(await query);
+  return fetchAllPages((from, to) => {
+    let query = supabase
+      .from("bonuses")
+      .select("*")
+      .order('"ID"', { ascending: false })
+      .range(from, to);
+    if (agentId) query = query.eq('"AgentID"', agentId);
+    if (!agentId && storeIds) query = query.in('"StoreID"', storeIds);
+    return query;
+  });
 }
 
 export async function payBonus(bonusId, storeId) {
