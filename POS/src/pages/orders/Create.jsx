@@ -749,22 +749,25 @@ export default function CreateOrder() {
           <Paper sx={{ p: 2, position: "sticky", top: 16 }}>
             <Typography variant="subtitle1" fontWeight={600} mb={2}>Konfigurimet</Typography>
             <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
-              <TextField
-                select fullWidth label="Klienti ekzistues" value={selectedCustomerId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  setSelectedCustomerId(id);
-                  if (id) {
-                    const found = customers.find((c) => String(c.ID) === String(id));
-                    if (found) setClientName(found.Name);
-                  }
+              <Autocomplete
+                fullWidth
+                options={customers}
+                value={customers.find((c) => String(c.ID) === String(selectedCustomerId)) ?? null}
+                getOptionLabel={(c) => `${c.Name ?? ""}${c.Phone ? ` · ${c.Phone}` : ""}`}
+                isOptionEqualToValue={(a, b) => String(a.ID) === String(b.ID)}
+                filterOptions={(opts, { inputValue }) => {
+                  const q = inputValue.trim().toLowerCase();
+                  if (!q) return opts;
+                  return opts.filter((c) =>
+                    (c.Name ?? "").toLowerCase().includes(q) || (c.Phone ?? "").toLowerCase().includes(q));
                 }}
-              >
-                <MenuItem value="">— Pa klient —</MenuItem>
-                {customers.map((c) => (
-                  <MenuItem key={c.ID} value={c.ID}>{c.Name}{c.Phone ? ` · ${c.Phone}` : ""}</MenuItem>
-                ))}
-              </TextField>
+                onChange={(_, found) => {
+                  setSelectedCustomerId(found ? found.ID : "");
+                  if (found) setClientName(found.Name);
+                }}
+                noOptionsText="Nuk u gjet klient"
+                renderInput={(params) => <TextField {...params} label="Klienti ekzistues" placeholder="Kërko emër ose telefon" />}
+              />
               <Tooltip title="Shto klient të ri">
                 <IconButton onClick={() => setNewClientOpen(true)} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1 }}>
                   <PersonAdd fontSize="small" />
