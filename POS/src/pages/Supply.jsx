@@ -126,6 +126,7 @@ export default function SupplyPage() {
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   const [supplierSearch, setSupplierSearch] = useState("");
+  const [supplyNrSearch, setSupplyNrSearch] = useState("");
   const [imeiSearch, setImeiSearch] = useState("");
   const [imeiResult, setImeiResult] = useState(null);
   const [imeiSearched, setImeiSearched] = useState(false);
@@ -933,7 +934,15 @@ export default function SupplyPage() {
 
       {/* Supply table */}
       <Card>
-        <CardContent sx={{ px: 2, py: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
+        <CardContent sx={{ px: 2, py: 1.5, borderBottom: "1px solid", borderColor: "divider", display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+          <TextField
+            size="small"
+            placeholder="Kërko sipas NR..."
+            value={supplyNrSearch}
+            onChange={(e) => setSupplyNrSearch(e.target.value)}
+            InputProps={{ startAdornment: <Search fontSize="small" sx={{ mr: 1, color: "text.disabled" }} /> }}
+            sx={{ width: 180 }}
+          />
           <TextField
             size="small"
             placeholder="Kërko sipas furnitorit..."
@@ -961,6 +970,7 @@ export default function SupplyPage() {
               </TableHead>
               <TableBody>
                 {(isAdmin ? supply : supply.filter((s) => String(s.StoreID) === String(storeId)))
+                  .filter((s) => !supplyNrSearch.trim() || String(s.ID).includes(supplyNrSearch.trim().replace(/^#/, "")))
                   .filter((s) => !supplierSearch.trim() || (s.SupplierName ?? "").toLowerCase().includes(supplierSearch.trim().toLowerCase()))
                   .map((s) => (
                   <TableRow key={s.ID}>
