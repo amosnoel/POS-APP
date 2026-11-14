@@ -1413,6 +1413,12 @@ export default function SupplyPage() {
                     </IconButton>
                   </Box>
                 ))}
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pt: 1, mt: 0.5, borderTop: "1px solid", borderColor: "rgba(234,88,12,0.30)" }}>
+                  <Typography variant="body2" fontWeight={700} color="#d97706">Totali</Typography>
+                  <Typography variant="body1" fontWeight={700} color="#d97706">
+                    {newServicePartsSupply.parts.reduce((sum, p) => sum + (parseFloat(p.price) || 0), 0).toFixed(2)} {newServicePartsSupply.supplyCurrency}
+                  </Typography>
+                </Box>
               </Box>
             )}
           </Box>
