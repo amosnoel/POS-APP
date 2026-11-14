@@ -1179,6 +1179,12 @@ export default function SupplyPage() {
                     <IconButton size="small" color="error" onClick={() => handleRemoveProduct(i)}><Delete fontSize="small" /></IconButton>
                   </Box>
                 ))}
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pt: 1, mt: 0.5, borderTop: "1px solid", borderColor: "rgba(22,163,74,0.30)" }}>
+                  <Typography variant="body2" fontWeight={700} color="#16a34a">Totali</Typography>
+                  <Typography variant="body1" fontWeight={700} color="#16a34a">
+                    {newSupply.products.reduce((sum, p) => sum + (parseFloat(p.price) || 0), 0).toFixed(2)} {newSupply.supplyCurrency}
+                  </Typography>
+                </Box>
               </Box>
             )}
           </Box>
@@ -1307,6 +1313,12 @@ export default function SupplyPage() {
                     </IconButton>
                   </Box>
                 ))}
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pt: 1, mt: 0.5, borderTop: "1px solid", borderColor: "rgba(22,163,74,0.30)" }}>
+                  <Typography variant="body2" fontWeight={700} color="#16a34a">Totali</Typography>
+                  <Typography variant="body1" fontWeight={700} color="#16a34a">
+                    {newAccesoriesSupply.accesories.reduce((sum, a) => sum + (parseFloat(a.price) || 0), 0).toFixed(2)} {newAccesoriesSupply.supplyCurrency}
+                  </Typography>
+                </Box>
               </Box>
             )}
           </Box>
