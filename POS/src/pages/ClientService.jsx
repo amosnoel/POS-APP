@@ -313,9 +313,11 @@ export default function ClientServicePage() {
                                 onClick={() => handleStatus(o.ID, "in_progress")}>
                                 Fillo
                               </Button>
-                              <IconButton size="small" color="error" onClick={() => setDeleteTarget(o)}>
-                                <Delete fontSize="small" />
-                              </IconButton>
+                              {isAdmin && (
+                                <IconButton size="small" color="error" onClick={() => setDeleteTarget(o)}>
+                                  <Delete fontSize="small" />
+                                </IconButton>
+                              )}
                             </>
                           )}
                           {o.Status === "in_progress" && (

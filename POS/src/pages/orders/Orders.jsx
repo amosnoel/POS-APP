@@ -230,9 +230,11 @@ export default function Orders() {
                           <Button size="small" variant="outlined" onClick={() => navigate(`/order/${order.ID}`)}>
                             Shiko
                           </Button>
-                          <Button size="small" variant="outlined" color="error" onClick={() => navigate(`/return-order/${order.ID}`)}>
-                            Kthe
-                          </Button>
+                          {isAdmin && (
+                            <Button size="small" variant="outlined" color="error" onClick={() => navigate(`/return-order/${order.ID}`)}>
+                              Kthe
+                            </Button>
+                          )}
                         </Box>
                       </TableCell>
                     </TableRow>

@@ -336,7 +336,7 @@ function App() {
             <Route path="/turn" element={<ProtectedRoute><TurnPage /></ProtectedRoute>} />
             <Route path="/stockmove" element={<ProtectedRoute><ProductsTable /></ProtectedRoute>} />
             <Route path="/pay-order/:orderId" element={<ProtectedRoute><PayOrderForm /></ProtectedRoute>} />
-            <Route path="/return-order/:orderId" element={<ProtectedRoute><ReturnOrder /></ProtectedRoute>} />
+            <Route path="/return-order/:orderId" element={<AdminRoute><ReturnOrder /></AdminRoute>} />
             <Route path="/models" element={<ProtectedRoute><PhoneModels /></ProtectedRoute>} />
             <Route path="/expenses" element={<AdminRoute><ExpensesPage /></AdminRoute>} />
             <Route path="/service" element={<ProtectedRoute><ServicePage /></ProtectedRoute>} />

@@ -9,6 +9,7 @@ import { searchProducts, updateProduct } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 const ProductsTable = () => {
+  const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState([]);
 
@@ -33,13 +34,13 @@ const ProductsTable = () => {
 
   const columns = [
     { field: "ID", headerName: "ID", width: 70 },
-    { field: "Name", headerName: "Emri", width: 200, editable: true },
+    { field: "Name", headerName: "Emri", width: 200, editable: isAdmin },
     { field: "IMEI", headerName: "IMEI", width: 160 },
-    { field: "Price", headerName: "Çmimi", width: 100, editable: true, type: "number" },
-    { field: "Currency", headerName: "Valuta", width: 90, editable: true },
-    { field: "Color", headerName: "Ngjyra", width: 110, editable: true },
-    { field: "Storage", headerName: "Kapaciteti", width: 110, editable: true },
-    { field: "SalePrice", headerName: "Çmimi Shitjes", width: 130, editable: true },
+    { field: "Price", headerName: "Çmimi", width: 100, editable: isAdmin, type: "number" },
+    { field: "Currency", headerName: "Valuta", width: 90, editable: isAdmin },
+    { field: "Color", headerName: "Ngjyra", width: 110, editable: isAdmin },
+    { field: "Storage", headerName: "Kapaciteti", width: 110, editable: isAdmin },
+    { field: "SalePrice", headerName: "Çmimi Shitjes", width: 130, editable: isAdmin },
     { field: "StoreName", headerName: "Dyqani", width: 150 },
     { field: "SupplierName", headerName: "Furnizuesi", width: 150 },
   ];

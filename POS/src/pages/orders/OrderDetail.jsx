@@ -309,7 +309,7 @@ export default function OrderDetail() {
             Ndrysho
           </Button>
         )}
-        {order.Status !== "Returned" && (
+        {isAdmin && order.Status !== "Returned" && (
           <Button startIcon={<Undo />} variant="outlined" color="error" onClick={() => setReturnOpen(true)}>
             Kthe Porosinë
           </Button>

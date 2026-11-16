@@ -1751,7 +1751,7 @@ export default function SupplyPage() {
                               <TableCell>{p.Storage || "—"}</TableCell>
                               <TableCell align="right" sx={{ fontWeight: 600 }}>{parseFloat(p.Price || 0).toFixed(2)} {p.Currency}</TableCell>
                               <TableCell align="right">
-                                {p.inStock && p.IMEI ? (
+                                {p.inStock && p.IMEI && isAdmin ? (
                                   <Button size="small" variant="outlined" color="error" onClick={() => setReturnProduct(p)}>
                                     Kthe
                                   </Button>
