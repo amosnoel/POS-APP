@@ -16,7 +16,7 @@ import * as XLSX from "xlsx";
 import dayjs from "dayjs";
 import {
   getStores, getSupply, getTotalBalance, getTotalALLBalance,
-  addSupply, getSupplyProducts, paySupplyAmount, returnSupplyProduct, deleteSupply,
+  addSupply, getSupplyProducts, paySupplyAmount, returnSupplyProduct, deleteSupply, getSupplyDeleteImpact,
   searchSupplyByImei, getOrders, getExpenses, getPhoneModels, getAccessoryModels,
   getSuppliers, checkImeiExists, updateSupply, updateSupplyProduct,
 } from "../services/api";
@@ -113,6 +113,7 @@ export default function SupplyPage() {
   const [selectedSupply, setSelectedSupply] = useState(null);
   const [returnProduct, setReturnProduct] = useState(null);
   const [deleteSupplyTarget, setDeleteSupplyTarget] = useState(null);
+  const [deleteImpact, setDeleteImpact] = useState(null); // { orders, removed, items } | "error" | null
 
   // Editing a supply — done inline inside the "Produktet" modal (header + rows
   // together) rather than in separate popups, so the whole batch is edited in one place.
@@ -561,11 +562,25 @@ export default function SupplyPage() {
     }
   };
 
+  useEffect(() => {
+    setDeleteImpact(null);
+    if (!deleteSupplyTarget) return;
+    let cancelled = false;
+    getSupplyDeleteImpact(deleteSupplyTarget.ID)
+      .then((r) => { if (!cancelled) setDeleteImpact(r); })
+      .catch(() => { if (!cancelled) setDeleteImpact("error"); });
+    return () => { cancelled = true; };
+  }, [deleteSupplyTarget]);
+
   const handleConfirmDeleteSupply = async () => {
     if (!deleteSupplyTarget) return;
     try {
-      await deleteSupply(deleteSupplyTarget.ID);
-      setSnackbar({ open: true, message: "Furnizimi u fshi!", severity: "success" });
+      const res = await deleteSupply(deleteSupplyTarget.ID);
+      setSnackbar({
+        open: true,
+        message: res?.deletedOrders ? `Furnizimi u fshi! U fshinë ${res.deletedOrders} porosi.` : "Furnizimi u fshi!",
+        severity: "success",
+      });
       setDeleteSupplyTarget(null);
       setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
@@ -1943,8 +1958,20 @@ export default function SupplyPage() {
           {deleteSupplyTarget && (
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
               <Typography variant="body2">
-                Ky veprim do të fshijë furnizimin dhe të gjitha produktet e tij nga stoku. Ky veprim nuk mund të kthehet.
+                Ky veprim do të fshijë furnizimin, të gjitha produktet e tij nga stoku dhe porositë ku këto produkte janë shitur. Ky veprim nuk mund të kthehet.
               </Typography>
+              {deleteImpact === null && <Typography variant="caption" color="text.secondary">Duke kontrolluar porositë...</Typography>}
+              {deleteImpact === "error" && <Typography variant="caption" color="warning.main">Nuk u kontrolluan dot porositë e lidhura.</Typography>}
+              {deleteImpact && deleteImpact !== "error" && (
+                deleteImpact.orders > 0 ? (
+                  <Alert severity="warning" sx={{ py: 0 }}>
+                    {deleteImpact.removed} porosi do të fshihen plotësisht
+                    {deleteImpact.orders > deleteImpact.removed ? ` dhe ${deleteImpact.orders - deleteImpact.removed} do të ndryshohen (hiqen vetëm produktet nga ky furnizim)` : ""}.
+                  </Alert>
+                ) : (
+                  <Typography variant="caption" color="text.secondary">Asnjë porosi nuk është e lidhur me këtë furnizim.</Typography>
+                )
+              )}
               <Box sx={{ p: 1.5, bgcolor: "rgba(234,88,12,0.09)", border: "1px solid rgba(234,88,12,0.30)", borderRadius: 2 }}>
                 <Typography variant="caption" color="text.secondary" display="block">Furnizimi</Typography>
                 <Typography fontWeight={700}>#{deleteSupplyTarget.ID} · {deleteSupplyTarget.SupplierName}</Typography>

@@ -728,14 +728,110 @@ export async function transferProduct(productId, targetStoreId) {
   logAudit("transfer_product", "products", productId, { targetStoreId });
 }
 
+// Orders that sold units from this supply. Matches order items linked to the
+// supply, or unlinked (older) items whose IMEI this supply brought in. Orders
+// that were returned (or have a return on record) are left alone: their refund
+// is already booked, so removing the sale would unbalance the books.
+async function findSupplySoldItems(supplyId, imeis) {
+  const items = [];
+  const seen = new Set();
+  const add = (rows) => { for (const r of rows ?? []) if (!seen.has(r.ID)) { seen.add(r.ID); items.push(r); } };
+  add(throwOnError(
+    await supabase.from("order_item").select('"ID","OrderID","Price","SupplierID"').eq('"SupplierID"', supplyId)
+  ));
+  for (let i = 0; i < imeis.length; i += 100) {
+    add(throwOnError(
+      await supabase.from("order_item").select('"ID","OrderID","Price","SupplierID"')
+        .in('"IMEI"', imeis.slice(i, i + 100)).is('"SupplierID"', null)
+    ));
+  }
+  const orderIds = [...new Set(items.map((i) => i.OrderID).filter((id) => id != null))];
+  if (orderIds.length === 0) return { items: [], orders: [] };
+
+  const orders = [];
+  const returned = new Set();
+  for (let i = 0; i < orderIds.length; i += 100) {
+    const chunk = orderIds.slice(i, i + 100);
+    orders.push(...throwOnError(
+      await supabase.from("orders").select('"ID","Status","AmountPaid","Currency","TurnID"').in('"ID"', chunk)
+    ));
+    for (const r of throwOnError(await supabase.from("returns").select('"OrderID"').in('"OrderID"', chunk))) {
+      returned.add(r.OrderID);
+    }
+  }
+  const eligible = orders.filter((o) => o.Status !== "Returned" && !returned.has(o.ID));
+  const eligibleIds = new Set(eligible.map((o) => o.ID));
+  return { items: items.filter((i) => eligibleIds.has(i.OrderID)), orders: eligible };
+}
+
+async function getSupplyImeis(supplyId) {
+  return throwOnError(
+    await supabase.from("supply_products").select('"IMEI"').eq('"SupplierID"', supplyId)
+  ).map((r) => r.IMEI).filter(Boolean);
+}
+
+// How many orders deleting this supply would remove or change (for the confirm dialog).
+export async function getSupplyDeleteImpact(supplyId) {
+  const { items, orders } = await findSupplySoldItems(supplyId, await getSupplyImeis(supplyId));
+  const touched = new Set(items.map((i) => i.OrderID));
+  let removed = 0;
+  for (const o of orders) {
+    const { count } = await supabase.from("order_item").select("*", { count: "exact", head: true }).eq('"OrderID"', o.ID);
+    const mine = items.filter((i) => i.OrderID === o.ID).length;
+    if ((count ?? 0) <= mine) removed++;
+  }
+  return { orders: touched.size, removed, items: items.length };
+}
+
 export async function deleteSupply(supplyId) {
   // Units that were sold and then came back to stock (e.g. the order was
   // returned) may no longer carry this supply's ID, so also find them by the
   // IMEIs this supply brought in. Only unlinked rows or rows still tied to
   // this supply are taken, never a unit re-supplied under a newer supply.
-  const imeis = throwOnError(
-    await supabase.from("supply_products").select('"IMEI"').eq('"SupplierID"', supplyId)
-  ).map((r) => r.IMEI).filter(Boolean);
+  const imeis = await getSupplyImeis(supplyId);
+
+  // Remove the sold units' order items, and orders left with nothing in them.
+  const { items: soldItems, orders: soldOrders } = await findSupplySoldItems(supplyId, imeis);
+  let deletedOrders = 0;
+  for (const order of soldOrders) {
+    const mine = soldItems.filter((i) => i.OrderID === order.ID);
+    const { error: de } = await supabase.from("order_item").delete().in('"ID"', mine.map((i) => i.ID));
+    if (de) throw new Error(de.message);
+
+    const left = throwOnError(await supabase.from("order_item").select('"Price"').eq('"OrderID"', order.ID));
+    const oldPaid = parseFloat(order.AmountPaid) || 0;
+    let newPaid = 0;
+    if (left.length === 0) {
+      const { error: oe } = await supabase.from("orders").delete().eq('"ID"', order.ID);
+      if (oe) throw new Error(oe.message);
+      deletedOrders++;
+    } else {
+      // Keep the order, drop the removed units' value (and the part of the
+      // payment that covered them) from it.
+      const newTotal = left.reduce((sum, i) => sum + (parseFloat(i.Price) || 0), 0);
+      newPaid = Math.min(oldPaid, newTotal);
+      const newStatus = newPaid >= newTotal ? "Paid" : newPaid > 0 ? "Partial" : "Unpaid";
+      const { error: ue } = await supabase.from("orders").update({
+        TotalValue: newTotal.toFixed(2), AmountPaid: newPaid.toFixed(2), Status: newStatus,
+      }).eq('"ID"', order.ID);
+      if (ue) throw new Error(ue.message);
+    }
+    // Stored balances must lose the money these sales had brought in: the
+    // turn's, and the store's too when the turn is already closed (closing a
+    // turn rolls its balance into the store).
+    const paidDelta = newPaid - oldPaid;
+    if (paidDelta !== 0 && order.TurnID) {
+      const cur = order.Currency === "EUR" ? "EUR" : "ALL";
+      const delta = { EUR: 0, ALL: 0, [cur]: paidDelta };
+      await adjustStoredBalance("sales_turns", "TurnID", order.TurnID, delta);
+      const { data: turn } = await supabase.from("sales_turns")
+        .select('"ClosedAt","StoreID"').eq('"TurnID"', order.TurnID).single();
+      if (turn?.ClosedAt && turn.StoreID) {
+        await adjustStoredBalance("stores", "StoreID", turn.StoreID, delta);
+      }
+    }
+  }
+
   const strayIds = [];
   for (let i = 0; i < imeis.length; i += 100) {
     const rows = throwOnError(
@@ -757,7 +853,8 @@ export async function deleteSupply(supplyId) {
   // Delete the supply record itself
   const { error } = await supabase.from("supply").delete().eq('"ID"', supplyId);
   if (error) throw new Error(error.message);
-  logAudit("delete_supply", "supply", supplyId, {});
+  logAudit("delete_supply", "supply", supplyId, { deletedOrders, deletedOrderItems: soldItems.length });
+  return { deletedOrders, deletedOrderItems: soldItems.length };
 }
 
 export async function getTotalSupply() {
