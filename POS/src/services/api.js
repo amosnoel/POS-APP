@@ -850,10 +850,28 @@ export async function deleteSupply(supplyId) {
   // Remove supply product records
   const { error: spe } = await supabase.from("supply_products").delete().eq('"SupplierID"', supplyId);
   if (spe) throw new Error(spe.message);
+  // Payments made to the supplier came out of the store's stored balance
+  // (pay_supply_amount). Read them before the supply, and with it its payment
+  // rows, is deleted.
+  const payments = throwOnError(
+    await supabase.from("supply_payments").select('"StoreID","Amount","Currency"').eq('"SupplyID"', supplyId)
+  );
   // Delete the supply record itself
   const { error } = await supabase.from("supply").delete().eq('"ID"', supplyId);
   if (error) throw new Error(error.message);
-  logAudit("delete_supply", "supply", supplyId, { deletedOrders, deletedOrderItems: soldItems.length });
+
+  // Give those payments back to the store balance, per store and currency.
+  const refunds = new Map();
+  for (const pay of payments) {
+    if (!pay.StoreID) continue;
+    const r = refunds.get(pay.StoreID) ?? { EUR: 0, ALL: 0 };
+    r[pay.Currency === "EUR" ? "EUR" : "ALL"] += parseFloat(pay.Amount) || 0;
+    refunds.set(pay.StoreID, r);
+  }
+  for (const [storeId, delta] of refunds) {
+    await adjustStoredBalance("stores", "StoreID", storeId, delta);
+  }
+  logAudit("delete_supply", "supply", supplyId, { deletedOrders, deletedOrderItems: soldItems.length, refunded: Object.fromEntries(refunds) });
   return { deletedOrders, deletedOrderItems: soldItems.length };
 }
 
