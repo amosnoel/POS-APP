@@ -868,6 +868,11 @@ export async function deleteSupply(supplyId) {
       payments.push({ StoreID: supplyRow.StoreID, Amount: atCreation, Currency: supplyRow.SupplyCurrency });
     }
   }
+  // Order items that survive (e.g. orders with a return) must not keep a link
+  // to the deleted supply: process_return copies it onto the product it puts
+  // back in stock, and that fails with a foreign-key error.
+  const { error: ue } = await supabase.from("order_item").update({ SupplierID: null }).eq('"SupplierID"', supplyId);
+  if (ue) throw new Error(ue.message);
   // Delete the supply record itself
   const { error } = await supabase.from("supply").delete().eq('"ID"', supplyId);
   if (error) throw new Error(error.message);
