@@ -850,12 +850,24 @@ export async function deleteSupply(supplyId) {
   // Remove supply product records
   const { error: spe } = await supabase.from("supply_products").delete().eq('"SupplierID"', supplyId);
   if (spe) throw new Error(spe.message);
-  // Payments made to the supplier came out of the store's stored balance
-  // (pay_supply_amount). Read them before the supply, and with it its payment
-  // rows, is deleted.
+  // Everything paid on this supply is given back to the store balance.
+  // Read it before the supply, and with it its payment rows, is deleted.
+  const supplyRow = throwOnError(
+    await supabase.from("supply").select('"StoreID","AmountPaid","SupplyCurrency","Type"').eq('"ID"', supplyId).single()
+  );
   const payments = throwOnError(
     await supabase.from("supply_payments").select('"StoreID","Amount","Currency"').eq('"SupplyID"', supplyId)
   );
+  // supply.AmountPaid = what was paid at creation + the recorded payments.
+  // Exchange supplies took their value from the order's turn instead, so
+  // their paid amount is not a store payment.
+  if (supplyRow.Type !== "Exchange") {
+    const recorded = payments.reduce((sum, p) => sum + (parseFloat(p.Amount) || 0), 0);
+    const atCreation = (parseFloat(supplyRow.AmountPaid) || 0) - recorded;
+    if (atCreation > 0.005) {
+      payments.push({ StoreID: supplyRow.StoreID, Amount: atCreation, Currency: supplyRow.SupplyCurrency });
+    }
+  }
   // Delete the supply record itself
   const { error } = await supabase.from("supply").delete().eq('"ID"', supplyId);
   if (error) throw new Error(error.message);
