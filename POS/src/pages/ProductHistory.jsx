@@ -121,7 +121,7 @@ export default function ProductHistoryPage() {
                 <Row key={p.ID}>
                   <Typography fontWeight={600} fontSize={14}>{p.Name} · {p.Color} · {p.Storage}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    IMEI: {p.IMEI || "—"} · Çmimi blerje: {p.Price} {p.Currency} · Çmimi shitje: {p.SalePrice} {p.Currency} · Dyqani: {p.stores?.StoreName || "—"}
+                    IMEI: {p.IMEI || "—"} ·{isAdmin && ` Çmimi blerje: ${p.Price} ${p.Currency} ·`} Çmimi shitje: {p.SalePrice} {p.Currency} · Dyqani: {p.stores?.StoreName || "—"}
                   </Typography>
                 </Row>
               ))}
