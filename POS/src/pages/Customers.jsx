@@ -20,8 +20,20 @@ export default function CustomersPage() {
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   const fetchCustomers = async () => {
-    const { data, error } = await supabase.from("customers").select("*").order('"ID"');
-    if (!error) setCustomers(data ?? []);
+    // Supabase caps each response at 1000 rows, so page through all of them.
+    const PAGE = 1000;
+    const all = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("*")
+        .order('"ID"')
+        .range(from, from + PAGE - 1);
+      if (error) return;
+      all.push(...(data ?? []));
+      if (!data || data.length < PAGE) break;
+    }
+    setCustomers(all);
   };
 
   useEffect(() => { fetchCustomers(); }, []);
