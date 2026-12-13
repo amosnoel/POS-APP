@@ -4,16 +4,17 @@ import {
   TableHead, TableRow, TextField, Box, Card, CardContent, Chip,
   InputAdornment, IconButton, CircularProgress, Collapse, Typography,
 } from "@mui/material";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import dayjs from "dayjs";
-import { getOrders, getUsers, getStores, searchOrderByImei, getOrderItems, getEurToAllRate } from "../../services/api";
+import { getOrdersPage, getUsers, getStores, getOrderItems, getEurToAllRate } from "../../services/api";
 import { fmtDateTime } from "../../lib/date";
 import { itemCostProfit, fmtProfit } from "../../lib/profit";
 import PageHeader from "../../components/PageHeader";
+import LoadMore from "../../components/LoadMore";
+import useDebounced from "../../hooks/useDebounced";
 
 const STATUS_COLOR = { Paid: "success", Unpaid: "warning", Partial: "info" };
 
@@ -29,40 +30,62 @@ export default function Orders() {
   const initialFilters = { clientName: "", store: "", status: "", salesman: "", date: null };
   const [filters, setFilters] = useState(initialFilters);
   const [imeiQuery, setImeiQuery] = useState("");
-  const [imeiOrderIds, setImeiOrderIds] = useState(null);
-  const [imeiLoading, setImeiLoading] = useState(false);
+  const [appliedImei, setAppliedImei] = useState(""); // set on Enter / search button
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const clientQuery = useDebounced(filters.clientName);
+  const latest = useRef(0); // ignore responses that arrive after a newer request
   const [expandedIds, setExpandedIds] = useState(new Set());
   const [itemsByOrder, setItemsByOrder] = useState({});
   const [loadingItemsFor, setLoadingItemsFor] = useState(new Set());
 
   useEffect(() => {
-    Promise.all([getOrders(), getUsers(), getStores()])
-      .then(([o, u, s]) => { setOrders(o); setUsers(u); setStores(s); })
+    Promise.all([getUsers(), getStores()])
+      .then(([u, s]) => { setUsers(u); setStores(s); })
       .catch(console.error);
   }, []);
+
+  const loadOrders = async (from = 0) => {
+    const request = ++latest.current;
+    setLoading(true);
+    const day = filters.date?.isValid() ? filters.date : null;
+    try {
+      const page = await getOrdersPage({
+        from,
+        clientName: clientQuery,
+        storeId: isAdmin ? null : myStoreId,
+        storeIds: filters.store ? stores.filter((s) => s.StoreName === filters.store).map((s) => s.StoreID) : null,
+        status: filters.status,
+        agentIds: filters.salesman ? users.filter((u) => u.Name === filters.salesman).map((u) => u.ID) : null,
+        date: day?.format("YYYY-MM-DD"),
+        nextDate: day?.add(1, "day").format("YYYY-MM-DD"),
+        imei: appliedImei,
+      });
+      if (request !== latest.current) return;
+      // A sale made since the last page shifts rows down, so drop repeats.
+      setOrders((prev) => (from ? [...prev, ...page.rows.filter((o) => !prev.some((p) => p.ID === o.ID))] : page.rows));
+      setTotal(page.total);
+    } catch (err) {
+      console.error(err);
+      if (request === latest.current && !from) { setOrders([]); setTotal(0); }
+    } finally {
+      if (request === latest.current) setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadOrders(); }, [clientQuery, filters.store, filters.status, filters.salesman, filters.date, appliedImei]);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
     setFilters((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleImeiSearch = async () => {
-    if (!imeiQuery.trim()) { setImeiOrderIds(null); return; }
-    setImeiLoading(true);
-    try {
-      const ids = await searchOrderByImei(imeiQuery);
-      setImeiOrderIds(ids);
-    } catch {
-      setImeiOrderIds([]);
-    } finally {
-      setImeiLoading(false);
-    }
-  };
+  const handleImeiSearch = () => setAppliedImei(imeiQuery.trim());
 
   const handleClear = () => {
     setFilters(initialFilters);
     setImeiQuery("");
-    setImeiOrderIds(null);
+    setAppliedImei("");
   };
 
   const toggleExpand = (orderId) => {
@@ -84,21 +107,9 @@ export default function Orders() {
     });
   };
 
-  const baseOrders = isAdmin ? orders : orders.filter((o) => String(o.StoreID) === String(myStoreId));
-
-  const filteredOrders = baseOrders.filter((order) => {
-    const imeiMatch = !imeiOrderIds || imeiOrderIds.includes(order.ID);
-    const clientMatch = order.ClientName?.toLowerCase().includes(filters.clientName.toLowerCase());
-    const storeMatch = !filters.store || stores.find((s) => s.StoreID === order.StoreID)?.StoreName === filters.store;
-    const statusMatch = !filters.status || order.Status?.toLowerCase() === filters.status.toLowerCase();
-    const salesmanMatch = !filters.salesman || users.find((u) => u.ID === order.AgentID)?.Name === filters.salesman;
-    const dateMatch = !filters.date || (order.OrderDate && dayjs(order.OrderDate).isSame(dayjs(filters.date), "day"));
-    return imeiMatch && clientMatch && storeMatch && statusMatch && salesmanMatch && dateMatch;
-  });
-
   return (
     <Box>
-      <PageHeader title="Shitjet" subtitle={`${filteredOrders.length} porosi`}>
+      <PageHeader title="Shitjet" subtitle={`${total} porosi`}>
         <Button variant="contained" startIcon={<Add />} onClick={() => navigate("/orders-create")}>
           Krijo Porosi
         </Button>
@@ -111,15 +122,15 @@ export default function Orders() {
             <TextField
               label="Kërko me IMEI (ose 4-6 shifrat e fundit)"
               value={imeiQuery}
-              onChange={(e) => { setImeiQuery(e.target.value); if (!e.target.value.trim()) setImeiOrderIds(null); }}
+              onChange={(e) => { setImeiQuery(e.target.value); if (!e.target.value.trim()) setAppliedImei(""); }}
               onKeyDown={(e) => e.key === "Enter" && handleImeiSearch()}
               sx={{ flex: "2 1 180px", "& input": { fontFamily: "monospace" } }}
               inputProps={{ maxLength: 15 }}
               InputProps={{
                 endAdornment: (
                   <InputAdornment position="end">
-                    <IconButton size="small" onClick={handleImeiSearch} disabled={imeiLoading}>
-                      {imeiLoading ? <CircularProgress size={16} /> : <Search fontSize="small" />}
+                    <IconButton size="small" onClick={handleImeiSearch} disabled={loading}>
+                      {loading && appliedImei ? <CircularProgress size={16} /> : <Search fontSize="small" />}
                     </IconButton>
                   </InputAdornment>
                 ),
@@ -189,7 +200,7 @@ export default function Orders() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filteredOrders.map((order) => {
+                {orders.map((order) => {
                   const expanded = expandedIds.has(order.ID);
                   return (
                   <Fragment key={order.ID}>
@@ -301,7 +312,7 @@ export default function Orders() {
                   </Fragment>
                   );
                 })}
-                {filteredOrders.length === 0 && (
+                {!loading && orders.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={10} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka porosi.
@@ -311,6 +322,7 @@ export default function Orders() {
               </TableBody>
             </Table>
           </TableContainer>
+          <LoadMore shown={orders.length} total={total} disabled={loading} onClick={() => loadOrders(orders.length)} />
         </CardContent>
       </Card>
     </Box>

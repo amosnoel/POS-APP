@@ -6,9 +6,12 @@ import {
   DialogContent, DialogTitle, IconButton, Snackbar, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
+import LoadMore from "../components/LoadMore";
+import useDebounced from "../hooks/useDebounced";
+import { searchCustomers } from "../services/api";
 
 export default function CustomersPage() {
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
@@ -19,24 +22,27 @@ export default function CustomersPage() {
   const [form, setForm] = useState({ Name: "", Phone: "", Email: "" });
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
-  const fetchCustomers = async () => {
-    // Supabase caps each response at 1000 rows, so page through all of them.
-    const PAGE = 1000;
-    const all = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabase
-        .from("customers")
-        .select("*")
-        .order('"ID"')
-        .range(from, from + PAGE - 1);
-      if (error) return;
-      all.push(...(data ?? []));
-      if (!data || data.length < PAGE) break;
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const query = useDebounced(search);
+  const latest = useRef(0); // ignore responses that arrive after a newer request
+
+  const fetchCustomers = async (from = 0) => {
+    const request = ++latest.current;
+    setLoading(true);
+    try {
+      const { rows, total } = await searchCustomers(query, from);
+      if (request !== latest.current) return;
+      setCustomers((prev) => (from ? [...prev, ...rows] : rows));
+      setTotal(total);
+    } catch (err) {
+      if (request === latest.current) setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
+    } finally {
+      if (request === latest.current) setLoading(false);
     }
-    setCustomers(all);
   };
 
-  useEffect(() => { fetchCustomers(); }, []);
+  useEffect(() => { fetchCustomers(); }, [query]);
 
   const handleAdd = useSubmitLock(async () => {
     if (!form.Name.trim()) return;
@@ -59,11 +65,7 @@ export default function CustomersPage() {
     }
     setSnackbar({ open: true, message: "Klienti u fshi!", severity: "success" });
     setCustomers((prev) => prev.filter((c) => c.ID !== id));
-  });
-
-  const filtered = customers.filter((c) => {
-    const q = search.toLowerCase();
-    return c.Name?.toLowerCase().includes(q) || c.Phone?.toLowerCase().includes(q);
+    setTotal((n) => n - 1);
   });
 
   return (
@@ -104,7 +106,7 @@ export default function CustomersPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filtered.map((c) => (
+                {customers.map((c) => (
                   <TableRow key={c.ID}>
                     <TableCell sx={{ color: "text.secondary" }}>#{c.ID}</TableCell>
                     <TableCell sx={{ fontWeight: 500 }}>{c.Name}</TableCell>
@@ -122,7 +124,7 @@ export default function CustomersPage() {
                     )}
                   </TableRow>
                 ))}
-                {filtered.length === 0 && (
+                {!loading && customers.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={isAdmin ? 6 : 5} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka klientë.
@@ -132,6 +134,7 @@ export default function CustomersPage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <LoadMore shown={customers.length} total={total} disabled={loading} onClick={() => fetchCustomers(customers.length)} />
         </CardContent>
       </Card>
 

@@ -13,7 +13,10 @@ import autoTable from "jspdf-autotable";
 import { fmtDate, fmtDateTime } from "../lib/date";
 import { getProducts, getChainProducts, getStores, getSupply, createRequest, downloadStockExcel, getPhoneModels, getUsers, transferProduct } from "../services/api";
 import PageHeader from "../components/PageHeader";
+import LoadMore from "../components/LoadMore";
 import { matchesSearch, matchesAny } from "../utils/search";
+
+const PAGE = 50; // rows drawn per store (and in the swap dialog) before "show more"
 
 const storageValue = (p) => p.Storage || "—";
 const conditionValue = (p) => p.Condition || "I ri";
@@ -338,6 +341,11 @@ export default function ProductsPage() {
     return byStore;
   }, [products, phoneModels, brandFilter, deferredName, deferredImei, storageSel, conditionSel, priceRange, isAdmin]);
 
+  const [limits, setLimits] = useState({}); // rows shown per store
+  useEffect(() => { setLimits({}); }, [filteredByStore]);
+  const [dialogLimit, setDialogLimit] = useState(PAGE);
+  useEffect(() => { setDialogLimit(PAGE); }, [dialogSearch, openDialog]);
+
   const sortValue = (p) =>
     colSort.key === "Price" ? Number(displayPrice(p)) : colSort.key === "Storage" ? storageValue(p) : conditionValue(p);
   const applyColSort = (list) => {
@@ -450,6 +458,7 @@ export default function ProductsPage() {
                 (a.Name || "").localeCompare(b.Name || "") || (colSort ? 0 : (a.Storage || "").localeCompare(b.Storage || ""))
               )
             : applyColSort(filtered);
+          const limit = limits[store.StoreID] ?? PAGE;
           let lastModel = null;
           const groupCounts = new Map();
           if (groupByModel) rows.forEach((p) => groupCounts.set(p.Name, (groupCounts.get(p.Name) ?? 0) + 1));
@@ -505,7 +514,7 @@ export default function ProductsPage() {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {rows.map((product) => {
+                        {rows.slice(0, limit).map((product) => {
                           const showGroupHeader = groupByModel && isPhoneRow(product) && product.Name !== lastModel;
                           if (showGroupHeader) lastModel = product.Name;
                           const groupCount = showGroupHeader ? groupCounts.get(product.Name) : 0;
@@ -573,6 +582,8 @@ export default function ProductsPage() {
                       </TableBody>
                     </Table>
                   </TableContainer>
+                  <LoadMore shown={Math.min(limit, rows.length)} total={rows.length}
+                    onClick={() => setLimits((l) => ({ ...l, [store.StoreID]: limit + PAGE }))} />
                 </CardContent>
               </Card>
             </Box>
@@ -630,7 +641,7 @@ export default function ProductsPage() {
 
               return (
                 <List dense disablePadding>
-                  {filtered.map((p, i) => {
+                  {filtered.slice(0, dialogLimit).map((p, i) => {
                     const storeName = stores.find((s) => s.StoreID === p.StoreID)?.StoreName ?? `Dyqan #${p.StoreID}`;
                     const agentName = users.find((u) => String(u.StoreID) === String(p.StoreID))?.Name ?? null;
                     const selected = parseInt(targetProductId) === p.ID;
@@ -672,6 +683,8 @@ export default function ProductsPage() {
                       </Box>
                     );
                   })}
+                  <LoadMore shown={Math.min(dialogLimit, filtered.length)} total={filtered.length}
+                    onClick={() => setDialogLimit((n) => n + PAGE)} />
                 </List>
               );
             })()}

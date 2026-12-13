@@ -2,13 +2,17 @@
 
 const DIACRITICS_REGEX = /[\u0300-\u036f]/g;
 
+// Lists are re-filtered on every keystroke, so each string is normalized only once.
+const normalizedCache = new Map();
+
 export function normalizeText(str) {
-  return (str ?? "")
-    .toString()
-    .normalize("NFD")
-    .replace(DIACRITICS_REGEX, "")
-    .toLowerCase()
-    .trim();
+  const key = (str ?? "").toString();
+  let value = normalizedCache.get(key);
+  if (value === undefined) {
+    value = key.normalize("NFD").replace(DIACRITICS_REGEX, "").toLowerCase().trim();
+    normalizedCache.set(key, value);
+  }
+  return value;
 }
 
 function levenshtein(a, b) {

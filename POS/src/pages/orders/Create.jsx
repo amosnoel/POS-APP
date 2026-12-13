@@ -1,23 +1,24 @@
 import {
-  Add, Clear, Dangerous, Delete, PersonAdd, PhoneIphone, Print, Save, Tune,
+  Add, Clear, Dangerous, Delete, PersonAdd, Print, Save, Tune,
 } from "@mui/icons-material";
 import { fmtDateTime } from "../../lib/date";
 import {
   Autocomplete,
   Box, Button, Chip, Dialog, DialogContent, DialogTitle, Grid,
-  IconButton, InputAdornment, List, ListItemButton, ListItemText, MenuItem, Paper,
+  IconButton, InputAdornment, MenuItem, Paper,
   TextField, Tooltip,
   Typography, Snackbar, Alert, DialogActions, FormControl,
   FormLabel, RadioGroup, FormControlLabel, Radio, Card, CardContent,
 } from "@mui/material";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getProducts, getStores, createOrder, createOnlineOrderRecord, createBonuses, ONLINE_BONUS_LABEL, getTurnBonusCount, getPhoneModels } from "../../services/api";
+import { getProducts, getStores, createOrder, createOnlineOrderRecord, createBonuses, ONLINE_BONUS_LABEL, getTurnBonusCount, getPhoneModels, searchCustomers } from "../../services/api";
 import { supabase } from "../../lib/supabase";
 import PageHeader from "../../components/PageHeader";
-import { matchesSearch } from "../../utils/search";
+import OrderProductList from "../../components/OrderProductList";
+import useDebounced from "../../hooks/useDebounced";
 
 export default function CreateOrder() {
   const navigate = useNavigate();
@@ -50,8 +51,9 @@ export default function CreateOrder() {
   const [exchangeProductCondition, setExchangeProductCondition] = useState("I ri");
   const [exchangeImeis, setExchangeImeis] = useState([""]); // one IMEI input per unit of quantity
   const exchangeImeiRefs = useRef([]);
-  const [customers, setCustomers] = useState([]);
-  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerOptions, setCustomerOptions] = useState([]);
   const [discounts, setDiscounts] = useState({});
   const [newClientOpen, setNewClientOpen] = useState(false);
   const [newClientName, setNewClientName] = useState("");
@@ -80,21 +82,17 @@ export default function CreateOrder() {
     const name = newClientName.trim();
     if (!name) return;
     setSavingClient(true);
-    const { error } = await supabase
+    const { data: created, error } = await supabase
       .from("customers")
-      .insert({ Name: name, Phone: newClientPhone.trim() || null });
+      .insert({ Name: name, Phone: newClientPhone.trim() || null })
+      .select()
+      .single();
+    setSavingClient(false);
     if (error) {
-      setSavingClient(false);
       showSnackbar("Gabim gjatë shtimit të klientit.", "error");
       return;
     }
-    // Reload full customer list so we get the new ID
-    const { data: all } = await supabase.from("customers").select("*").order('"ID"');
-    setSavingClient(false);
-    const updated = all ?? [];
-    setCustomers(updated);
-    const created = [...updated].reverse().find((c) => c.Name === name);
-    if (created) setSelectedCustomerId(created.ID);
+    setSelectedCustomer(created);
     setClientName(name);
     setNewClientOpen(false);
     setNewClientName("");
@@ -110,11 +108,18 @@ export default function CreateOrder() {
       .then((all) => setProducts(isAdmin ? all : all.filter((p) => String(p.StoreID) === String(storeId))))
       .catch(() => showSnackbar("Gabim gjatë ngarkimit të produkteve.", "error"));
     if (isAdmin) getStores().then(setStores).catch(console.error);
-    supabase.from("customers").select("*").order('"ID"').then(({ data }) => {
-      if (data) setCustomers(data);
-    });
     getPhoneModels().then(setPhoneModels).catch(console.error);
   }, []);
+
+  // The picker searches the database, so every client is reachable.
+  const customerSearch = useDebounced(customerQuery);
+  useEffect(() => {
+    let stale = false;
+    searchCustomers(customerSearch, 0, 50)
+      .then(({ rows }) => { if (!stale) setCustomerOptions(rows); })
+      .catch(console.error);
+    return () => { stale = true; };
+  }, [customerSearch, newClientOpen]);
 
   const handleEditExchanged = (index, field, value) =>
     setExchangedProducts((prev) => prev.map((p, i) => (i === index ? { ...p, [field]: value } : p)));
@@ -352,10 +357,9 @@ export default function CreateOrder() {
 
       if (isOnline && result?.order_id) {
         try {
-          const customer = customers.find((c) => String(c.ID) === String(selectedCustomerId));
           await createOnlineOrderRecord({
             customerName: clientName,
-            phone: customer?.Phone,
+            phone: selectedCustomer?.Phone,
             items: selectedProducts.map((p) => {
               const disc = parseFloat(discounts[p.ID]) || 0;
               return {
@@ -403,10 +407,11 @@ export default function CreateOrder() {
     }
   };
 
-  const filteredProducts = products.filter((p) => {
-    const q = searchTerm.toLowerCase();
-    return matchesSearch(p.Name, searchTerm) || p.IMEI?.toLowerCase().includes(q);
-  });
+  const deferredSearch = useDeferredValue(searchTerm);
+  // Stable identity for the memoized product list, while still calling the current handler.
+  const selectRef = useRef(handleSelectProduct);
+  selectRef.current = handleSelectProduct;
+  const selectProduct = useCallback((product) => selectRef.current(product), []);
 
   const handlePrintInvoice = () => {
     if (!clientName.trim() || selectedProducts.length === 0) {
@@ -601,36 +606,10 @@ export default function CreateOrder() {
               value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
               sx={{ mb: 1.5 }}
             />
-            <List sx={{ overflow: "auto", maxHeight: "65vh" }}>
-              {filteredProducts.map((product) => {
-                const otherStore = isAdmin && orderStoreId != null && String(product.StoreID) !== String(orderStoreId);
-                return (
-                <ListItemButton
-                  key={product.ID}
-                  onClick={() => handleSelectProduct(product)}
-                  sx={{ mb: 1, border: "1px solid", borderColor: "divider", borderRadius: 2, opacity: otherStore ? 0.5 : 1 }}
-                >
-                  <PhoneIphone sx={{ mr: 1.5, color: "text.secondary" }} fontSize="small" />
-                  <ListItemText
-                    primary={
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
-                        <Typography fontWeight={600} fontSize={14}>{product.Name}</Typography>
-                        {isAdmin && (
-                          <Chip size="small" variant="outlined" label={stores.find((s) => String(s.StoreID) === String(product.StoreID))?.StoreName ?? `#${product.StoreID}`} sx={{ height: 18, fontSize: 11 }} />
-                        )}
-                      </Box>
-                    }
-                    secondary={`${product.SalePrice} ${product.Currency} · ${product.Color || ""} · ${product.Condition || "I ri"} · IMEI: ${product.IMEI || "—"}`}
-                  />
-                </ListItemButton>
-                );
-              })}
-              {filteredProducts.length === 0 && (
-                <Typography color="text.secondary" fontSize={14} sx={{ p: 2, textAlign: "center" }}>
-                  Nuk u gjet asnjë produkt.
-                </Typography>
-              )}
-            </List>
+            <OrderProductList
+              products={products} search={deferredSearch} stores={stores}
+              isAdmin={isAdmin} orderStoreId={orderStoreId} onSelect={selectProduct}
+            />
           </Paper>
         </Grid>
 
@@ -751,19 +730,17 @@ export default function CreateOrder() {
             <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
               <Autocomplete
                 fullWidth
-                options={customers}
-                value={customers.find((c) => String(c.ID) === String(selectedCustomerId)) ?? null}
+                options={customerOptions}
+                value={selectedCustomer}
                 getOptionLabel={(c) => `${c.Name ?? ""}${c.Phone ? ` · ${c.Phone}` : ""}`}
+                getOptionKey={(c) => c.ID}
                 isOptionEqualToValue={(a, b) => String(a.ID) === String(b.ID)}
-                filterOptions={(opts, { inputValue }) => {
-                  const q = inputValue.trim().toLowerCase();
-                  if (!q) return opts;
-                  return opts.filter((c) =>
-                    (c.Name ?? "").toLowerCase().includes(q) || (c.Phone ?? "").toLowerCase().includes(q));
-                }}
+                filterOptions={(opts) => opts}
+                onInputChange={(_, v, reason) => { if (reason === "input" || reason === "clear") setCustomerQuery(v); }}
                 onChange={(_, found) => {
-                  setSelectedCustomerId(found ? found.ID : "");
+                  setSelectedCustomer(found);
                   if (found) setClientName(found.Name);
+                  else setCustomerQuery("");
                 }}
                 noOptionsText="Nuk u gjet klient"
                 renderInput={(params) => <TextField {...params} label="Klienti ekzistues" placeholder="Kërko emër ose telefon" />}
@@ -776,7 +753,7 @@ export default function CreateOrder() {
             </Box>
             <TextField
               fullWidth label="Emri i klientit" value={clientName}
-              onChange={(e) => { setClientName(e.target.value); setSelectedCustomerId(""); }}
+              onChange={(e) => { setClientName(e.target.value); setSelectedCustomer(null); }}
               sx={{ mb: 2 }}
               error={!clientName.trim() && selectedProducts.length > 0}
             />

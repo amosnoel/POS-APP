@@ -523,15 +523,6 @@ export async function updateSupplyProduct(productId, fields) {
   logAudit("update_supply_product", "supply_products", productId, fields);
 }
 
-export async function searchOrderByImei(imei) {
-  const { data, error } = await supabase
-    .from("order_item")
-    .select('"OrderID"')
-    .ilike('"IMEI"', `%${imei.trim()}%`);
-  if (error) throw error;
-  return (data ?? []).map((r) => r.OrderID);
-}
-
 export async function searchSupplyByImei(imei) {
   const { data: products, error } = await supabase
     .from("supply_products")
@@ -1049,6 +1040,61 @@ export async function updateRequest(requestId, status) {
 }
 
 // ─── ORDERS ───────────────────────────────────────────────────────────────────
+
+// Makes typed text safe to use inside an ILIKE pattern (% and _ are wildcards).
+const likeTerm = (s) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
+
+// One page of the Clients list, searched in the database.
+export async function searchCustomers(term = "", from = 0, size = 100) {
+  let q = supabase.from("customers").select("*", { count: "exact" })
+    .order('"ID"')
+    .range(from, from + size - 1);
+  const t = term.trim();
+  if (t) {
+    // Quoted so commas and brackets in the text don't break the or() filter.
+    const value = `"${likeTerm(t).replace(/[\\"]/g, "\\$&")}"`;
+    q = q.or(`Name.ilike.${value},Phone.ilike.${value}`);
+  }
+  const { data, error, count } = await q;
+  if (error) throw new Error(error.message);
+  return { rows: data ?? [], total: count ?? 0 };
+}
+
+// One page of the Orders list, filtered in the database.
+export async function getOrdersPage({ from = 0, size = 100, clientName, storeId, storeIds: onlyStoreIds, status, agentIds, date, nextDate, imei } = {}) {
+  const storeIds = getMyStoreIds();
+  const columns = '"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID","Notes"';
+  // Find matching items first: joining them into the orders query times out.
+  let imeiOrderIds = null;
+  if (imei?.trim()) {
+    const items = throwOnError(
+      await supabase.from("order_item").select('"OrderID"')
+        .ilike('"IMEI"', likeTerm(imei.trim()))
+        .order('"OrderID"', { ascending: false })
+        .limit(500) // newest matches; keeps the request URL a sensible size
+    );
+    imeiOrderIds = [...new Set(items.map((i) => i.OrderID))];
+    if (!imeiOrderIds.length) return { rows: [], total: 0 };
+  }
+  let q = supabase
+    .from("orders")
+    .select(columns, { count: "exact" })
+    .neq('"Status"', "Returned")
+    .order('"OrderDate"', { ascending: false })
+    .order('"ID"', { ascending: false })
+    .range(from, from + size - 1);
+  if (storeIds) q = q.in('"StoreID"', storeIds);
+  if (storeId) q = q.eq('"StoreID"', storeId);
+  if (onlyStoreIds) q = q.in('"StoreID"', onlyStoreIds);
+  if (clientName) q = q.ilike('"ClientName"', likeTerm(clientName));
+  if (status) q = q.ilike('"Status"', status);
+  if (agentIds) q = q.in('"AgentID"', agentIds);
+  if (date) q = q.gte('"OrderDate"', date).lt('"OrderDate"', nextDate);
+  if (imeiOrderIds) q = q.in('"ID"', imeiOrderIds);
+  const { data, error, count } = await q;
+  if (error) throw new Error(error.message);
+  return { rows: data ?? [], total: count ?? 0 };
+}
 
 export async function getOrders() {
   const storeIds = getMyStoreIds();
