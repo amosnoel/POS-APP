@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useDeferredValue } from "react";
 import useSubmitLock from "../hooks/useSubmitLock";
 import { fmtDateTime } from "../lib/date";
 import {
@@ -10,6 +10,7 @@ import { Block, CheckCircle, Search } from "@mui/icons-material";
 import { getRequests, getUsers, getStores, updateRequest } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
+import LoadMore from "../components/LoadMore";
 
 const STATUS_COLOR = { Approved: "success", Rejected: "error", Pending: "warning" };
 const STATUS_LABEL = { Approved: "Aprovuar", Rejected: "Refuzuar", Pending: "Në pritje" };
@@ -98,8 +99,12 @@ export default function Requests() {
 
   const userName = (id) => users.find((u) => u.ID === id)?.Name ?? "—";
 
+  const deferredSearch = useDeferredValue(search);
+  const [limit, setLimit] = useState(50); // rows drawn before "show more"
+  useEffect(() => { setLimit(50); }, [deferredSearch]);
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     if (!q) return requests;
     const matches = (p) => {
       if (!p) return false;
@@ -111,7 +116,7 @@ export default function Requests() {
       );
     };
     return requests.filter((r) => matches(r.product1) || matches(r.product2));
-  }, [requests, search]);
+  }, [requests, deferredSearch]);
 
   return (
     <Box>
@@ -156,7 +161,7 @@ export default function Requests() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filtered.map((req) => (
+                  {filtered.slice(0, limit).map((req) => (
                     <TableRow key={req.RequestID}>
                       <TableCell sx={{ color: "text.secondary" }}>#{req.RequestID}</TableCell>
                       <TableCell sx={{ fontWeight: 500 }}>{userName(req.AdminID)}</TableCell>
@@ -212,6 +217,9 @@ export default function Requests() {
                 </TableBody>
               </Table>
             </TableContainer>
+          )}
+          {!loading && (
+            <LoadMore shown={Math.min(limit, filtered.length)} total={filtered.length} onClick={() => setLimit((n) => n + 50)} />
           )}
         </CardContent>
       </Card>

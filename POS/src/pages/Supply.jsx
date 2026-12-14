@@ -9,7 +9,7 @@ import {
   TableCell, TableContainer, TableHead, TableRow, TextField,
   Typography, Grid, Chip, CircularProgress,
 } from "@mui/material";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
@@ -22,7 +22,9 @@ import {
 } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
+import LoadMore from "../components/LoadMore";
 
+const PAGE = 50; // supplies drawn before "show more"
 const CURRENCIES = ["ALL", "EUR"];
 const STAT_COLOR = { unpaid: "warning", Paid: "success", paid: "success" };
 
@@ -128,6 +130,19 @@ export default function SupplyPage() {
 
   const [supplierSearch, setSupplierSearch] = useState("");
   const [supplyNrSearch, setSupplyNrSearch] = useState("");
+  // Typing stays responsive: the table follows the input on a deferred render.
+  const deferredSupplier = useDeferredValue(supplierSearch);
+  const deferredNr = useDeferredValue(supplyNrSearch);
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => { setLimit(PAGE); }, [deferredSupplier, deferredNr]);
+  const filteredSupply = useMemo(() => {
+    const nr = deferredNr.trim().replace(/^#/, "");
+    const name = deferredSupplier.trim().toLowerCase();
+    return supply.filter((s) =>
+      (isAdmin || String(s.StoreID) === String(storeId)) &&
+      (!nr || String(s.ID).includes(nr)) &&
+      (!name || (s.SupplierName ?? "").toLowerCase().includes(name)));
+  }, [supply, deferredNr, deferredSupplier, isAdmin, storeId]);
   const [imeiSearch, setImeiSearch] = useState("");
   const [imeiResult, setImeiResult] = useState(null);
   const [imeiSearched, setImeiSearched] = useState(false);
@@ -984,10 +999,7 @@ export default function SupplyPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {(isAdmin ? supply : supply.filter((s) => String(s.StoreID) === String(storeId)))
-                  .filter((s) => !supplyNrSearch.trim() || String(s.ID).includes(supplyNrSearch.trim().replace(/^#/, "")))
-                  .filter((s) => !supplierSearch.trim() || (s.SupplierName ?? "").toLowerCase().includes(supplierSearch.trim().toLowerCase()))
-                  .map((s) => (
+                {filteredSupply.slice(0, limit).map((s) => (
                   <TableRow key={s.ID}>
                     <TableCell sx={{ color: "text.secondary" }}>#{s.ID}</TableCell>
                     <TableCell sx={{ fontWeight: 500 }}>{s.SupplierName}</TableCell>
@@ -1027,7 +1039,7 @@ export default function SupplyPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {supply.length === 0 && (
+                {filteredSupply.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={9} align="center" sx={{ py: 4, color: "text.secondary" }}>Nuk ka furnizime.</TableCell>
                   </TableRow>
@@ -1035,6 +1047,7 @@ export default function SupplyPage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <LoadMore shown={Math.min(limit, filteredSupply.length)} total={filteredSupply.length} onClick={() => setLimit((n) => n + PAGE)} />
         </CardContent>
       </Card>
 

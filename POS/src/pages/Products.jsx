@@ -367,82 +367,10 @@ export default function ProductsPage() {
 
   const totalVisible = visibleStores.reduce((sum, store) => sum + (filteredByStore.get(store.StoreID)?.length ?? 0), 0);
 
-  return (
-    <Box>
-      <PageHeader
-        title="Produktet"
-        subtitle={`${totalVisible} produkte${anyFilterActive ? " (filtruara)" : " gjithsej"}`}
-      >
-        <Button variant="outlined" startIcon={<Download />} onClick={handleDownloadStock}>
-          Excel
-        </Button>
-        <Button variant="outlined" color="primary" startIcon={<PictureAsPdf />} onClick={handleDownloadPhonesPdf}>
-          PDF Telefona
-        </Button>
-        <Button variant="outlined" color="success" startIcon={<PictureAsPdf />} onClick={handleDownloadAccPdf}>
-          PDF Aksesorë
-        </Button>
-        <Button
-          variant={groupByModel ? "contained" : "outlined"}
-          startIcon={<Sort />}
-          onClick={() => setGroupByModel((v) => !v)}
-        >
-          Grupo sipas Modelit
-        </Button>
-      </PageHeader>
-
-      {/* Filter bar */}
-      <Card sx={{ mb: 2 }}>
-        <CardContent>
-          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
-            <TextField
-              label="Marka" select value={brandFilter}
-              onChange={(e) => setBrandFilter(e.target.value)}
-              sx={{ flex: "1 1 140px" }}
-            >
-              <MenuItem value="">Të gjitha markat</MenuItem>
-              {brands.map((b) => <MenuItem key={b} value={b}>{b}</MenuItem>)}
-            </TextField>
-            <Autocomplete
-              freeSolo
-              options={phoneModels}
-              inputValue={nameFilter}
-              onInputChange={(_, v) => setNameFilter(v)}
-              onChange={(_, v) => setNameFilter(typeof v === "string" ? v : v?.model_name ?? "")}
-              getOptionLabel={(o) => (typeof o === "string" ? o : o.model_name)}
-              filterOptions={(opts, { inputValue }) =>
-                opts.filter((m) => matchesAny(inputValue, m.model_name, `${m.brand} ${m.model_name}`)).slice(0, 50)
-              }
-              renderOption={(props, m) => (
-                <li {...props} key={m.id}>
-                  <Typography fontSize={13} color="text.secondary" sx={{ mr: 1 }}>{m.brand}</Typography>
-                  {m.model_name}
-                </li>
-              )}
-              renderInput={(params) => <TextField {...params} label="Kërko sipas modelit" />}
-              sx={{ flex: "2 1 180px" }}
-            />
-            <TextField
-              label="Kërko sipas IMEI"
-              value={imeiFilter}
-              onChange={(e) => setImeiFilter(e.target.value)}
-              sx={{ flex: "2 1 180px", "& input": { fontFamily: "monospace" } }}
-              inputProps={{ maxLength: 15 }}
-            />
-            {anyFilterActive && (
-              <Button
-                variant="outlined" color="inherit"
-                onClick={() => { setBrandFilter(""); setNameFilter(""); setImeiFilter(""); setStorageSel(null); setConditionSel(null); setPriceRange({ min: "", max: "" }); setColSort(null); }}
-                sx={{ height: 40 }}
-              >
-                Pastro
-              </Button>
-            )}
-          </Box>
-        </CardContent>
-      </Card>
-
-      {loading ? (
+  // Memoized: typing in a search box must not redraw every row. The tables follow
+  // on the deferred render, when filteredByStore changes.
+  const storeTables = useMemo(() => (
+    loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
           <CircularProgress />
         </Box>
@@ -589,7 +517,86 @@ export default function ProductsPage() {
             </Box>
           );
         })
-      )}
+      )
+  ), [loading, products, stores, suppliesById, filteredByStore, limits, groupByModel, colSort, priceRange,
+      storageSel, conditionSel, storageOptions, conditionOptions, !!anyFilterActive]);
+
+  return (
+    <Box>
+      <PageHeader
+        title="Produktet"
+        subtitle={`${totalVisible} produkte${anyFilterActive ? " (filtruara)" : " gjithsej"}`}
+      >
+        <Button variant="outlined" startIcon={<Download />} onClick={handleDownloadStock}>
+          Excel
+        </Button>
+        <Button variant="outlined" color="primary" startIcon={<PictureAsPdf />} onClick={handleDownloadPhonesPdf}>
+          PDF Telefona
+        </Button>
+        <Button variant="outlined" color="success" startIcon={<PictureAsPdf />} onClick={handleDownloadAccPdf}>
+          PDF Aksesorë
+        </Button>
+        <Button
+          variant={groupByModel ? "contained" : "outlined"}
+          startIcon={<Sort />}
+          onClick={() => setGroupByModel((v) => !v)}
+        >
+          Grupo sipas Modelit
+        </Button>
+      </PageHeader>
+
+      {/* Filter bar */}
+      <Card sx={{ mb: 2 }}>
+        <CardContent>
+          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+            <TextField
+              label="Marka" select value={brandFilter}
+              onChange={(e) => setBrandFilter(e.target.value)}
+              sx={{ flex: "1 1 140px" }}
+            >
+              <MenuItem value="">Të gjitha markat</MenuItem>
+              {brands.map((b) => <MenuItem key={b} value={b}>{b}</MenuItem>)}
+            </TextField>
+            <Autocomplete
+              freeSolo
+              options={phoneModels}
+              inputValue={nameFilter}
+              onInputChange={(_, v) => setNameFilter(v)}
+              onChange={(_, v) => setNameFilter(typeof v === "string" ? v : v?.model_name ?? "")}
+              getOptionLabel={(o) => (typeof o === "string" ? o : o.model_name)}
+              filterOptions={(opts, { inputValue }) =>
+                opts.filter((m) => matchesAny(inputValue, m.model_name, `${m.brand} ${m.model_name}`)).slice(0, 50)
+              }
+              renderOption={(props, m) => (
+                <li {...props} key={m.id}>
+                  <Typography fontSize={13} color="text.secondary" sx={{ mr: 1 }}>{m.brand}</Typography>
+                  {m.model_name}
+                </li>
+              )}
+              renderInput={(params) => <TextField {...params} label="Kërko sipas modelit" />}
+              sx={{ flex: "2 1 180px" }}
+            />
+            <TextField
+              label="Kërko sipas IMEI"
+              value={imeiFilter}
+              onChange={(e) => setImeiFilter(e.target.value)}
+              sx={{ flex: "2 1 180px", "& input": { fontFamily: "monospace" } }}
+              inputProps={{ maxLength: 15 }}
+            />
+            {anyFilterActive && (
+              <Button
+                variant="outlined" color="inherit"
+                onClick={() => { setBrandFilter(""); setNameFilter(""); setImeiFilter(""); setStorageSel(null); setConditionSel(null); setPriceRange({ min: "", max: "" }); setColSort(null); }}
+                sx={{ height: 40 }}
+              >
+                Pastro
+              </Button>
+            )}
+          </Box>
+        </CardContent>
+      </Card>
+
+      {storeTables}
 
       {/* Swap request dialog */}
       <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="sm" fullWidth>
