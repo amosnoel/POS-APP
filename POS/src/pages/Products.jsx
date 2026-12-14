@@ -325,8 +325,7 @@ export default function ProductsPage() {
     const byStore = new Map();
     for (const p of products) {
       if (brandModelNames && !brandModelNames.has(p.Name)) continue;
-      // Searching a phone model shouldn't surface cases/accessories whose names mention it.
-      if (deferredName && !((p.Type === "Telefon" || (!p.Type && p.IMEI)) && nameMatches(p.Name))) continue;
+      if (deferredName && !nameMatches(p.Name)) continue;
       if (imeiQuery && !p.IMEI?.toLowerCase().includes(imeiQuery)) continue;
       if (storageSel && !storageSel.has(storageValue(p))) continue;
       if (conditionSel && !conditionSel.has(conditionValue(p))) continue;
