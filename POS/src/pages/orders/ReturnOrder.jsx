@@ -58,17 +58,9 @@ export default function ReturnOrder() {
         StoreID:      order.StoreID,
         AgentID:      localStorage.getItem("ID"),
         TurnID:       order.TurnID,
-        items:        selected.map((i) => ({
-          ProductID:   i.ProductID ?? null,
-          ProductName: i.ProductName,
-          Price:       i.Price,
-          Color:       i.Color ?? null,
-          Storage:     i.Storage ?? null,
-          IMEI:        i.IMEI ?? null,
-          Currency:    order.Currency,
-          SalePrice:   i.Price,
-          SupplierID:  i.SupplierID ?? null,
-        })),
+        // Whole order_item rows: process_return needs CostPrice/CostCurrency to
+        // restock at the original purchase price, not the sale price.
+        items:        selected,
       });
       setSnackbar({ open: true, message: "Kthimi u procesua me sukses!", severity: "success" });
       setTimeout(() => navigate("/orders"), 1200);
