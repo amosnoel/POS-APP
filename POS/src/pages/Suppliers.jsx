@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import useSubmitLock from "../hooks/useSubmitLock";
 import {
-  Add, Delete, Payment, Handshake,
+  Add, Delete, Payment, Handshake, Savings,
 } from "@mui/icons-material";
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog,
@@ -11,13 +11,16 @@ import {
 } from "@mui/material";
 import {
   getSuppliers, addSupplier, deleteSupplier,
-  getSupplierSupplyRecords, paySupplyAmount,
+  getSupplierSupplyRecords, paySupplyAmount, getStoresList,
+  getSupplierAdvances, supplierCredit, giveSupplierAdvance, applySupplierAdvance, cancelSupplierAdvance,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
 import { fmtDateTime } from "../lib/date";
 import PageHeader from "../components/PageHeader";
 
 const fmt = (n) => Number(n ?? 0).toFixed(2);
+const SYMBOL = { EUR: "€", ALL: "L" };
+const emptyAdvance = { amount: "", currency: "EUR", storeId: "", note: "" };
 
 export default function SuppliersPage() {
   const [suppliers, setSuppliers] = useState([]);
@@ -37,6 +40,14 @@ export default function SuppliersPage() {
   const [partialAmount, setPartialAmount] = useState("");
   const [partialCurrency, setPartialCurrency] = useState("");
 
+  // Advances (paradhënie): money given to a supplier before goods arrive
+  const [advances, setAdvances] = useState([]);
+  const [stores, setStores] = useState([]);
+  const [advanceSupplier, setAdvanceSupplier] = useState(null); // open dialog's supplier
+  const [advanceForm, setAdvanceForm] = useState(emptyAdvance);
+  const [advanceBusy, setAdvanceBusy] = useState(false);
+  const [cancelConfirm, setCancelConfirm] = useState(null);
+
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
@@ -47,10 +58,14 @@ export default function SuppliersPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [sups, { data: allSupply }] = await Promise.all([
+      const [sups, { data: allSupply }, advs, storeList] = await Promise.all([
         getSuppliers(),
         supabase.from("supply").select('"SupplierRefID","AmountDue","SupplyCurrency"').not('"SupplierRefID"', "is", null),
+        getSupplierAdvances(),
+        getStoresList(),
       ]);
+      setAdvances(advs);
+      setStores(storeList);
       setSuppliers(sups);
       setSupplyRecords(allSupply ?? []);
     } catch (e) {
@@ -74,9 +89,12 @@ export default function SuppliersPage() {
       const b = getBalance(s.SupplierID);
       acc.eur += b.eurOwed;
       acc.all += b.allOwed;
+      const credit = supplierCredit(advances, s.SupplierID);
+      acc.creditEur += credit.EUR;
+      acc.creditAll += credit.ALL;
       return acc;
     },
-    { eur: 0, all: 0 }
+    { eur: 0, all: 0, creditEur: 0, creditAll: 0 }
   );
 
   const handleAdd = useSubmitLock(async () => {
@@ -201,6 +219,84 @@ export default function SuppliersPage() {
     }
   });
 
+  // Currencies in which the supplier being paid has both a debt and an advance.
+  const payCredit = supplierCredit(advances, selectedSupplier?.SupplierID);
+  const usableCredit = currencies.filter((c) => payCredit[c] > 0);
+
+  // Settles debts from the advance instead of cash, oldest supplies first.
+  const handleUseAdvance = useSubmitLock(async (cur) => {
+    setPayingId("advance");
+    try {
+      const ordered = supplierRecords
+        .filter((r) => r.SupplyCurrency === cur)
+        .sort((a, b) => new Date(a.Date) - new Date(b.Date));
+      let used = 0;
+      for (const r of ordered) {
+        const applied = await applySupplierAdvance(r.ID);
+        if (applied <= 0) break; // advance used up
+        used += applied;
+      }
+      showSnack(`U përdorën ${fmt(used)} ${cur} nga paradhënia.`);
+    } catch (e) {
+      showSnack(e.message, "error");
+    } finally {
+      const updated = await getSupplierSupplyRecords(selectedSupplier.SupplierID);
+      setSupplierRecords(updated.filter((r) => (r.AmountDue ?? 0) > 0));
+      setPayAmounts({});
+      await loadData();
+      setPayingId(null);
+    }
+  });
+
+  const handleAdvanceOpen = (supplier) => {
+    const mine = stores.find((st) => String(st.StoreID) === localStorage.getItem("StoreID"));
+    setAdvanceForm({ ...emptyAdvance, storeId: (mine ?? (stores.length === 1 ? stores[0] : null))?.StoreID ?? "" });
+    setAdvanceSupplier(supplier);
+  };
+
+  const advanceAmount = parseFloat(advanceForm.amount) || 0;
+  const handleGiveAdvance = useSubmitLock(async () => {
+    if (advanceAmount < 0.01 || !advanceForm.storeId) return;
+    setAdvanceBusy(true);
+    try {
+      await giveSupplierAdvance({
+        supplierId: advanceSupplier.SupplierID,
+        supplierName: advanceSupplier.Name,
+        storeId: advanceForm.storeId,
+        amount: advanceAmount,
+        currency: advanceForm.currency,
+        note: advanceForm.note,
+      });
+      showSnack("Paradhënia u regjistrua!");
+      setAdvanceSupplier(null);
+      await loadData();
+    } catch (e) {
+      showSnack(e.message, "error");
+    } finally {
+      setAdvanceBusy(false);
+    }
+  });
+
+  const handleCancelAdvance = useSubmitLock(async () => {
+    setAdvanceBusy(true);
+    try {
+      await cancelSupplierAdvance(cancelConfirm);
+      showSnack("Paradhënia u anulua, paratë u kthyen në arkë.");
+      setCancelConfirm(null);
+      setAdvanceSupplier(null);
+      await loadData();
+    } catch (e) {
+      showSnack(e.message, "error");
+    } finally {
+      setAdvanceBusy(false);
+    }
+  });
+
+  const openAdvances = advances.filter((a) => a.SupplierRefID === advanceSupplier?.SupplierID && a.Remaining > 0);
+  const advanceDebt = advanceSupplier ? getBalance(advanceSupplier.SupplierID) : { eurOwed: 0, allOwed: 0 };
+  const advanceDebtInCurrency = advanceForm.currency === "EUR" ? advanceDebt.eurOwed : advanceDebt.allOwed;
+  const deleteCredit = supplierCredit(advances, deleteConfirm?.SupplierID);
+
   if (loading) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
@@ -243,6 +339,16 @@ export default function SuppliersPage() {
             </Typography>
           </CardContent>
         </Card>
+        <Card sx={{ flex: "1 1 160px" }}>
+          <CardContent sx={{ py: 2, "&:last-child": { pb: 2 } }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={600} textTransform="uppercase" letterSpacing={0.5}>
+              Paradhënie te furnitorët
+            </Typography>
+            <Typography variant="h5" fontWeight={700} color={totals.creditEur > 0 || totals.creditAll > 0 ? "info.main" : "text.primary"}>
+              {fmt(totals.creditEur)} € · {fmt(totals.creditAll)} L
+            </Typography>
+          </CardContent>
+        </Card>
       </Box>
 
       {suppliers.length === 0 ? (
@@ -266,6 +372,7 @@ export default function SuppliersPage() {
                 <TableCell>Email</TableCell>
                 <TableCell align="right">Borxh EUR</TableCell>
                 <TableCell align="right">Borxh ALL</TableCell>
+                <TableCell align="right">Paradhënie</TableCell>
                 <TableCell align="right">Veprimet</TableCell>
               </TableRow>
             </TableHead>
@@ -273,6 +380,7 @@ export default function SuppliersPage() {
               {suppliers.map((s) => {
                 const { eurOwed, allOwed } = getBalance(s.SupplierID);
                 const hasDebt = eurOwed > 0 || allOwed > 0;
+                const credit = Object.entries(supplierCredit(advances, s.SupplierID)).filter(([, v]) => v > 0);
                 return (
                   <TableRow key={s.SupplierID}>
                     <TableCell>
@@ -298,7 +406,21 @@ export default function SuppliersPage() {
                       )}
                     </TableCell>
                     <TableCell align="right">
+                      {credit.length > 0 ? (
+                        <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.5, flexWrap: "wrap" }}>
+                          {credit.map(([cur, v]) => (
+                            <Chip key={cur} label={`${fmt(v)} ${SYMBOL[cur]}`} size="small" color="info" />
+                          ))}
+                        </Box>
+                      ) : (
+                        <Typography variant="body2" color="text.disabled">—</Typography>
+                      )}
+                    </TableCell>
+                    <TableCell align="right">
                       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
+                        <Button size="small" variant="outlined" color="info" startIcon={<Savings />} onClick={() => handleAdvanceOpen(s)}>
+                          Paradhënie
+                        </Button>
                         <Button
                           size="small"
                           variant={hasDebt ? "contained" : "outlined"}
@@ -376,6 +498,18 @@ export default function SuppliersPage() {
           Pagesat — {selectedSupplier?.Name}
         </DialogTitle>
         <DialogContent>
+          {!recordsLoading && usableCredit.map((cur) => (
+            <Alert
+              key={cur} severity="info" sx={{ mb: 2, alignItems: "center" }}
+              action={
+                <Button color="info" variant="contained" size="small" onClick={() => handleUseAdvance(cur)} disabled={payingId !== null}>
+                  {payingId === "advance" ? <CircularProgress size={16} color="inherit" /> : "Përdor paradhënien"}
+                </Button>
+              }
+            >
+              Ky furnitor ka paradhënie <strong>{fmt(payCredit[cur])} {cur}</strong>. Përdoreni për borxhin pa nxjerrë para nga arka.
+            </Alert>
+          ))}
           {recordsLoading ? (
             <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
               <CircularProgress />
@@ -511,6 +645,100 @@ export default function SuppliersPage() {
         </DialogActions>
       </Dialog>
 
+      {/* Advance Dialog */}
+      <Dialog open={!!advanceSupplier} onClose={() => !advanceBusy && setAdvanceSupplier(null)} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ fontWeight: 600 }}>Paradhënie — {advanceSupplier?.Name}</DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 0.5 }}>
+            <Typography variant="body2" color="text.secondary">
+              Paratë dalin nga arka tani dhe zbriten automatikisht nga furnizimet e ardhshme të këtij furnitori në të njëjtën monedhë.
+            </Typography>
+            {advanceDebtInCurrency > 0 && (
+              <Alert severity="warning">
+                Ky furnitor ka borxh {fmt(advanceDebtInCurrency)} {advanceForm.currency}. Për ta shlyer, përdorni butonin “Paguaj”.
+              </Alert>
+            )}
+            <Box sx={{ display: "flex", gap: 2 }}>
+              <TextField
+                label="Shuma *" type="number" fullWidth autoFocus
+                value={advanceForm.amount}
+                onChange={(e) => setAdvanceForm((p) => ({ ...p, amount: e.target.value }))}
+                inputProps={{ min: 0, step: "0.01" }}
+              />
+              <TextField
+                select label="Monedha" value={advanceForm.currency} sx={{ width: 120 }}
+                onChange={(e) => setAdvanceForm((p) => ({ ...p, currency: e.target.value }))}
+              >
+                {["EUR", "ALL"].map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+              </TextField>
+            </Box>
+            <TextField
+              select label="Paguar nga arka e dyqanit *" fullWidth value={advanceForm.storeId}
+              onChange={(e) => setAdvanceForm((p) => ({ ...p, storeId: e.target.value }))}
+            >
+              {stores.map((st) => <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>)}
+            </TextField>
+            <TextField
+              label="Shënime" fullWidth value={advanceForm.note}
+              onChange={(e) => setAdvanceForm((p) => ({ ...p, note: e.target.value }))}
+            />
+            {openAdvances.length > 0 && (
+              <TableContainer>
+                <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 0.5 }}>Paradhënie të hapura</Typography>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Data</TableCell>
+                      <TableCell>Dyqani</TableCell>
+                      <TableCell align="right">Dhënë</TableCell>
+                      <TableCell align="right">Mbetur</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {openAdvances.map((a) => (
+                      <TableRow key={a.AdvanceID}>
+                        <TableCell>
+                          {fmtDateTime(a.CreatedAt)}
+                          {a.Note && <Typography variant="caption" color="text.secondary" display="block">{a.Note}</Typography>}
+                        </TableCell>
+                        <TableCell>{a.stores?.StoreName ?? "—"}</TableCell>
+                        <TableCell align="right">{fmt(a.Amount)} {SYMBOL[a.Currency]}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>{fmt(a.Remaining)} {SYMBOL[a.Currency]}</TableCell>
+                        <TableCell align="right">
+                          <Button size="small" color="error" onClick={() => setCancelConfirm(a)}>Anulo</Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setAdvanceSupplier(null)} color="inherit" disabled={advanceBusy}>Mbyll</Button>
+          <Button variant="contained" onClick={() => handleGiveAdvance()} disabled={advanceBusy || advanceAmount < 0.01 || !advanceForm.storeId}>
+            {advanceBusy ? <CircularProgress size={18} color="inherit" /> : "Jep paradhënien"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Cancel Advance Dialog */}
+      <Dialog open={!!cancelConfirm} onClose={() => !advanceBusy && setCancelConfirm(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 600 }}>Anulo Paradhënien</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Pjesa e papërdorur, <strong>{fmt(cancelConfirm?.Remaining)} {cancelConfirm?.Currency}</strong>, kthehet
+            në arkën e dyqanit {cancelConfirm?.stores?.StoreName}. Përdoreni kur shuma u shënua gabim ose furnitori i ktheu paratë.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setCancelConfirm(null)} color="inherit" disabled={advanceBusy}>Mbyll</Button>
+          <Button variant="contained" color="error" onClick={() => handleCancelAdvance()} disabled={advanceBusy}>Anulo paradhënien</Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Delete Confirm Dialog */}
       <Dialog open={!!deleteConfirm} onClose={() => setDeleteConfirm(null)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 600 }}>Fshi Furnitorin</DialogTitle>
@@ -519,6 +747,12 @@ export default function SuppliersPage() {
             A jeni të sigurt që dëshironi të fshini <strong>{deleteConfirm?.Name}</strong>?
             Furnizimet ekzistuese nuk do të preken.
           </Typography>
+          {(deleteCredit.EUR > 0 || deleteCredit.ALL > 0) && (
+            <Alert severity="warning" sx={{ mt: 2 }}>
+              Ky furnitor ka ende paradhënie të papërdorur ({fmt(deleteCredit.EUR)} € · {fmt(deleteCredit.ALL)} L).
+              Nëse e fshini, nuk mund ta përdorni më. Nëse ju ktheu paratë, anulojeni më parë paradhënien.
+            </Alert>
+          )}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setDeleteConfirm(null)} color="inherit">Anulo</Button>

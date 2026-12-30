@@ -121,7 +121,14 @@ export default function SupplierPaymentsPage() {
                 <TableRow key={p.PaymentID} hover>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{fmtDateTime(p.PaidAt)}</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>{p.SupplierName ?? "—"}</TableCell>
-                  <TableCell>#{p.SupplyID}</TableCell>
+                  <TableCell>
+                    {p.IsAdvance ? (
+                      <>
+                        <Chip size="small" color="info" label="Paradhënie" />
+                        {p.Note && <Typography variant="caption" color="text.secondary" display="block">{p.Note}</Typography>}
+                      </>
+                    ) : `#${p.SupplyID}`}
+                  </TableCell>
                   <TableCell>{p.stores?.StoreName ?? p.StoreID ?? "—"}</TableCell>
                   <TableCell>{p.users?.Name ?? "—"}</TableCell>
                   <TableCell align="right">

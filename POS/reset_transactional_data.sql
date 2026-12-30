@@ -23,6 +23,7 @@ TRUNCATE TABLE
   bonuses,
   requests,
   supply_products,
+  supplier_advances,
   supply,
   products,
   sales_turns,

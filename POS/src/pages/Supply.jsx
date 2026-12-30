@@ -19,6 +19,7 @@ import {
   addSupply, getSupplyProducts, paySupplyAmount, returnSupplyProduct, deleteSupply, getSupplyDeleteImpact,
   searchSupplyByImei, getOrders, getExpenses, getPhoneModels, getAccessoryModels,
   getSuppliers, checkImeiExists, updateSupply, updateSupplyProduct,
+  getSupplierAdvances, supplierCredit,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
@@ -41,7 +42,18 @@ function generateIMEI() {
   return d.join("");
 }
 
-function SupplierSelect({ value, onNameChange, onRefIdChange, suppliers }) {
+// Message after saving a supply, saying what its supplier's advance covered.
+function savedSnack(message, supply) {
+  if (supply.advanceError) {
+    return { open: true, severity: "warning", message: `${message} Paradhënia nuk u zbrit (${supply.advanceError}). Përdoreni nga Furnitorët → Paguaj.` };
+  }
+  const used = supply.advanceApplied > 0
+    ? ` U zbritën ${supply.advanceApplied.toFixed(2)} ${supply.SupplyCurrency} nga paradhënia.` : "";
+  return { open: true, severity: "success", message: message + used };
+}
+
+// `advanceNote`: shown under the field when the supplier holds an open advance.
+function SupplierSelect({ value, onNameChange, onRefIdChange, suppliers, advanceNote }) {
   const handleSelect = (val) => {
     onNameChange(val);
     const match = suppliers.find((s) => s.Name === val);
@@ -65,8 +77,9 @@ function SupplierSelect({ value, onNameChange, onRefIdChange, suppliers }) {
           helperText={
             suppliers.length === 0
               ? "Rekomandohet shtimi i furnitorëve nga Admin → Furnitorët."
-              : undefined
+              : advanceNote
           }
+          slotProps={{ formHelperText: advanceNote ? { sx: { color: "info.main", fontWeight: 600 } } : {} }}
         />
       )}
     />
@@ -88,6 +101,13 @@ export default function SupplyPage() {
   const [addSupplyOpen, setAddSupplyOpen] = useState(false);
   const [paidOnCreate, setPaidOnCreate] = useState(false);
   const [suppliers, setSuppliers] = useState([]);
+  const [advances, setAdvances] = useState([]); // money given to suppliers up front
+  const advanceNote = (supplierRefId, cur, paidInFull = false) => {
+    const left = supplierCredit(advances, supplierRefId)[cur] ?? 0;
+    if (left <= 0) return undefined;
+    return `Paradhënie: ${left.toFixed(2)} ${cur} — ` +
+      (paidInFull ? "nuk përdoret, sepse është zgjedhur \"Paguar plotësisht\"" : "zbritet automatikisht nga ky furnizim");
+  };
   const [newSupply, setNewSupply] = useState({ supplierName: "", supplierRefId: null, supplyCurrency: "EUR", storeSupplied: storeId ?? 0, products: [] });
   const [newProduct, setNewProduct] = useState({ name: "", price: 0, currency: "EUR", color: "", storage: "", sale_price: "", condition: "I ri" });
   const [productQuantity, setProductQuantity] = useState(1);
@@ -179,12 +199,13 @@ export default function SupplyPage() {
   };
 
   useEffect(() => {
-    Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance(), getPhoneModels(), getAccessoryModels(), getSuppliers()])
-      .then(([s, sup, bal, allBal, models, accM, sups]) => {
+    Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance(), getPhoneModels(), getAccessoryModels(), getSuppliers(), getSupplierAdvances()])
+      .then(([s, sup, bal, allBal, models, accM, sups, advs]) => {
         setStores(s); setSupply(sup); setBalance(bal); setALL_Balance(allBal);
         setPhoneModels(models.sort((a, b) => a.brand.localeCompare(b.brand)));
         setAccModels(accM);
         setSuppliers(sups);
+        setAdvances(advs);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -352,8 +373,8 @@ export default function SupplyPage() {
     submitLock.current = true;
     setSubmitting(true);
     try {
-      await addSupply({ supplierName: newSupply.supplierName, supplierRefId: newSupply.supplierRefId, supplyCurrency: newSupply.supplyCurrency, storeSupplied: newSupply.storeSupplied, products: newSupply.products, turnId, paid: paidOnCreate });
-      setSnackbar({ open: true, message: "Furnizimi u shtua me sukses!", severity: "success" });
+      const saved = await addSupply({ supplierName: newSupply.supplierName, supplierRefId: newSupply.supplierRefId, supplyCurrency: newSupply.supplyCurrency, storeSupplied: newSupply.storeSupplied, products: newSupply.products, turnId, paid: paidOnCreate });
+      setSnackbar(savedSnack("Furnizimi u shtua me sukses!", saved));
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
       setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
@@ -368,7 +389,7 @@ export default function SupplyPage() {
     submitLock.current = true;
     setSubmitting(true);
     try {
-      await addSupply({
+      const saved = await addSupply({
         supplierName: newAccesoriesSupply.supplierName,
         supplierRefId: newAccesoriesSupply.supplierRefId,
         supplyCurrency: newAccesoriesSupply.supplyCurrency,
@@ -381,7 +402,7 @@ export default function SupplyPage() {
         })),
         turnId,
       });
-      setSnackbar({ open: true, message: "Furnizimi u shtua!", severity: "success" });
+      setSnackbar(savedSnack("Furnizimi u shtua!", saved));
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
       setSnackbar({ open: true, message: "Gabim: " + error.message, severity: "error" });
@@ -409,7 +430,7 @@ export default function SupplyPage() {
     submitLock.current = true;
     setSubmitting(true);
     try {
-      await addSupply({
+      const saved = await addSupply({
         supplierName: newServicePartsSupply.supplierName,
         supplierRefId: newServicePartsSupply.supplierRefId,
         supplyCurrency: newServicePartsSupply.supplyCurrency,
@@ -425,7 +446,7 @@ export default function SupplyPage() {
         turnId,
         supplyType: "service_parts",
       });
-      setSnackbar({ open: true, message: "Pjesët e shërbimit u shtuan!", severity: "success" });
+      setSnackbar(savedSnack("Pjesët e shërbimit u shtuan!", saved));
       setTimeout(() => window.location.reload(), 1500);
     } catch (err) {
       setSnackbar({ open: true, message: "Gabim: " + err.message, severity: "error" });
@@ -476,7 +497,7 @@ export default function SupplyPage() {
     if (validRows.length === 0) return;
     setImportLoading(true);
     try {
-      await addSupply({
+      const saved = await addSupply({
         supplierName: importSupplierName,
         supplierRefId: importSupplierRefId,
         supplyCurrency: importCurrency,
@@ -494,7 +515,7 @@ export default function SupplyPage() {
         })),
         turnId,
       });
-      setSnackbar({ open: true, message: "Importimi u krye me sukses!", severity: "success" });
+      setSnackbar(savedSnack("Importimi u krye me sukses!", saved));
       setImportOpen(false);
       setImportRows([]);
       setImportSupplierName("");
@@ -1062,6 +1083,7 @@ export default function SupplyPage() {
                 <SupplierSelect
                   value={newSupply.supplierName}
                   suppliers={suppliers}
+                  advanceNote={advanceNote(newSupply.supplierRefId, newSupply.supplyCurrency, paidOnCreate)}
                   onNameChange={(v) => setNewSupply((p) => ({ ...p, supplierName: v }))}
                   onRefIdChange={(id) => setNewSupply((p) => ({ ...p, supplierRefId: id }))}
                 />
@@ -1241,6 +1263,7 @@ export default function SupplyPage() {
                 <SupplierSelect
                   value={newAccesoriesSupply.supplierName}
                   suppliers={suppliers}
+                  advanceNote={advanceNote(newAccesoriesSupply.supplierRefId, newAccesoriesSupply.supplyCurrency)}
                   onNameChange={(v) => setNewAccesoriesSupply((p) => ({ ...p, supplierName: v }))}
                   onRefIdChange={(id) => setNewAccesoriesSupply((p) => ({ ...p, supplierRefId: id }))}
                 />
@@ -1369,6 +1392,7 @@ export default function SupplyPage() {
                 <SupplierSelect
                   value={newServicePartsSupply.supplierName}
                   suppliers={suppliers}
+                  advanceNote={advanceNote(newServicePartsSupply.supplierRefId, newServicePartsSupply.supplyCurrency)}
                   onNameChange={(v) => setNewServicePartsSupply((p) => ({ ...p, supplierName: v }))}
                   onRefIdChange={(id) => setNewServicePartsSupply((p) => ({ ...p, supplierRefId: id }))}
                 />
@@ -1844,6 +1868,7 @@ export default function SupplyPage() {
                 <SupplierSelect
                   value={importSupplierName}
                   suppliers={suppliers}
+                  advanceNote={advanceNote(importSupplierRefId, importCurrency)}
                   onNameChange={(v) => setImportSupplierName(v)}
                   onRefIdChange={(id) => setImportSupplierRefId(id)}
                 />

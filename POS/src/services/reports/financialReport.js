@@ -1,5 +1,5 @@
 import { supabase } from "../../lib/supabase";
-import { getStores, getUsers } from "../api";
+import { getAdvanceCashRows, getStores, getUsers } from "../api";
 import {
   makeWorkbook, addCoverSheet, addSheet, addDataRows, addTotalsRow,
   setColumnWidths, setEurFormat, setAllFormat, addChartNote, saveWorkbook,
@@ -11,7 +11,7 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
     return q;
   };
 
-  const [ordRes, supRes, expRes, retRes, bonRes, svcRes, stores, users] = await Promise.all([
+  const [ordRes, supRes, expRes, retRes, bonRes, svcRes, stores, users, advances] = await Promise.all([
     (() => {
       let q = supabase.from("orders").select('"AmountPaid","Currency","OrderDate","StoreID"')
         .eq('"Status"', "Paid").gte('"OrderDate"', range.startISO).lte('"OrderDate"', range.endISO).range(0, 49999);
@@ -52,10 +52,11 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
     })(),
     getStores(),
     getUsers(),
+    getAdvanceCashRows({ storeIds: storeId ? [storeId] : null, from: range.startISO, to: range.endISO }),
   ]);
 
   const orders   = ordRes.data ?? [];
-  const supplies = supRes.data ?? [];
+  const supplies = [...(supRes.data ?? []), ...advances]; // advances count when given, not when used
   const expenses = expRes.data ?? [];
   const returns_ = retRes.data ?? [];
   const bonuses  = bonRes.data ?? [];
@@ -103,7 +104,7 @@ export async function downloadFinancialReport({ range, storeId, storeName }) {
     ["Të ardhura (shitje)", revEUR, revALL],
     ["Të ardhura (shërbime)", svcRevEUR, svcRevALL],
     ["Kosto shërbimesh", svcCostEUR, svcCostALL],
-    ["Kosto furnizimi (pagesa)", supEUR, supALL],
+    ["Kosto furnizimi (pagesa + paradhënie)", supEUR, supALL],
     ["Shpenzime", expEUR, expALL],
     ["Kthime (refund)", retEUR, retALL],
     ["Bonuse të paguara", bonEUR, bonALL],

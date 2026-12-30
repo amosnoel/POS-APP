@@ -107,13 +107,14 @@ export async function getStores() {
 
   const applyStoreFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
 
-  const [storesRes, { data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
+  const [storesRes, { data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }, advances] = await Promise.all([
     storesQuery,
     applyStoreFilter(supabase.from("orders").select('"StoreID","AmountPaid","Currency"').neq('"Status"', "Unpaid")),
     applyStoreFilter(supabase.from("supply").select('"StoreID","AmountPaid","SupplyCurrency"')),
     applyStoreFilter(supabase.from("expenses").select('"StoreID","Amount","Currency"')),
     applyStoreFilter(supabase.from("returns").select('"StoreID","RefundAmount","Currency"')),
     applyStoreFilter(supabase.from("client_service").select('"StoreID","Price","Currency"').eq('"Status"', "paid")),
+    getAdvanceCashRows({ storeIds }),
   ]);
   const stores = throwOnError(storesRes);
 
@@ -128,7 +129,7 @@ export async function getStores() {
     svc.Currency === "EUR" ? (bal[svc.StoreID].eur += parseFloat(svc.Price) || 0)
                            : (bal[svc.StoreID].all += parseFloat(svc.Price) || 0);
   }
-  for (const s of supplies ?? []) {
+  for (const s of [...(supplies ?? []), ...advances]) {
     if (!bal[s.StoreID]) bal[s.StoreID] = { eur: 0, all: 0 };
     s.SupplyCurrency === "EUR" ? (bal[s.StoreID].eur -= parseFloat(s.AmountPaid) || 0)
                                : (bal[s.StoreID].all -= parseFloat(s.AmountPaid) || 0);
@@ -170,29 +171,31 @@ export async function deleteStore(storeId) {
 export async function getTotalBalance() {
   const storeIds = getMyStoreIds();
   const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
-  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }, advances] = await Promise.all([
     applyFilter(supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "EUR")),
     applyFilter(supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "EUR")),
     applyFilter(supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR")),
     applyFilter(supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "EUR")),
     applyFilter(supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "EUR")),
+    getAdvanceCashRows({ storeIds, currency: "EUR" }),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(advances, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 export async function getTotalALLBalance() {
   const storeIds = getMyStoreIds();
   const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
-  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }, advances] = await Promise.all([
     applyFilter(supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "ALL")),
     applyFilter(supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "ALL")),
     applyFilter(supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL")),
     applyFilter(supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "ALL")),
     applyFilter(supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "ALL")),
+    getAdvanceCashRows({ storeIds, currency: "ALL" }),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(advances, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 export async function getTodayBalance() {
@@ -201,15 +204,16 @@ export async function getTodayBalance() {
   const todayStr = new Date().toISOString().split("T")[0];
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowStr = tomorrow.toISOString().split("T")[0];
-  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }, advances] = await Promise.all([
     applyFilter(supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "EUR").gte('"OrderDate"', todayStr).lt('"OrderDate"', tomorrowStr)),
     applyFilter(supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "EUR").gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
     applyFilter(supabase.from("expenses").select('"Amount"').eq('"Currency"', "EUR").gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
     applyFilter(supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "EUR").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
     applyFilter(supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "EUR").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
+    getAdvanceCashRows({ storeIds, currency: "EUR", from: todayStr, to: tomorrowStr }),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(advances, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 export async function getTodayALLBalance() {
@@ -218,15 +222,16 @@ export async function getTodayALLBalance() {
   const todayStr = new Date().toISOString().split("T")[0];
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowStr = tomorrow.toISOString().split("T")[0];
-  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }, advances] = await Promise.all([
     applyFilter(supabase.from("orders").select('"AmountPaid"').neq('"Status"', "Unpaid").eq('"Currency"', "ALL").gte('"OrderDate"', todayStr).lt('"OrderDate"', tomorrowStr)),
     applyFilter(supabase.from("supply").select('"AmountPaid"').eq('"SupplyCurrency"', "ALL").gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
     applyFilter(supabase.from("expenses").select('"Amount"').eq('"Currency"', "ALL").gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
     applyFilter(supabase.from("returns").select('"RefundAmount"').eq('"Currency"', "ALL").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
     applyFilter(supabase.from("client_service").select('"Price"').eq('"Status"', "paid").eq('"Currency"', "ALL").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
+    getAdvanceCashRows({ storeIds, currency: "ALL", from: todayStr, to: tomorrowStr }),
   ]);
   const sum = (arr, field) => (arr ?? []).reduce((s, r) => s + (parseFloat(r[field]) || 0), 0);
-  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
+  return sum(orders, "AmountPaid") + sum(services, "Price") - sum(supplies, "AmountPaid") - sum(advances, "AmountPaid") - sum(expenses, "Amount") - sum(refunds, "RefundAmount");
 }
 
 // Same net formula as getTodayBalance/getTodayALLBalance (orders + paid
@@ -238,12 +243,13 @@ export async function getTodayBalanceByStore() {
   const todayStr = new Date().toISOString().split("T")[0];
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowStr = tomorrow.toISOString().split("T")[0];
-  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }] = await Promise.all([
+  const [{ data: orders }, { data: supplies }, { data: expenses }, { data: refunds }, { data: services }, advances] = await Promise.all([
     applyFilter(supabase.from("orders").select('"StoreID","AmountPaid","Currency"').neq('"Status"', "Unpaid").gte('"OrderDate"', todayStr).lt('"OrderDate"', tomorrowStr)),
     applyFilter(supabase.from("supply").select('"StoreID","AmountPaid","SupplyCurrency"').gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
     applyFilter(supabase.from("expenses").select('"StoreID","Amount","Currency"').gte('"Date"', todayStr).lt('"Date"', tomorrowStr)),
     applyFilter(supabase.from("returns").select('"StoreID","RefundAmount","Currency"').gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
     applyFilter(supabase.from("client_service").select('"StoreID","Price","Currency"').eq('"Status"', "paid").gte('"CreatedAt"', todayStr).lt('"CreatedAt"', tomorrowStr)),
+    getAdvanceCashRows({ storeIds, from: todayStr, to: tomorrowStr }),
   ]);
   const bal = {};
   const ensure = (id) => (bal[id] ??= { eur: 0, all: 0 });
@@ -255,7 +261,7 @@ export async function getTodayBalanceByStore() {
     const b = ensure(svc.StoreID);
     svc.Currency === "EUR" ? (b.eur += parseFloat(svc.Price) || 0) : (b.all += parseFloat(svc.Price) || 0);
   }
-  for (const s of supplies ?? []) {
+  for (const s of [...(supplies ?? []), ...advances]) {
     const b = ensure(s.StoreID);
     s.SupplyCurrency === "EUR" ? (b.eur -= parseFloat(s.AmountPaid) || 0) : (b.all -= parseFloat(s.AmountPaid) || 0);
   }
@@ -350,6 +356,136 @@ export async function getSupplierSupplyRecords(supplierRefId) {
   );
 }
 
+// ─── SUPPLIER ADVANCES (paradhënie) ───────────────────────────────────────────
+// Money given to a supplier before goods arrive. The cash leaves the store when
+// the advance is given; using it later on a supply only lowers that debt.
+
+// True when supplier_advances_migration.sql has not been run yet: the rest of
+// the app must keep working as if there were no advances.
+const advancesNotInstalled = (error) =>
+  ["PGRST200", "PGRST202", "PGRST205", "42P01", "42883"].includes(error?.code);
+
+const advanceSum = (rows) => (rows ?? []).reduce((sum, r) => sum + (parseFloat(r.Amount) || 0), 0);
+const round2 = (n) => Math.round(n * 100) / 100;
+
+async function callAdvanceRpc(name, args) {
+  const { data, error } = await supabase.rpc(name, args);
+  if (advancesNotInstalled(error)) {
+    throw new Error("Paradhëniet nuk janë aktivizuar: ekzekutoni supplier_advances_migration.sql në Supabase.");
+  }
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+// Corrections that turn supply.AmountPaid into real cash out, shaped like
+// supply rows so balances and reports can simply add them to the supplies:
+// every advance counts in full for the store and day that paid it, and the
+// part of a supply's AmountPaid that came from an advance is taken off again.
+export async function getAdvanceCashRows({ storeIds, currency, from, to } = {}) {
+  const [given, used] = await Promise.all([
+    fetchAdvancePages((a, b) => {
+      let q = supabase.from("supplier_advances")
+        .select('"StoreID","Amount","Currency","CreatedAt"').order('"AdvanceID"').range(a, b);
+      if (storeIds) q = q.in('"StoreID"', storeIds);
+      if (currency) q = q.eq('"Currency"', currency);
+      if (from) q = q.gte('"CreatedAt"', from);
+      if (to) q = q.lt('"CreatedAt"', to);
+      return q;
+    }),
+    fetchAdvancePages((a, b) => {
+      let q = supabase.from("supplier_advance_uses")
+        .select('"Amount",supply!inner("StoreID","SupplyCurrency","Date")').order('"UseID"').range(a, b);
+      if (storeIds) q = q.in("supply.StoreID", storeIds);
+      if (currency) q = q.eq("supply.SupplyCurrency", currency);
+      if (from) q = q.gte("supply.Date", from);
+      if (to) q = q.lt("supply.Date", to);
+      return q;
+    }),
+  ]);
+  return [
+    ...given.map((a) => ({ StoreID: a.StoreID, SupplyCurrency: a.Currency, AmountPaid: parseFloat(a.Amount) || 0, Date: a.CreatedAt })),
+    ...used.map((u) => ({ ...u.supply, AmountPaid: -(parseFloat(u.Amount) || 0) })),
+  ];
+}
+
+// fetchAllPages, but empty while the advances tables do not exist yet.
+async function fetchAdvancePages(buildQuery) {
+  return fetchAllPages(async (from, to) => {
+    const res = await buildQuery(from, to);
+    return advancesNotInstalled(res.error) ? { data: [] } : res;
+  });
+}
+
+// Every advance given to this business's suppliers, oldest first, with how
+// much of it is used and what is left. Not limited to the user's own stores:
+// an advance paid by one store can be used by a supply of another.
+export async function getSupplierAdvances() {
+  const businessId = getMyBusinessId();
+  const rows = await fetchAdvancePages((from, to) => {
+    let q = supabase.from("supplier_advances")
+      .select('*, suppliers!inner("BusinessID"), stores("StoreName"), users("Name"), supplier_advance_uses("Amount")')
+      .order('"CreatedAt"', { ascending: true }).order('"AdvanceID"', { ascending: true })
+      .range(from, to);
+    if (businessId) q = q.eq("suppliers.BusinessID", businessId);
+    return q;
+  });
+  return rows.map((a) => {
+    const used = round2(advanceSum(a.supplier_advance_uses));
+    return { ...a, Used: used, Remaining: round2((parseFloat(a.Amount) || 0) - used) };
+  });
+}
+
+// What is left with one supplier, per currency.
+export function supplierCredit(advances, supplierId) {
+  const credit = { EUR: 0, ALL: 0 };
+  if (!supplierId) return credit;
+  for (const a of advances) {
+    if (a.SupplierRefID === supplierId) credit[a.Currency] = round2(credit[a.Currency] + a.Remaining);
+  }
+  return credit;
+}
+
+export async function giveSupplierAdvance({ supplierId, supplierName, storeId, amount, currency, note }) {
+  const data = await callAdvanceRpc("give_supplier_advance", {
+    p_supplier_id: supplierId,
+    p_store_id: storeId,
+    p_amount: amount,
+    p_currency: currency,
+    p_user_id: parseInt(localStorage.getItem("ID")) || null,
+    p_note: note || null,
+  });
+  logAudit("give_supplier_advance", "supplier_advances", data.advance_id, { supplierName, amount, currency, storeId });
+  return data;
+}
+
+// Pays a supply's debt from its supplier's open advances. Returns the amount used.
+export async function applySupplierAdvance(supplyId) {
+  const data = await callAdvanceRpc("apply_supplier_advance", {
+    p_supply_id: supplyId,
+    p_user_id: parseInt(localStorage.getItem("ID")) || null,
+  });
+  const applied = parseFloat(data?.applied) || 0;
+  if (applied > 0) logAudit("apply_supplier_advance", "supply", supplyId, { amount: applied });
+  return applied;
+}
+
+export async function cancelSupplierAdvance(advance) {
+  const data = await callAdvanceRpc("cancel_supplier_advance", { p_advance_id: advance.AdvanceID });
+  logAudit("cancel_supplier_advance", "supplier_advances", advance.AdvanceID, {
+    supplierName: advance.SupplierName, amount: data.returned, currency: advance.Currency,
+  });
+  return data;
+}
+
+// How much of a supply's AmountPaid came from advances.
+async function getSupplyAdvanceUsed(supplyId) {
+  const { data, error } = await supabase.from("supplier_advance_uses").select('"Amount"').eq('"SupplyID"', supplyId);
+  if (advancesNotInstalled(error)) return 0;
+  if (error) throw new Error(error.message);
+  return round2(advanceSum(data));
+}
+
 // ─── SUPPLY ───────────────────────────────────────────────────────────────────
 
 export async function getSupply() {
@@ -430,7 +566,21 @@ export async function addSupply(formData) {
   if (spe) throw new Error(spe.message);
 
   logAudit("add_supply", "supply", supply.ID, { supplierName, total });
-  return supply;
+
+  // Money already given to this supplier up front pays for the goods first.
+  // The supply is saved by now, so a failure here must not look like the whole
+  // supply failed (it would be entered twice): it is reported alongside.
+  let advanceApplied = 0;
+  let advanceError = null;
+  if (!paid && supplierRefId) {
+    try {
+      const credit = supplierCredit(await getSupplierAdvances(), supplierRefId);
+      if (credit[supplyCurrency] > 0) advanceApplied = await applySupplierAdvance(supply.ID);
+    } catch (e) {
+      advanceError = e.message;
+    }
+  }
+  return { ...supply, advanceApplied, advanceError };
 }
 
 export async function getServiceParts(storeId) {
@@ -470,6 +620,15 @@ export async function updateSupply(supplyId, fields) {
     const newCur   = fields.SupplyCurrency ?? oldCur;
 
     if (newPaid < 0) throw new Error("Shuma e paguar nuk mund të jetë negative.");
+
+    // The part paid from an advance is tied to that advance's amount and currency.
+    const fromAdvance = await getSupplyAdvanceUsed(supplyId);
+    if (fromAdvance > 0 && oldCur !== newCur) {
+      throw new Error(`Monedha nuk mund të ndryshohet: ${fromAdvance.toFixed(2)} ${oldCur} janë paguar nga paradhënia.`);
+    }
+    if (newPaid < fromAdvance) {
+      throw new Error(`Shuma e paguar nuk mund të jetë më e vogël se ${fromAdvance.toFixed(2)} ${oldCur}, të paguara nga paradhënia.`);
+    }
 
     if (before.StoreID && (oldPaid !== newPaid || oldCur !== newCur)) {
       const delta = { EUR: 0, ALL: 0 };
@@ -638,9 +797,19 @@ export async function paySupplyAmount(supplierId, storeId, amount) {
   return data;
 }
 
+// Money paid to suppliers, newest first: payments on supplies, and advances
+// (IsAdvance). Using an advance on a supply is not listed, no money moves then.
 export async function getSupplierPayments() {
   const storeIds = getMyStoreIds();
-  return fetchAllPages((from, to) => {
+  const advancesQuery = fetchAdvancePages((from, to) => {
+    let q = supabase
+      .from("supplier_advances")
+      .select('*, stores("StoreName"), users("Name")')
+      .order('"AdvanceID"').range(from, to);
+    if (storeIds) q = q.in('"StoreID"', storeIds);
+    return q;
+  });
+  const paymentsQuery = fetchAllPages((from, to) => {
     let q = supabase
       .from("supply_payments")
       .select('*, stores("StoreName"), users("Name")')
@@ -649,6 +818,11 @@ export async function getSupplierPayments() {
     if (storeIds) q = q.in('"StoreID"', storeIds);
     return q;
   });
+  const [payments, advances] = await Promise.all([paymentsQuery, advancesQuery]);
+  return [
+    ...payments,
+    ...advances.map((a) => ({ ...a, PaymentID: `advance-${a.AdvanceID}`, PaidAt: a.CreatedAt, IsAdvance: true })),
+  ].sort((a, b) => new Date(b.PaidAt) - new Date(a.PaidAt));
 }
 
 export async function returnSupplyProduct(imei, supplyId, price) {
@@ -674,6 +848,11 @@ export async function returnSupplyProduct(imei, supplyId, price) {
     SupplyStat: newStat,
   }).eq('"ID"', supplyId);
   if (supError) throw new Error(supError.message);
+
+  // Goods paid from an advance: what the supply no longer needs is credit again.
+  if ((await getSupplyAdvanceUsed(supplyId)) > newAmountPaid) {
+    await callAdvanceRpc("release_supplier_advance", { p_supply_id: supplyId, p_keep: newAmountPaid });
+  }
 
   logAudit("return_supply_product", "supply", supplyId, { imei, price });
 }
@@ -849,12 +1028,14 @@ export async function deleteSupply(supplyId) {
   const payments = throwOnError(
     await supabase.from("supply_payments").select('"StoreID","Amount","Currency"').eq('"SupplyID"', supplyId)
   );
-  // supply.AmountPaid = what was paid at creation + the recorded payments.
+  // supply.AmountPaid = what was paid at creation + the recorded payments +
+  // what came from advances. That last part is not given back as cash: the
+  // advance's uses are deleted with the supply, so it becomes credit again.
   // Exchange supplies took their value from the order's turn instead, so
   // their paid amount is not a store payment.
   if (supplyRow.Type !== "Exchange") {
     const recorded = payments.reduce((sum, p) => sum + (parseFloat(p.Amount) || 0), 0);
-    const atCreation = (parseFloat(supplyRow.AmountPaid) || 0) - recorded;
+    const atCreation = (parseFloat(supplyRow.AmountPaid) || 0) - recorded - (await getSupplyAdvanceUsed(supplyId));
     if (atCreation > 0.005) {
       payments.push({ StoreID: supplyRow.StoreID, Amount: atCreation, Currency: supplyRow.SupplyCurrency });
     }
