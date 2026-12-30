@@ -1574,8 +1574,8 @@ export async function getPaidOrderMargins() {
   return { totalCostEur, totalCostAll, revenueEur, revenueAll };
 }
 
-export async function getTodayOrderMargins() {
-  const storeIds = getMyStoreIds();
+export async function getTodayOrderMargins(storeId) {
+  const storeIds = storeId ? [storeId] : getMyStoreIds();
   const applyFilter = (q) => storeIds ? q.in('"StoreID"', storeIds) : q;
   // Local-day boundaries, so late-night sales aren't pushed onto the wrong UTC day
   const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
@@ -2099,8 +2099,8 @@ export async function downloadUnpaidSuppliesExcel() {
   buildSuppliesGroupedExcel(rows, "unpaid_supplies.xlsx");
 }
 
-export async function downloadStockExcel() {
-  const storeId = localStorage.getItem("StoreID");
+export async function downloadStockExcel(onlyStoreId) {
+  const storeId = localStorage.getItem("StoreID") || onlyStoreId;
   let q = supabase.from("products").select('*, stores("StoreName"), supply("SupplierName")').order('"Name"');
   if (storeId) q = q.eq('"StoreID"', storeId);
   const { data, error } = await q;

@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect, useMemo, useDeferredValue } from "react";
+import { useLocation } from "react-router-dom";
 import useSubmitLock from "../hooks/useSubmitLock";
 import {
   Table, TableHead, TableRow, TableCell, TableBody, Typography,
@@ -108,6 +109,8 @@ export default function ProductsPage() {
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [transferDialog, setTransferDialog] = useState({ open: false, product: null, targetStoreId: "", submitting: false });
   const [groupByModel, setGroupByModel] = useState(false);
+  // Store picked on the dashboard; null shows every store.
+  const [onlyStore, setOnlyStore] = useState(useLocation().state?.store ?? null);
 
   // Filters
   const [brandFilter, setBrandFilter] = useState("");
@@ -191,7 +194,7 @@ export default function ProductsPage() {
 
   const handleDownloadStock = async () => {
     try {
-      await downloadStockExcel();
+      await downloadStockExcel(onlyStore?.StoreID);
     } catch (err) {
       setSnackbar({ open: true, message: "Gabim gjatë shkarkimit.", severity: "error" });
     }
@@ -199,8 +202,9 @@ export default function ProductsPage() {
 
   const buildStockGrouped = () => {
     const isPhone = (p) => p.Type === "Telefon" || (!p.Type && p.IMEI);
-    const allProducts = myStoreId
-      ? products.filter((p) => String(p.StoreID) === String(myStoreId))
+    const storeId = myStoreId || onlyStore?.StoreID;
+    const allProducts = storeId
+      ? products.filter((p) => String(p.StoreID) === String(storeId))
       : products;
 
     const groupBy = (list, keyFn, rowFn) => {
@@ -361,7 +365,9 @@ export default function ProductsPage() {
   );
   const conditionOptions = useMemo(() => [...new Set(products.map(conditionValue))].sort(), [products]);
 
-  const visibleStores = isAdmin ? stores : stores.filter((s) => String(s.StoreID) === String(myStoreId));
+  const visibleStores = !isAdmin
+    ? stores.filter((s) => String(s.StoreID) === String(myStoreId))
+    : onlyStore ? stores.filter((s) => s.StoreID === onlyStore.StoreID) : stores;
   const anyFilterActive = brandFilter || nameFilter || imeiFilter || storageSel || conditionSel || priceRange.min !== "" || priceRange.max !== "";
 
   const totalVisible = visibleStores.reduce((sum, store) => sum + (filteredByStore.get(store.StoreID)?.length ?? 0), 0);
@@ -518,7 +524,7 @@ export default function ProductsPage() {
         })
       )
   ), [loading, products, stores, suppliesById, filteredByStore, limits, groupByModel, colSort, priceRange,
-      storageSel, conditionSel, storageOptions, conditionOptions, !!anyFilterActive]);
+      storageSel, conditionSel, storageOptions, conditionOptions, !!anyFilterActive, onlyStore]);
 
   return (
     <Box>
@@ -582,6 +588,9 @@ export default function ProductsPage() {
               sx={{ flex: "2 1 180px", "& input": { fontFamily: "monospace" } }}
               inputProps={{ maxLength: 15 }}
             />
+            {onlyStore && (
+              <Chip label={`Dyqani: ${onlyStore.StoreName}`} onDelete={() => setOnlyStore(null)} />
+            )}
             {anyFilterActive && (
               <Button
                 variant="outlined" color="inherit"

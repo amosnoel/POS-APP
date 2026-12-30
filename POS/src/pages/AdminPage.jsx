@@ -5,7 +5,7 @@ import {
   Box, Card, CardContent, Typography, CircularProgress,
   Table, TableHead, TableRow, TableCell, TableBody, TableContainer,
   Chip, Collapse, IconButton, Button,
-  Dialog, DialogTitle, DialogContent, DialogActions,
+  Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem,
 } from "@mui/material";
 import {
   EuroSymbol, AccountBalance, Inventory2Outlined, ShoppingCart, LocalMall,
@@ -149,13 +149,12 @@ function FinancialBriefing({ stats, financials, lowStockItems }) {
 export default function AdminHome() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({ eur: 0, all: 0, products: 0, orders: 0, profitEur: null });
-  const [recentOrders, setRecentOrders] = useState([]);
-  const [lowStockItems, setLowStockItems] = useState([]);
-  const [lowStockByStore, setLowStockByStore] = useState({});
-  const [unpaidOrders, setUnpaidOrders] = useState([]);
-  const [storeMap, setStoreMap] = useState({});
-  const [financials, setFinancials] = useState({ debtEur: 0, debtAll: 0, todayCount: 0 });
+  const [totals, setTotals] = useState({ eur: 0, all: 0 });
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  // "all" or a StoreID — scopes every figure and list on the dashboard.
+  const [selectedStore, setSelectedStore] = useState("all");
+  const [margins, setMargins] = useState(null); // { store, profitEur }
   const [expandedIds, setExpandedIds] = useState(new Set());
   const [itemsByOrder, setItemsByOrder] = useState({});
   const [loadingItemsFor, setLoadingItemsFor] = useState(new Set());
@@ -189,6 +188,63 @@ export default function AdminHome() {
     });
   };
 
+  const isAll = selectedStore === "all";
+  const inStore = (row) => isAll || row.StoreID === selectedStore;
+
+  const storeOrders = orders.filter(inStore);
+  const storeProducts = products.filter(inStore);
+
+  const todayStr = new Date().toISOString().split("T")[0];
+  const recentOrders = storeOrders.filter((o) => o.OrderDate?.startsWith(todayStr));
+  const orderById = Object.fromEntries(recentOrders.map((o) => [o.ID, o]));
+  const soldItems = todaySoldItems.filter((item) => orderById[item.OrderID]);
+
+  const balance = isAll ? totals : todayByStore[selectedStore] ?? { eur: 0, all: 0 };
+  const profitLoading = margins?.store !== selectedStore;
+  const stats = {
+    eur: balance.eur.toFixed(2),
+    all: balance.all.toFixed(0),
+    products: storeProducts.length,
+    orders: storeOrders.length,
+    profitEur: profitLoading ? null : margins.profitEur,
+  };
+
+  // Low stock is computed per store: a product is low stock in a store
+  // when that store itself has only one unit left, not the chain total.
+  const countByStore = {};
+  for (const p of storeProducts) {
+    const key = `${p.Name}__${p.Storage ?? ""}__${p.Color ?? ""}`;
+    countByStore[p.StoreID] ??= {};
+    countByStore[p.StoreID][key] ??= { name: p.Name, storage: p.Storage, color: p.Color, count: 0 };
+    countByStore[p.StoreID][key].count++;
+  }
+  const lowStockByStore = {};
+  const lowStockItems = [];
+  for (const [storeId, itemsByKey] of Object.entries(countByStore)) {
+    const lowItems = Object.values(itemsByKey).filter((item) => item.count <= 1);
+    if (lowItems.length > 0) {
+      lowStockByStore[storeId] = lowItems;
+      lowStockItems.push(...lowItems);
+    }
+  }
+
+  const unpaidOrders = storeOrders
+    .filter((o) => o.Status === "Unpaid" || o.Status === "Partial")
+    .sort((a, b) => new Date(a.OrderDate) - new Date(b.OrderDate));
+  let debtEur = 0, debtAll = 0;
+  for (const o of unpaidOrders) {
+    const due = parseFloat(o.TotalValue || 0) - parseFloat(o.AmountPaid || 0);
+    if (o.Currency === "EUR") debtEur += due;
+    else debtAll += due;
+  }
+  const financials = { debtEur, debtAll, todayCount: recentOrders.length };
+
+  const storeMap = Object.fromEntries(storesList.map((s) => [s.StoreID, s.StoreName]));
+
+  // Carries the selected store over to the Products and Orders pages.
+  const openPage = (path) =>
+    navigate(path, { state: { store: storesList.find((s) => s.StoreID === selectedStore) } });
+
   const openSalesDialog = (currency) => {
     setSalesDialog({
       open: true,
@@ -197,8 +253,6 @@ export default function AdminHome() {
     });
   };
 
-  const orderById = Object.fromEntries(recentOrders.map((o) => [o.ID, o]));
-
   useEffect(() => {
     Promise.all([
       getTodayBalance(),
@@ -206,27 +260,17 @@ export default function AdminHome() {
       getProducts(),
       getOrders(),
       getStores(),
-      getTodayOrderMargins(),
-      getEurToAllRate(),
       getTodayBalanceByStore(),
     ])
-      .then(([eur, all, products, orders, stores, margins, eurAllRate, todayStoreBal]) => {
-        const { totalCostEur, totalCostAll, revenueEur: itemRevenueEur, revenueAll: itemRevenueAll } = margins;
-        const hasCostData = totalCostEur > 0 || totalCostAll > 0;
-        const profitEur = hasCostData
-          ? itemRevenueEur + itemRevenueAll / eurAllRate - totalCostEur - totalCostAll / eurAllRate
-          : null;
-        setStats({
-          eur: eur.toFixed(2),
-          all: all.toFixed(0),
-          products: products.length,
-          orders: orders.length,
-          profitEur,
-        });
+      .then(([eur, all, products, orders, stores, todayStoreBal]) => {
+        setTotals({ eur, all });
+        setProducts(products);
+        setOrders(orders);
+        setStoresList(stores);
+        setTodayByStore(todayStoreBal);
+
         const todayStr = new Date().toISOString().split("T")[0];
         const todayOrders = orders.filter((o) => o.OrderDate?.startsWith(todayStr));
-        setRecentOrders(todayOrders);
-
         if (todayOrders.length) {
           getOrderItemsByIds(todayOrders.map((o) => o.ID))
             .then(setTodaySoldItems)
@@ -236,63 +280,60 @@ export default function AdminHome() {
           setTodaySoldItems([]);
           setSoldItemsLoading(false);
         }
-
-        const sMap = {};
-        for (const s of stores) sMap[s.StoreID] = s.StoreName;
-        setStoreMap(sMap);
-        setStoresList(stores);
-        setTodayByStore(todayStoreBal);
-
-        // Low stock is computed per store: a product is low stock in a store
-        // when that store itself has only one unit left, not the chain total.
-        const countByStore = {};
-        for (const p of products) {
-          const key = `${p.Name}__${p.Storage ?? ""}__${p.Color ?? ""}`;
-          countByStore[p.StoreID] ??= {};
-          countByStore[p.StoreID][key] ??= { name: p.Name, storage: p.Storage, color: p.Color, count: 0 };
-          countByStore[p.StoreID][key].count++;
-        }
-        const byStore = {};
-        const flatLowStock = [];
-        for (const [storeId, itemsByKey] of Object.entries(countByStore)) {
-          const lowItems = Object.values(itemsByKey).filter((item) => item.count <= 1);
-          if (lowItems.length > 0) {
-            byStore[storeId] = lowItems;
-            flatLowStock.push(...lowItems);
-          }
-        }
-        setLowStockByStore(byStore);
-        setLowStockItems(flatLowStock);
-
-        const pending = orders
-          .filter((o) => o.Status === "Unpaid" || o.Status === "Partial")
-          .sort((a, b) => new Date(a.OrderDate) - new Date(b.OrderDate));
-        setUnpaidOrders(pending);
-
-        let debtEur = 0, debtAll = 0;
-        for (const o of pending) {
-          const due = parseFloat(o.TotalValue || 0) - parseFloat(o.AmountPaid || 0);
-          if (o.Currency === "EUR") debtEur += due;
-          else debtAll += due;
-        }
-        setFinancials({ debtEur, debtAll, todayCount: todayOrders.length });
       })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      getTodayOrderMargins(selectedStore === "all" ? null : selectedStore),
+      getEurToAllRate(),
+    ])
+      .then(([{ totalCostEur, totalCostAll, revenueEur, revenueAll }, eurAllRate]) => {
+        const hasCostData = totalCostEur > 0 || totalCostAll > 0;
+        const profitEur = hasCostData
+          ? revenueEur + revenueAll / eurAllRate - totalCostEur - totalCostAll / eurAllRate
+          : null;
+        if (!cancelled) setMargins({ store: selectedStore, profitEur });
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!cancelled) setMargins({ store: selectedStore, profitEur: null });
+      });
+    return () => { cancelled = true; };
+  }, [selectedStore]);
 
   const today = new Date();
   const daysDiff = (dateStr) => Math.floor((today - new Date(dateStr)) / 86400000);
 
   return (
     <Box>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h5" fontWeight={700}>
-          Dashboard
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Mirë se vini — ja një pamje e përgjithshme.
-        </Typography>
+      <Box sx={{ mb: 3, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
+        <Box>
+          <Typography variant="h5" fontWeight={700}>
+            Dashboard
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Mirë se vini — ja një pamje e përgjithshme.
+          </Typography>
+        </Box>
+        {storesList.length > 1 && (
+          <TextField
+            select
+            size="small"
+            label="Dyqani"
+            value={selectedStore}
+            onChange={(e) => setSelectedStore(e.target.value)}
+            sx={{ minWidth: 220 }}
+          >
+            <MenuItem value="all">Të gjitha dyqanet</MenuItem>
+            {storesList.map((s) => (
+              <MenuItem key={s.StoreID} value={s.StoreID}>{s.StoreName}</MenuItem>
+            ))}
+          </TextField>
+        )}
       </Box>
 
       <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap", mb: 3 }}>
@@ -303,16 +344,16 @@ export default function AdminHome() {
           <StatCard icon={<AccountBalance />} label="Sot ALL" value={`${stats.all} L`} color="#7c3aed" loading={loading} onClick={() => openSalesDialog("ALL")} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
-          <StatCard icon={<Inventory2Outlined />} label="Produktet" value={stats.products} color="#0891b2" loading={loading} onClick={() => navigate("/products")} />
+          <StatCard icon={<Inventory2Outlined />} label="Produktet" value={stats.products} color="#0891b2" loading={loading} onClick={() => openPage("/products")} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
-          <StatCard icon={<ShoppingCart />} label="Shitjet" value={stats.orders} color="#16a34a" loading={loading} onClick={() => navigate("/orders")} />
+          <StatCard icon={<ShoppingCart />} label="Shitjet" value={stats.orders} color="#16a34a" loading={loading} onClick={() => openPage("/orders")} />
         </Box>
         <Box sx={{ flex: "1 1 200px" }}>
           <StatCard
             icon={<LocalMall />}
             label="Produktet e Shitura Sot"
-            value={todaySoldItems.length}
+            value={soldItems.length}
             color="#ea580c"
             loading={loading || soldItemsLoading}
             onClick={() => setProductsSoldOpen(true)}
@@ -328,13 +369,13 @@ export default function AdminHome() {
                 : stats.profitEur !== null ? `${stats.profitEur >= 0 ? "+" : ""}€ ${stats.profitEur.toFixed(2)}` : "—"
             }
             color={profitRevealed && stats.profitEur !== null && stats.profitEur < 0 ? "#dc2626" : "#16a34a"}
-            loading={loading}
+            loading={loading || (profitRevealed && profitLoading)}
             onClick={() => setProfitRevealed((r) => !r)}
           />
         </Box>
       </Box>
 
-      {!loading && storesList.length > 1 && (
+      {!loading && isAll && storesList.length > 1 && (
         <Card sx={{ mb: 3 }}>
           <Box sx={{ px: 3, py: 2, borderBottom: "1px solid", borderColor: "divider" }}>
             <Typography fontWeight={600}>Sot — sipas Dyqanit</Typography>
@@ -687,14 +728,14 @@ export default function AdminHome() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {todaySoldItems.length === 0 ? (
+                {soldItems.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} align="center" sx={{ py: 4, color: "text.secondary" }}>
                       Nuk ka produkte të shitura sot.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  todaySoldItems.map((item) => {
+                  soldItems.map((item) => {
                     const order = orderById[item.OrderID];
                     return (
                       <TableRow key={item.ID}>

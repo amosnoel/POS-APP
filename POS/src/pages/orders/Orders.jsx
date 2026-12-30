@@ -5,7 +5,7 @@ import {
   InputAdornment, IconButton, CircularProgress, Collapse, Typography,
 } from "@mui/material";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -22,13 +22,15 @@ export default function Orders() {
   const navigate = useNavigate();
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const myStoreId = localStorage.getItem("StoreID");
+  const dashboardStore = useLocation().state?.store; // picked on the dashboard
   const [eurAllRate, setEurAllRate] = useState(108);
   useEffect(() => { if (isAdmin) getEurToAllRate().then(setEurAllRate).catch(() => {}); }, [isAdmin]);
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
-  const [stores, setStores] = useState([]);
+  // Seeded so the first load is already filtered, before getStores() returns.
+  const [stores, setStores] = useState(dashboardStore ? [dashboardStore] : []);
   const initialFilters = { clientName: "", store: "", status: "", salesman: "", date: null };
-  const [filters, setFilters] = useState(initialFilters);
+  const [filters, setFilters] = useState({ ...initialFilters, store: dashboardStore?.StoreName ?? "" });
   const [imeiQuery, setImeiQuery] = useState("");
   const [appliedImei, setAppliedImei] = useState(""); // set on Enter / search button
   const [total, setTotal] = useState(0);
