@@ -39,6 +39,7 @@ export default function SuppliersPage() {
   const [payingId, setPayingId] = useState(null);
   const [partialAmount, setPartialAmount] = useState("");
   const [partialCurrency, setPartialCurrency] = useState("");
+  const [payStoreId, setPayStoreId] = useState(""); // whose cash pays the part above the debt
 
   // Advances (paradhënie): money given to a supplier before goods arrive
   const [advances, setAdvances] = useState([]);
@@ -124,8 +125,16 @@ export default function SuppliersPage() {
     }
   });
 
+  // The user's own store, or the only one there is; otherwise it must be chosen.
+  const defaultStoreId = () => {
+    const mine = stores.find((st) => String(st.StoreID) === localStorage.getItem("StoreID"));
+    return (mine ?? (stores.length === 1 ? stores[0] : null))?.StoreID ?? "";
+  };
+
   const handlePayOpen = async (supplier) => {
     setSelectedSupplier(supplier);
+    setSupplierRecords([]);
+    setPayStoreId(defaultStoreId());
     setPayAmounts({});
     setPartialAmount("");
     setPartialCurrency("");
@@ -135,6 +144,8 @@ export default function SuppliersPage() {
       const records = await getSupplierSupplyRecords(supplier.SupplierID);
       setSupplierRecords(records.filter((r) => (r.AmountDue ?? 0) > 0));
     } catch (e) {
+      // Without the debts, a payment would wrongly be taken as an advance
+      setPayOpen(false);
       showSnack(e.message, "error");
     } finally {
       setRecordsLoading(false);
@@ -186,13 +197,16 @@ export default function SuppliersPage() {
   });
 
   const currencies = Object.keys(totalsByCurrency);
-  const activeCurrency = currencies.includes(partialCurrency) ? partialCurrency : (currencies[0] ?? "");
-  const activeTotal = totalsByCurrency[activeCurrency] || 0;
+  const activeCurrency = partialCurrency || currencies[0] || "EUR";
+  const activeTotal = Math.round((totalsByCurrency[activeCurrency] || 0) * 100) / 100;
+  const payTotal = Math.round((parseFloat(partialAmount) || 0) * 100) / 100;
+  const payAsAdvance = Math.max(0, Math.round((payTotal - activeTotal) * 100) / 100);
 
-  // Pays a part of the whole debt, settling the oldest supplies first.
+  // Pays any amount to the supplier: the oldest debts are settled first, and
+  // what is left above the debt is kept with the supplier as an advance.
   const handlePayPartial = useSubmitLock(async () => {
-    let remaining = Math.min(parseFloat(partialAmount) || 0, activeTotal);
-    if (remaining <= 0) return;
+    if (payTotal <= 0 || (payAsAdvance > 0 && !payStoreId)) return;
+    let remaining = payTotal;
     setPayingId("partial");
     try {
       const ordered = supplierRecords
@@ -206,9 +220,23 @@ export default function SuppliersPage() {
           remaining = Math.round((remaining - pay) * 100) / 100;
         }
       }
-      showSnack("Pagesa u krye!");
+      if (remaining > 0) {
+        await giveSupplierAdvance({
+          supplierId: selectedSupplier.SupplierID,
+          supplierName: selectedSupplier.Name,
+          storeId: payStoreId,
+          amount: remaining,
+          currency: activeCurrency,
+        });
+      }
+      showSnack(payAsAdvance > 0
+        ? `Pagesa u krye! ${fmt(payAsAdvance)} ${activeCurrency} mbeten paradhënie te furnitori.`
+        : "Pagesa u krye!");
       setPartialAmount("");
     } catch (e) {
+      // Leave only the unpaid part, so trying again can't pay the rest twice
+      setPartialAmount(String(remaining));
+      setPartialCurrency(activeCurrency);
       showSnack(e.message, "error");
     } finally {
       const updated = await getSupplierSupplyRecords(selectedSupplier.SupplierID);
@@ -249,8 +277,7 @@ export default function SuppliersPage() {
   });
 
   const handleAdvanceOpen = (supplier) => {
-    const mine = stores.find((st) => String(st.StoreID) === localStorage.getItem("StoreID"));
-    setAdvanceForm({ ...emptyAdvance, storeId: (mine ?? (stores.length === 1 ? stores[0] : null))?.StoreID ?? "" });
+    setAdvanceForm({ ...emptyAdvance, storeId: defaultStoreId() });
     setAdvanceSupplier(supplier);
   };
 
@@ -517,6 +544,9 @@ export default function SuppliersPage() {
           ) : supplierRecords.length === 0 ? (
             <Box sx={{ textAlign: "center", py: 4 }}>
               <Typography color="text.secondary">Ky furnitor nuk ka borxhe të hapura.</Typography>
+              {["EUR", "ALL"].filter((c) => payCredit[c] > 0).map((c) => (
+                <Typography key={c} color="info.main" fontWeight={600}>Paradhënie: {fmt(payCredit[c])} {c}</Typography>
+              ))}
             </Box>
           ) : (
             <TableContainer>
@@ -597,47 +627,51 @@ export default function SuppliersPage() {
                       </Button>
                     </TableCell>
                   </TableRow>
-                  <TableRow>
-                    <TableCell colSpan={4} sx={{ fontWeight: 700 }}>Paguaj një pjesë të borxhit</TableCell>
-                    <TableCell align="right" colSpan={3}>
-                      <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", alignItems: "center" }}>
-                        <TextField
-                          size="small"
-                          type="number"
-                          placeholder="Shuma"
-                          value={partialAmount}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            setPartialAmount(v !== "" && Number(v) > activeTotal ? String(activeTotal) : v);
-                          }}
-                          sx={{ width: 110 }}
-                          inputProps={{ min: 0, max: activeTotal }}
-                        />
-                        {currencies.length > 1 ? (
-                          <TextField
-                            select size="small" value={activeCurrency}
-                            onChange={(e) => setPartialCurrency(e.target.value)}
-                            sx={{ width: 90 }}
-                          >
-                            {currencies.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
-                          </TextField>
-                        ) : (
-                          <Typography variant="body2">{activeCurrency}</Typography>
-                        )}
-                        <Button
-                          size="small"
-                          variant="contained"
-                          onClick={() => handlePayPartial()}
-                          disabled={payingId !== null || !(parseFloat(partialAmount) > 0)}
-                        >
-                          {payingId === "partial" ? <CircularProgress size={16} color="inherit" /> : "Paguaj"}
-                        </Button>
-                      </Box>
-                    </TableCell>
-                  </TableRow>
                 </TableFooter>
               </Table>
             </TableContainer>
+          )}
+
+          {!recordsLoading && (
+            <Box sx={{ mt: 2, p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
+              <Typography variant="subtitle2" fontWeight={700}>Paguaj një shumë</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                Mund të paguani edhe më shumë se borxhi: pjesa e tepërt mbetet paradhënie te furnitori.
+              </Typography>
+              <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+                <TextField
+                  size="small" type="number" label="Shuma" value={partialAmount}
+                  onChange={(e) => setPartialAmount(e.target.value)}
+                  sx={{ flex: "1 1 120px" }} inputProps={{ min: 0, step: "0.01" }}
+                />
+                <TextField
+                  select size="small" label="Monedha" value={activeCurrency}
+                  onChange={(e) => setPartialCurrency(e.target.value)} sx={{ width: 100 }}
+                >
+                  {[...new Set(["EUR", "ALL", activeCurrency])].map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                </TextField>
+                {payAsAdvance > 0 && (
+                  <TextField
+                    select size="small" label="Paradhënia nga arka e *" value={payStoreId}
+                    onChange={(e) => setPayStoreId(e.target.value)} sx={{ flex: "1 1 200px" }}
+                  >
+                    {stores.map((st) => <MenuItem key={st.StoreID} value={st.StoreID}>{st.StoreName}</MenuItem>)}
+                  </TextField>
+                )}
+                <Button
+                  variant="contained" onClick={() => handlePayPartial()}
+                  disabled={payingId !== null || payTotal <= 0 || (payAsAdvance > 0 && !payStoreId)}
+                >
+                  {payingId === "partial" ? <CircularProgress size={20} color="inherit" /> : "Paguaj"}
+                </Button>
+              </Box>
+              {payAsAdvance > 0 && (
+                <Typography variant="body2" color="info.main" fontWeight={600} sx={{ mt: 1.5 }}>
+                  {activeTotal > 0 && `${fmt(activeTotal)} ${activeCurrency} shlyejnë borxhin · `}
+                  {fmt(payAsAdvance)} {activeCurrency} mbeten paradhënie
+                </Typography>
+              )}
+            </Box>
           )}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
