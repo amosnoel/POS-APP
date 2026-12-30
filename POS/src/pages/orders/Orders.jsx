@@ -6,11 +6,13 @@ import {
 } from "@mui/material";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import dayjs from "dayjs";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { getOrdersPage, getUsers, getStores, getOrderItems, getEurToAllRate } from "../../services/api";
-import { fmtDateTime } from "../../lib/date";
+import { fmtDateTime, dayTimeBounds } from "../../lib/date";
 import { itemCostProfit, fmtProfit } from "../../lib/profit";
 import PageHeader from "../../components/PageHeader";
 import LoadMore from "../../components/LoadMore";
@@ -29,13 +31,17 @@ export default function Orders() {
   const [users, setUsers] = useState([]);
   // Seeded so the first load is already filtered, before getStores() returns.
   const [stores, setStores] = useState(dashboardStore ? [dashboardStore] : []);
-  const initialFilters = { clientName: "", store: "", status: "", salesman: "", date: null };
+  const initialFilters = { clientName: "", store: "", status: "", salesman: "", date: null, timeFrom: null, timeTo: null };
   const [filters, setFilters] = useState({ ...initialFilters, store: dashboardStore?.StoreName ?? "" });
   const [imeiQuery, setImeiQuery] = useState("");
   const [appliedImei, setAppliedImei] = useState(""); // set on Enter / search button
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const clientQuery = useDebounced(filters.clientName);
+  // Plain strings, "" while empty or half-typed, so typing doesn't reload each key
+  const day = filters.date?.isValid() ? filters.date.format("YYYY-MM-DD") : "";
+  const timeFrom = filters.timeFrom?.isValid() ? filters.timeFrom.format("HH:mm") : "";
+  const timeTo = filters.timeTo?.isValid() ? filters.timeTo.format("HH:mm") : "";
   const latest = useRef(0); // ignore responses that arrive after a newer request
   const [expandedIds, setExpandedIds] = useState(new Set());
   const [itemsByOrder, setItemsByOrder] = useState({});
@@ -50,7 +56,6 @@ export default function Orders() {
   const loadOrders = async (from = 0) => {
     const request = ++latest.current;
     setLoading(true);
-    const day = filters.date?.isValid() ? filters.date : null;
     try {
       const page = await getOrdersPage({
         from,
@@ -59,8 +64,7 @@ export default function Orders() {
         storeIds: filters.store ? stores.filter((s) => s.StoreName === filters.store).map((s) => s.StoreID) : null,
         status: filters.status,
         agentIds: filters.salesman ? users.filter((u) => u.Name === filters.salesman).map((u) => u.ID) : null,
-        date: day?.format("YYYY-MM-DD"),
-        nextDate: day?.add(1, "day").format("YYYY-MM-DD"),
+        ...dayTimeBounds(day, timeFrom, timeTo),
         imei: appliedImei,
       });
       if (request !== latest.current) return;
@@ -75,12 +79,19 @@ export default function Orders() {
     }
   };
 
-  useEffect(() => { loadOrders(); }, [clientQuery, filters.store, filters.status, filters.salesman, filters.date, appliedImei]);
+  useEffect(() => { loadOrders(); }, [clientQuery, filters.store, filters.status, filters.salesman, day, timeFrom, timeTo, appliedImei]);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
     setFilters((prev) => ({ ...prev, [name]: value }));
   };
+
+  // Times belong to a day: picking one without a date means today, and
+  // removing the date removes them too.
+  const handleTimeChange = (name) => (v) =>
+    setFilters((prev) => ({ ...prev, [name]: v, date: prev.date ?? (v?.isValid() ? dayjs() : null) }));
+  const handleDateChange = (v) =>
+    setFilters((prev) => (v ? { ...prev, date: v } : { ...prev, date: null, timeFrom: null, timeTo: null }));
 
   const handleImeiSearch = () => setAppliedImei(imeiQuery.trim());
 
@@ -171,8 +182,26 @@ export default function Orders() {
               <DatePicker
                 label="Data"
                 value={filters.date}
-                onChange={(v) => setFilters((prev) => ({ ...prev, date: v }))}
+                onChange={handleDateChange}
                 slotProps={{ textField: { sx: { flex: "1 1 160px" } } }}
+              />
+              <TimePicker
+                label="Ora nga" ampm={false}
+                value={filters.timeFrom}
+                onChange={handleTimeChange("timeFrom")}
+                slotProps={{ textField: { sx: { flex: "1 1 130px" } }, field: { clearable: true } }}
+              />
+              <TimePicker
+                label="Ora deri" ampm={false}
+                value={filters.timeTo}
+                onChange={handleTimeChange("timeTo")}
+                slotProps={{
+                  textField: {
+                    sx: { flex: "1 1 130px" },
+                    helperText: timeFrom && timeTo && timeTo < timeFrom ? "Ditën tjetër" : undefined,
+                  },
+                  field: { clearable: true },
+                }}
               />
             </LocalizationProvider>
             <Button variant="outlined" color="inherit" onClick={handleClear} sx={{ flex: "0 0 auto", height: 40 }}>

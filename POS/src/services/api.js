@@ -1242,7 +1242,7 @@ export async function searchCustomers(term = "", from = 0, size = 100) {
 }
 
 // One page of the Orders list, filtered in the database.
-export async function getOrdersPage({ from = 0, size = 100, clientName, storeId, storeIds: onlyStoreIds, status, agentIds, date, nextDate, imei } = {}) {
+export async function getOrdersPage({ from = 0, size = 100, clientName, storeId, storeIds: onlyStoreIds, status, agentIds, start, end, imei } = {}) {
   const storeIds = getMyStoreIds();
   const columns = '"ID","ClientName","TotalValue","Currency","AgentID","StoreID","AmountPaid","Status","OrderDate","TurnID","Notes"';
   // Find matching items first: joining them into the orders query times out.
@@ -1270,7 +1270,8 @@ export async function getOrdersPage({ from = 0, size = 100, clientName, storeId,
   if (clientName) q = q.ilike('"ClientName"', likeTerm(clientName));
   if (status) q = q.ilike('"Status"', status);
   if (agentIds) q = q.in('"AgentID"', agentIds);
-  if (date) q = q.gte('"OrderDate"', date).lt('"OrderDate"', nextDate);
+  if (start) q = q.gte('"OrderDate"', start);
+  if (end) q = q.lt('"OrderDate"', end);
   if (imeiOrderIds) q = q.in('"ID"', imeiOrderIds);
   const { data, error, count } = await q;
   if (error) throw new Error(error.message);
