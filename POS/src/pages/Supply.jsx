@@ -687,7 +687,8 @@ export default function SupplyPage() {
       if (headerChanged) {
         await updateSupply(selectedSupply.ID, {
           SupplierName: editHeaderForm.SupplierName.trim(),
-          Date:         editHeaderForm.Date || null,
+          // Only when changed: rewriting it drops the time, which links an exchange supply to its order.
+          ...(editHeaderForm.Date !== String(selectedSupply.Date ?? "").slice(0, 10) && { Date: editHeaderForm.Date || null }),
           SupplyValue:  (parseFloat(editHeaderForm.SupplyValue) || 0).toFixed(2),
           SupplyCurrency: editHeaderForm.SupplyCurrency,
           AmountPaid:   (parseFloat(editHeaderForm.AmountPaid) || 0).toFixed(2),

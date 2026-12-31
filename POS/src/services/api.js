@@ -1421,6 +1421,23 @@ export async function getOrderItems(orderId) {
   return items;
 }
 
+// Products taken in from the client on an exchange order. There is no order ID
+// on the supply: create_order_transaction writes both rows in one transaction,
+// so they share the turn and the exact NOW() timestamp.
+export async function getExchangedProducts(order) {
+  if (!order?.TurnID || !order.OrderDate) return [];
+  const supplies = throwOnError(
+    await supabase.from("supply").select('"ID"')
+      .eq('"Type"', "Exchange")
+      .eq('"TurnID"', order.TurnID)
+      .eq('"Date"', order.OrderDate)
+  );
+  if (!supplies.length) return [];
+  return throwOnError(
+    await supabase.from("supply_products").select("*").in('"SupplierID"', supplies.map((s) => s.ID))
+  );
+}
+
 // All line items across a batch of orders in one query — used by the admin
 // dashboard's "Produktet e Shitura Sot" card to list everything sold today.
 export async function getOrderItemsByIds(orderIds) {

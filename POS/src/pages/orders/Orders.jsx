@@ -11,7 +11,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import { getOrdersPage, getUsers, getStores, getOrderItems, getEurToAllRate } from "../../services/api";
+import { getOrdersPage, getUsers, getStores, getOrderItems, getExchangedProducts, getEurToAllRate } from "../../services/api";
 import { fmtDateTime, dayTimeBounds } from "../../lib/date";
 import { itemCostProfit, fmtProfit } from "../../lib/profit";
 import PageHeader from "../../components/PageHeader";
@@ -46,6 +46,7 @@ export default function Orders() {
   const [expandedIds, setExpandedIds] = useState(new Set());
   const [itemsByOrder, setItemsByOrder] = useState({});
   const [loadingItemsFor, setLoadingItemsFor] = useState(new Set());
+  const [exchangedByOrder, setExchangedByOrder] = useState({});
 
   useEffect(() => {
     Promise.all([getUsers(), getStores()])
@@ -101,7 +102,8 @@ export default function Orders() {
     setAppliedImei("");
   };
 
-  const toggleExpand = (orderId) => {
+  const toggleExpand = (order) => {
+    const orderId = order.ID;
     setExpandedIds((prev) => {
       const next = new Set(prev);
       if (next.has(orderId)) {
@@ -110,8 +112,11 @@ export default function Orders() {
         next.add(orderId);
         if (!itemsByOrder[orderId]) {
           setLoadingItemsFor((p) => new Set(p).add(orderId));
-          getOrderItems(orderId)
-            .then((items) => setItemsByOrder((prev2) => ({ ...prev2, [orderId]: items })))
+          Promise.all([getOrderItems(orderId), getExchangedProducts(order)])
+            .then(([items, exchanged]) => {
+              setItemsByOrder((prev2) => ({ ...prev2, [orderId]: items }));
+              setExchangedByOrder((prev2) => ({ ...prev2, [orderId]: exchanged }));
+            })
             .catch(console.error)
             .finally(() => setLoadingItemsFor((p) => { const n = new Set(p); n.delete(orderId); return n; }));
         }
@@ -237,7 +242,7 @@ export default function Orders() {
                   <Fragment key={order.ID}>
                     <TableRow>
                       <TableCell sx={{ width: 40 }}>
-                        <IconButton size="small" onClick={() => toggleExpand(order.ID)}>
+                        <IconButton size="small" onClick={() => toggleExpand(order)}>
                           {expanded ? <KeyboardArrowUp fontSize="small" /> : <KeyboardArrowDown fontSize="small" />}
                         </IconButton>
                       </TableCell>
@@ -327,6 +332,30 @@ export default function Orders() {
                                         ) : null;
                                       })()}
                                     </Box>
+                                  </Box>
+                                ))}
+                              </Box>
+                            )}
+                            {exchangedByOrder[order.ID]?.length > 0 && (
+                              <Box sx={{ mt: 1.5, pt: 1.5, borderTop: "1px solid", borderColor: "divider" }}>
+                                <Typography variant="caption" color="text.secondary" fontWeight={600} display="block" mb={0.5}>
+                                  MARRË NGA KLIENTI
+                                </Typography>
+                                {exchangedByOrder[order.ID].map((p) => (
+                                  <Box key={p.ID} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+                                    <Box>
+                                      <Typography variant="body2" fontWeight={600}>
+                                        {p.Name || "—"}
+                                        {p.Storage ? ` · ${p.Storage}` : ""}
+                                        {p.Color ? ` · ${p.Color}` : ""}
+                                      </Typography>
+                                      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace" }}>
+                                        IMEI: {p.IMEI || "—"}
+                                      </Typography>
+                                    </Box>
+                                    <Typography variant="body2" fontWeight={600}>
+                                      {parseFloat(p.Price || 0).toFixed(2)} {p.Currency}
+                                    </Typography>
                                   </Box>
                                 ))}
                               </Box>

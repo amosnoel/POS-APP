@@ -11,7 +11,7 @@ import {
 import { ArrowBack, Edit, Print, Undo } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getOrder, getOrderItems, getUsers, getStores, processReturn, updateOrder, updateOrderItem, getEurToAllRate } from "../../services/api";
+import { getOrder, getOrderItems, getExchangedProducts, getUsers, getStores, processReturn, updateOrder, updateOrderItem, getEurToAllRate } from "../../services/api";
 import { itemCostProfit, fmtProfit } from "../../lib/profit";
 import PageHeader from "../../components/PageHeader";
 
@@ -25,6 +25,7 @@ export default function OrderDetail() {
   const [eurAllRate, setEurAllRate] = useState(108);
   useEffect(() => { if (isAdmin) getEurToAllRate().then(setEurAllRate).catch(() => {}); }, [isAdmin]);
   const [items, setItems] = useState([]);
+  const [exchanged, setExchanged] = useState([]);
   const [users, setUsers] = useState([]);
   const [stores, setStores] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -48,6 +49,11 @@ export default function OrderDetail() {
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [orderId]);
+
+  useEffect(() => {
+    setExchanged([]);
+    getExchangedProducts(order).then(setExchanged).catch(console.error);
+  }, [order?.ID]);
 
   const handleOpenEditOrder = () => {
     setEditOrderForm({ ClientName: order.ClientName || "", Notes: order.Notes || "", Currency: order.Currency || "EUR" });
@@ -461,6 +467,43 @@ export default function OrderDetail() {
           </TableContainer>
         </CardContent>
       </Card>
+
+      {/* Products received from the client (exchange orders) */}
+      {exchanged.length > 0 && (
+        <Card sx={{ mt: 3 }}>
+          <CardContent sx={{ p: 0 }}>
+            <Box sx={{ px: 3, py: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+              <Typography fontWeight={600} color="text.primary">
+                Marrë nga klienti ({exchanged.length})
+              </Typography>
+            </Box>
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Emri</TableCell>
+                    <TableCell>IMEI</TableCell>
+                    <TableCell>Ngjyra</TableCell>
+                    <TableCell>Memoria</TableCell>
+                    <TableCell align="right">Vlera</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {exchanged.map((p) => (
+                    <TableRow key={p.ID}>
+                      <TableCell sx={{ fontWeight: 500 }}>{p.Name || "—"}</TableCell>
+                      <TableCell sx={{ fontFamily: "monospace", fontSize: 13, color: "text.secondary" }}>{p.IMEI || "—"}</TableCell>
+                      <TableCell>{p.Color || "—"}</TableCell>
+                      <TableCell>{p.Storage || "—"}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600 }}>{parseFloat(p.Price || 0).toFixed(2)} {p.Currency}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Return dialog */}
       <Dialog open={returnOpen} onClose={() => setReturnOpen(false)} maxWidth="xs" fullWidth>
