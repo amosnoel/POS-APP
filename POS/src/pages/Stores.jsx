@@ -10,7 +10,7 @@ import {
 import { Add, Delete as DeleteIcon } from "@mui/icons-material";
 import { BarChart } from "@mui/x-charts/BarChart";
 import { LineChart } from "@mui/x-charts/LineChart";
-import { getStores, addStore, deleteStore, downloadStoreReport, getDailySalesByStore, getOrderLinesForProfit, getEurToAllRate, FALLBACK_EUR_ALL_RATE } from "../services/api";
+import { getStores, addStore, deleteStore, downloadStoreReport, getDailySalesByStore, getOrderLinesForProfit, getEurToAllRate, FALLBACK_EUR_ALL_RATE, balanceInAll, fmtAll } from "../services/api";
 import { itemCostProfit, fmtProfit } from "../lib/profit";
 import PageHeader from "../components/PageHeader";
 
@@ -33,10 +33,9 @@ export default function StoresPage() {
       .then(([s, d]) => { setStores(s); setDailyByStore(d); })
       .catch(console.error)
       .finally(() => setLoading(false));
+    getEurToAllRate().then(setEurAllRate).catch(console.error);
     if (isAdmin) {
-      Promise.all([getOrderLinesForProfit(6), getEurToAllRate()])
-        .then(([lines, rate]) => { setProfitLines(lines); setEurAllRate(rate); })
-        .catch(console.error);
+      getOrderLinesForProfit(6).then(setProfitLines).catch(console.error);
     }
   }, [isAdmin]);
 
@@ -130,6 +129,7 @@ export default function StoresPage() {
                     <TableCell>Vendndodhja</TableCell>
                     <TableCell>Balanca EUR</TableCell>
                     <TableCell>Balanca ALL</TableCell>
+                    <TableCell>Gjithsej (1 € = {eurAllRate.toFixed(2)} L)</TableCell>
                     <TableCell>Shkarko</TableCell>
                     <TableCell />
                   </TableRow>
@@ -142,6 +142,7 @@ export default function StoresPage() {
                       <TableCell sx={{ color: "text.secondary" }}>{store.Location}</TableCell>
                       <TableCell>€ {store.Balance}</TableCell>
                       <TableCell>{store.ALL_Balance} L</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>{fmtAll(balanceInAll(store.Balance, store.ALL_Balance, eurAllRate))}</TableCell>
                       <TableCell>
                         <TextField
                           select size="small" label="Raporti" sx={{ minWidth: 160 }}

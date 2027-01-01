@@ -21,6 +21,16 @@ export async function logAudit(action, entity, entityId, details = {}) {
 // Used only until the live rate loads, or when the rate service is down.
 export const FALLBACK_EUR_ALL_RATE = 90;
 
+// EUR and ALL balances together, in ALL. Goods are often bought in EUR and sold
+// in ALL, so one currency alone can be negative while the store has money.
+export function balanceInAll(eur, all, rate) {
+  return (parseFloat(all) || 0) + (parseFloat(eur) || 0) * rate;
+}
+
+export function fmtAll(n) {
+  return `${Math.round(n).toLocaleString("de-DE")} L`;
+}
+
 let _rateCache = { value: null, ts: 0 };
 
 export async function getEurToAllRate() {
@@ -449,6 +459,16 @@ export async function addSupply(formData) {
   return saved;
 }
 
+// Removes a supply whose products could not be saved. Otherwise it stays behind
+// without products, and its amount is counted again when the supply is re-entered.
+async function undoSupply(supplyId, cause) {
+  for (const [table, column] of [["products", "SupplierID"], ["supply_products", "SupplierID"], ["supply", "ID"]]) {
+    const { error } = await supabase.from(table).delete().eq(`"${column}"`, supplyId);
+    if (error) throw new Error(`${cause.message} Furnizimi #${supplyId} mbeti i paplotë: fshijeni para se ta regjistroni përsëri.`);
+  }
+  throw new Error(cause.message);
+}
+
 // Every product must be in supplyCurrency; addSupply takes care of that.
 async function saveSupply(formData) {
   const { supplierName, supplyCurrency, storeSupplied, products, turnId, paid, supplyType, supplierRefId } = formData;
@@ -507,11 +527,11 @@ async function saveSupply(formData) {
       Type: p.type ?? p.Type ?? "Telefon",
     }));
     const { error: pe } = await supabase.from("products").insert(productRows);
-    if (pe) throw new Error(pe.message);
+    if (pe) await undoSupply(supply.ID, pe);
   }
 
   const { error: spe } = await supabase.from("supply_products").insert(supplyProductRows);
-  if (spe) throw new Error(spe.message);
+  if (spe) await undoSupply(supply.ID, spe);
 
   logAudit("add_supply", "supply", supply.ID, { supplierName, total });
 
@@ -568,6 +588,9 @@ export async function updateSupply(supplyId, fields) {
     const newCur   = fields.SupplyCurrency ?? oldCur;
 
     if (newPaid < 0) throw new Error("Shuma e paguar nuk mund të jetë negative.");
+    if (newPaid > newValue + 0.01) {
+      throw new Error(`Shuma e paguar (${newPaid.toFixed(2)}) nuk mund të jetë më e madhe se vlera e furnizimit (${newValue.toFixed(2)} ${newCur}).`);
+    }
 
     // The part paid from an advance is tied to that advance's amount and currency.
     const fromAdvance = await getSupplyAdvanceUsed(supplyId);
