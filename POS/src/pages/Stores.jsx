@@ -10,7 +10,7 @@ import {
 import { Add, Delete as DeleteIcon } from "@mui/icons-material";
 import { BarChart } from "@mui/x-charts/BarChart";
 import { LineChart } from "@mui/x-charts/LineChart";
-import { getStores, addStore, deleteStore, downloadStoreReport, getDailySalesByStore, getOrderLinesForProfit, getEurToAllRate } from "../services/api";
+import { getStores, addStore, deleteStore, downloadStoreReport, getDailySalesByStore, getOrderLinesForProfit, getEurToAllRate, FALLBACK_EUR_ALL_RATE } from "../services/api";
 import { itemCostProfit, fmtProfit } from "../lib/profit";
 import PageHeader from "../components/PageHeader";
 
@@ -25,7 +25,7 @@ export default function StoresPage() {
   const [dailyByStore, setDailyByStore] = useState(null);
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const [profitLines, setProfitLines] = useState([]);
-  const [eurAllRate, setEurAllRate] = useState(108);
+  const [eurAllRate, setEurAllRate] = useState(FALLBACK_EUR_ALL_RATE);
   const [period, setPeriod] = useState("today");
 
   useEffect(() => {

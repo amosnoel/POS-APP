@@ -11,7 +11,7 @@ import {
 import { ArrowBack, Edit, Print, Undo } from "@mui/icons-material";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { getOrder, getOrderItems, getExchangedProducts, getUsers, getStores, processReturn, updateOrder, updateOrderItem, getEurToAllRate } from "../../services/api";
+import { getOrder, getOrderItems, getExchangedProducts, getUsers, getStores, processReturn, updateOrder, updateOrderItem, getEurToAllRate, FALLBACK_EUR_ALL_RATE } from "../../services/api";
 import { itemCostProfit, fmtProfit } from "../../lib/profit";
 import PageHeader from "../../components/PageHeader";
 
@@ -22,7 +22,7 @@ export default function OrderDetail() {
   const navigate = useNavigate();
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const [order, setOrder] = useState(null);
-  const [eurAllRate, setEurAllRate] = useState(108);
+  const [eurAllRate, setEurAllRate] = useState(FALLBACK_EUR_ALL_RATE);
   useEffect(() => { if (isAdmin) getEurToAllRate().then(setEurAllRate).catch(() => {}); }, [isAdmin]);
   const [items, setItems] = useState([]);
   const [exchanged, setExchanged] = useState([]);

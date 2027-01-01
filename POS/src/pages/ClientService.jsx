@@ -12,7 +12,7 @@ import {
   getClientServiceOrders, createClientServiceOrder,
   updateClientServiceStatus, updateClientServiceOrder, payClientServiceOrder,
   deleteClientServiceOrder, getStoreTurns, getOrOpenStoreTurn,
-  getServiceParts, getEurToAllRate,
+  getServiceParts, getEurToAllRate, FALLBACK_EUR_ALL_RATE,
 } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
@@ -59,7 +59,7 @@ export default function ClientServicePage() {
   const [availableParts, setAvailableParts] = useState([]);
   const [selectedParts,  setSelectedParts]  = useState([]);
   const [partSelectorKey, setPartSelectorKey] = useState(0);
-  const [eurRate, setEurRate] = useState(108);
+  const [eurRate, setEurRate] = useState(FALLBACK_EUR_ALL_RATE);
 
   const load = () =>
     getClientServiceOrders(isAdmin ? null : storeId)
