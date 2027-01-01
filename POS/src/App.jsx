@@ -19,6 +19,7 @@ import ReturnOrder from "./pages/orders/ReturnOrder";
 import ProductsTable from "./pages/StockChange";
 import PhoneModels from "./pages/PhoneModels";
 import ExpensesPage from "./pages/Expenses";
+import CurrencyExchangePage from "./pages/CurrencyExchange";
 import ServicePage from "./pages/Service";
 import ClientServicePage from "./pages/ClientService";
 import AnalyticsPage from "./pages/Analytics";
@@ -339,6 +340,7 @@ function App() {
             <Route path="/return-order/:orderId" element={<AdminRoute><ReturnOrder /></AdminRoute>} />
             <Route path="/models" element={<ProtectedRoute><PhoneModels /></ProtectedRoute>} />
             <Route path="/expenses" element={<AdminRoute><ExpensesPage /></AdminRoute>} />
+            <Route path="/currency-exchange" element={<AdminRoute><CurrencyExchangePage /></AdminRoute>} />
             <Route path="/service" element={<ProtectedRoute><ServicePage /></ProtectedRoute>} />
             <Route path="/client-service" element={<ProtectedRoute><ClientServicePage /></ProtectedRoute>} />
             <Route path="/analytics" element={<AdminRoute><AnalyticsPage /></AdminRoute>} />

@@ -111,7 +111,8 @@ export async function loginUser(username, password) {
 
 // ─── STORES ──────────────────────────────────────────────────────────────────
 
-// Cash balance per store: orders + paid services - supply payments - expenses - refunds.
+// Cash balance per store: orders + paid services - supply payments - expenses - refunds,
+// with currency exchanges moving money between EUR and ALL.
 // Reads every row (Supabase returns at most 1000 per request).
 // Returns { [StoreID]: { eur, all } }.
 async function getBalancesByStore({ storeIds, from, to } = {}) {
@@ -122,12 +123,13 @@ async function getBalancesByStore({ storeIds, from, to } = {}) {
     if (to) q = q.lt(dateCol, to);
     return status ? status(q) : q;
   });
-  const [orders, supplies, expenses, refunds, services, advances] = await Promise.all([
+  const [orders, supplies, expenses, refunds, services, exchanges, advances] = await Promise.all([
     rows("orders", '"StoreID","AmountPaid","Currency"', '"OrderDate"', (q) => q.neq('"Status"', "Unpaid")),
     rows("supply", '"StoreID","AmountPaid","SupplyCurrency"', '"Date"'),
     rows("expenses", '"StoreID","Amount","Currency"', '"Date"'),
     rows("returns", '"StoreID","RefundAmount","Currency",orders("AmountPaid")', '"CreatedAt"'),
     rows("client_service", '"StoreID","Price","Currency"', '"CreatedAt"', (q) => q.eq('"Status"', "paid")),
+    rows("currency_exchanges", '"StoreID","Direction","AmountEUR","AmountALL"', '"ExchangedAt"'),
     getAdvanceCashRows({ storeIds, from, to }),
   ]);
 
@@ -141,6 +143,11 @@ async function getBalancesByStore({ storeIds, from, to } = {}) {
   for (const s of services) add(s.StoreID, s.Currency, num(s.Price));
   for (const s of [...supplies, ...advances]) add(s.StoreID, s.SupplyCurrency, -num(s.AmountPaid));
   for (const e of expenses) add(e.StoreID, e.Currency, -num(e.Amount));
+  for (const x of exchanges) {
+    const sign = x.Direction === "ALL_TO_EUR" ? 1 : -1;
+    add(x.StoreID, "EUR", sign * num(x.AmountEUR));
+    add(x.StoreID, "ALL", -sign * num(x.AmountALL));
+  }
   // Returning an order that was never (fully) paid can't give back more than was paid.
   for (const r of refunds) {
     const refund = num(r.RefundAmount);
@@ -1934,6 +1941,49 @@ export async function addExpense({ category, description, amount, currency, stor
   if (error) throw new Error(error.message);
   if (data?.error) throw new Error(data.error);
   logAudit("add_expense", "expenses", null, { category, amount });
+  return data;
+}
+
+// ─── CURRENCY EXCHANGE ────────────────────────────────────────────────────────
+
+export async function getCurrencyExchanges() {
+  const storeIds = getMyStoreIds();
+  return fetchAllPages((from, to) => {
+    let q = supabase
+      .from("currency_exchanges")
+      .select('*, stores("StoreName"), users("Name")')
+      .order('"ExchangedAt"', { ascending: false })
+      .order('"ID"', { ascending: false })
+      .range(from, to);
+    if (storeIds) q = q.in('"StoreID"', storeIds);
+    return q;
+  });
+}
+
+// direction: "ALL_TO_EUR" (gave lek, got euro) or "EUR_TO_ALL". exchangedAt null = now.
+export async function addCurrencyExchange({ storeId, direction, eur, all, exchangedAt, note }) {
+  const { data, error } = await supabase.rpc("add_currency_exchange", {
+    p_store_id:     parseInt(storeId),
+    p_direction:    direction,
+    p_amount_eur:   eur,
+    p_amount_all:   all,
+    p_exchanged_at: exchangedAt ?? null,
+    p_user_id:      parseInt(localStorage.getItem("ID")) || null,
+    p_note:         note || null,
+  });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  logAudit("add_currency_exchange", "currency_exchanges", data.id, { storeId, direction, eur, all });
+  return data;
+}
+
+export async function cancelCurrencyExchange(id) {
+  const { data, error } = await supabase.rpc("cancel_currency_exchange", { p_id: id });
+  if (error) throw new Error(error.message);
+  if (data?.error) throw new Error(data.error);
+  logAudit("cancel_currency_exchange", "currency_exchanges", id, {
+    storeId: data.StoreID, direction: data.Direction, eur: data.AmountEUR, all: data.AmountALL,
+  });
   return data;
 }
 

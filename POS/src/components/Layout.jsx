@@ -43,6 +43,7 @@ const ADMIN_NAV_ITEMS = [
   { label: "Furnitorët", path: "/suppliers", icon: <Handshake fontSize="small" /> },
   { label: "Pagesat e Furnitorëve", path: "/supplier-payments", icon: <History fontSize="small" /> },
   { label: "Shpenzime", path: "/expenses", icon: <Receipt fontSize="small" /> },
+  { label: "Këmbim valute", path: "/currency-exchange", icon: <CurrencyExchange fontSize="small" /> },
   { label: "Modelet", path: "/models", icon: <PhoneAndroid fontSize="small" /> },
   { label: "Analitika", path: "/analytics", icon: <BarChart fontSize="small" /> },
   { label: "Raporte", path: "/reports", icon: <Description fontSize="small" /> },
