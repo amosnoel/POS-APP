@@ -5,7 +5,7 @@ import {
 } from "@mui/material";
 import { Store } from "@mui/icons-material";
 import { LineChart, BarChart } from "@mui/x-charts";
-import { getDailySales, getWeeklySales, getOrders, getUsers, getStores } from "../services/api";
+import { getDailySales, getWeeklySales, getOrders, getUsers, getStores, getEurToAllRate, FALLBACK_EUR_ALL_RATE, balanceInAll, fmtAll } from "../services/api";
 import PageHeader from "../components/PageHeader";
 
 function SectionTitle({ children }) {
@@ -23,8 +23,10 @@ export default function AnalyticsPage() {
   const [weekly, setWeekly] = useState([]);
   const [agentSales, setAgentSales] = useState([]);
   const [stores, setStores] = useState([]);
+  const [eurAllRate, setEurAllRate] = useState(FALLBACK_EUR_ALL_RATE);
 
   useEffect(() => {
+    getEurToAllRate().then(setEurAllRate).catch(console.error);
     Promise.all([
       getDailySales(),
       getWeeklySales(),
@@ -160,6 +162,10 @@ export default function AnalyticsPage() {
                   <Box>
                     <Typography variant="caption" color="text.secondary" display="block">ALL</Typography>
                     <Typography fontWeight={700} color="secondary.main">{parseFloat(s.ALL_Balance).toFixed(0)} L</Typography>
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary" display="block">Gjithsej</Typography>
+                    <Typography fontWeight={700} color="success.main">{fmtAll(balanceInAll(s.Balance, s.ALL_Balance, eurAllRate))}</Typography>
                   </Box>
                 </Box>
                 {s.Location && (

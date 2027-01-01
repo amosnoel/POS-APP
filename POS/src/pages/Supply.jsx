@@ -20,6 +20,7 @@ import {
   searchSupplyByImei, getOrders, getExpenses, getPhoneModels, getAccessoryModels,
   getSuppliers, checkImeiExists, updateSupply, updateSupplyProduct,
   getSupplierAdvances, supplierCredit,
+  getEurToAllRate, FALLBACK_EUR_ALL_RATE, balanceInAll, fmtAll,
 } from "../services/api";
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/PageHeader";
@@ -107,6 +108,7 @@ export default function SupplyPage() {
   const [stores, setStores] = useState([]);
   const [balance, setBalance] = useState(null);
   const [ALL_Balance, setALL_Balance] = useState(null);
+  const [eurAllRate, setEurAllRate] = useState(FALLBACK_EUR_ALL_RATE);
   const [loading, setLoading] = useState(true);
   const [currency, setCurrency] = useState("EUR");
 
@@ -211,6 +213,7 @@ export default function SupplyPage() {
   };
 
   useEffect(() => {
+    getEurToAllRate().then(setEurAllRate).catch(console.error);
     Promise.all([getStores(), getSupply(), getTotalBalance(), getTotalALLBalance(), getPhoneModels(), getAccessoryModels(), getSuppliers(), getSupplierAdvances()])
       .then(([s, sup, bal, allBal, models, accM, sups, advs]) => {
         setStores(s); setSupply(sup); setBalance(bal); setALL_Balance(allBal);
@@ -978,19 +981,27 @@ export default function SupplyPage() {
 
       {/* Balance cards — admin only */}
       {isAdmin && <Grid container spacing={2.5} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, sm: 6 }}>
+        <Grid size={{ xs: 12, sm: 4 }}>
           <Card sx={{ bgcolor: "rgba(37,99,235,0.09)", border: "1px solid rgba(37,99,235,0.30)" }}>
             <CardContent>
               <Typography variant="caption" color="#3b82f6" fontWeight={600} textTransform="uppercase">Balanca EUR</Typography>
-              <Typography variant="h4" fontWeight={700} color="primary.main">€ {balance}</Typography>
+              <Typography variant="h4" fontWeight={700} color="primary.main">€ {balance?.toFixed(2)}</Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid size={{ xs: 12, sm: 6 }}>
+        <Grid size={{ xs: 12, sm: 4 }}>
           <Card sx={{ bgcolor: "rgba(124,58,237,0.09)", border: "1px solid rgba(124,58,237,0.30)" }}>
             <CardContent>
               <Typography variant="caption" color="#7c3aed" fontWeight={600} textTransform="uppercase">Balanca ALL</Typography>
-              <Typography variant="h4" fontWeight={700} color="#8b5cf6">{ALL_Balance} L</Typography>
+              <Typography variant="h4" fontWeight={700} color="#8b5cf6">{ALL_Balance?.toFixed(0)} L</Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 4 }}>
+          <Card sx={{ bgcolor: "rgba(22,163,74,0.09)", border: "1px solid rgba(22,163,74,0.30)" }}>
+            <CardContent>
+              <Typography variant="caption" color="#16a34a" fontWeight={600} textTransform="uppercase">Gjithsej (1 € = {eurAllRate.toFixed(2)} L)</Typography>
+              <Typography variant="h4" fontWeight={700} color="#16a34a">{fmtAll(balanceInAll(balance, ALL_Balance, eurAllRate))}</Typography>
             </CardContent>
           </Card>
         </Grid>
