@@ -42,14 +42,26 @@ function generateIMEI() {
   return d.join("");
 }
 
-// Message after saving a supply, saying what its supplier's advance covered.
-function savedSnack(message, supply) {
-  if (supply.advanceError) {
-    return { open: true, severity: "warning", message: `${message} Paradhënia nuk u zbrit (${supply.advanceError}). Përdoreni nga Furnitorët → Paguaj.` };
+// Message after saving supplies (one per currency), saying what the supplier's advance covered.
+function savedSnack(message, supplies) {
+  const split = supplies.length > 1 ? " U ruajt si furnizim i veçantë për çdo monedhë." : "";
+  const used = supplies.filter((s) => s.advanceApplied > 0)
+    .map((s) => ` U zbritën ${s.advanceApplied.toFixed(2)} ${s.SupplyCurrency} nga paradhënia.`).join("");
+  const failed = supplies.find((s) => s.advanceError);
+  if (failed) {
+    return { open: true, severity: "warning", message: `${message}${split}${used} Paradhënia nuk u zbrit (${failed.advanceError}). Përdoreni nga Furnitorët → Paguaj.` };
   }
-  const used = supply.advanceApplied > 0
-    ? ` U zbritën ${supply.advanceApplied.toFixed(2)} ${supply.SupplyCurrency} nga paradhënia.` : "";
-  return { open: true, severity: "success", message: message + used };
+  return { open: true, severity: "success", message: message + split + used };
+}
+
+// "3425.00 EUR + 387000.00 ALL": each currency is added up on its own.
+function totalsLabel(items, fallbackCurrency) {
+  const totals = {};
+  for (const i of items) {
+    const c = i.currency || i.Currency || fallbackCurrency;
+    totals[c] = (totals[c] ?? 0) + (parseFloat(i.price) || 0);
+  }
+  return Object.entries(totals).map(([c, t]) => `${t.toFixed(2)} ${c}`).join(" + ");
 }
 
 // `advanceNote`: shown under the field when the supplier holds an open advance.
@@ -478,7 +490,7 @@ export default function SupplyPage() {
         Name: String(r["Name"] ?? r["Emri"] ?? ""),
         Price: parseFloat(r["Price"] ?? r["Çmimi"] ?? 0) || 0,
         SalePrice: parseFloat(r["SalePrice"] ?? r["ÇmimiShitjes"] ?? 0) || 0,
-        Currency: String(r["Currency"] ?? r["Monedha"] ?? "EUR"),
+        Currency: String(r["Currency"] ?? r["Monedha"] ?? ""),
         Color: String(r["Color"] ?? r["Ngjyra"] ?? ""),
         Storage: String(r["Storage"] ?? r["Memoria"] ?? ""),
         IMEI: String(r["IMEI"] ?? ""),
@@ -1233,7 +1245,7 @@ export default function SupplyPage() {
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pt: 1, mt: 0.5, borderTop: "1px solid", borderColor: "rgba(22,163,74,0.30)" }}>
                   <Typography variant="body2" fontWeight={700} color="#16a34a">Totali</Typography>
                   <Typography variant="body1" fontWeight={700} color="#16a34a">
-                    {newSupply.products.reduce((sum, p) => sum + (parseFloat(p.price) || 0), 0).toFixed(2)} {newSupply.supplyCurrency}
+                    {totalsLabel(newSupply.products, newSupply.supplyCurrency)}
                   </Typography>
                 </Box>
               </Box>
@@ -1368,7 +1380,7 @@ export default function SupplyPage() {
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pt: 1, mt: 0.5, borderTop: "1px solid", borderColor: "rgba(22,163,74,0.30)" }}>
                   <Typography variant="body2" fontWeight={700} color="#16a34a">Totali</Typography>
                   <Typography variant="body1" fontWeight={700} color="#16a34a">
-                    {newAccesoriesSupply.accesories.reduce((sum, a) => sum + (parseFloat(a.price) || 0), 0).toFixed(2)} {newAccesoriesSupply.supplyCurrency}
+                    {totalsLabel(newAccesoriesSupply.accesories, newAccesoriesSupply.supplyCurrency)}
                   </Typography>
                 </Box>
               </Box>
@@ -1469,7 +1481,7 @@ export default function SupplyPage() {
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pt: 1, mt: 0.5, borderTop: "1px solid", borderColor: "rgba(234,88,12,0.30)" }}>
                   <Typography variant="body2" fontWeight={700} color="#d97706">Totali</Typography>
                   <Typography variant="body1" fontWeight={700} color="#d97706">
-                    {newServicePartsSupply.parts.reduce((sum, p) => sum + (parseFloat(p.price) || 0), 0).toFixed(2)} {newServicePartsSupply.supplyCurrency}
+                    {totalsLabel(newServicePartsSupply.parts, newServicePartsSupply.supplyCurrency)}
                   </Typography>
                 </Box>
               </Box>

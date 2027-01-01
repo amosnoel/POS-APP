@@ -18,6 +18,9 @@ export async function logAudit(action, entity, entityId, details = {}) {
 
 // ─── EXCHANGE RATE ───────────────────────────────────────────────────────────
 
+// Used only until the live rate loads, or when the rate service is down.
+export const FALLBACK_EUR_ALL_RATE = 90;
+
 let _rateCache = { value: null, ts: 0 };
 
 export async function getEurToAllRate() {
@@ -26,11 +29,11 @@ export async function getEurToAllRate() {
   try {
     const res = await fetch("https://open.er-api.com/v6/latest/EUR");
     const data = await res.json();
-    const rate = data?.rates?.ALL ?? 108;
+    const rate = data?.rates?.ALL ?? FALLBACK_EUR_ALL_RATE;
     _rateCache = { value: rate, ts: now };
     return rate;
   } catch {
-    return _rateCache.value ?? 108;
+    return _rateCache.value ?? FALLBACK_EUR_ALL_RATE;
   }
 }
 
@@ -499,13 +502,42 @@ export async function getSupply() {
   });
 }
 
+// Saves one supply per currency, so a total never mixes EUR and ALL.
+// Returns the saved supplies as an array.
 export async function addSupply(formData) {
+  if (!formData.products.length) throw new Error("Shto të paktën një produkt.");
+  const groups = {};
+  for (const p of formData.products) {
+    const currency = String(p.currency || p.Currency || formData.supplyCurrency || "").trim().toUpperCase();
+    if (currency !== "EUR" && currency !== "ALL") {
+      throw new Error(`Monedhë e pavlefshme "${currency}" për produktin ${p.name}. Përdor EUR ose ALL.`);
+    }
+    (groups[currency] ??= []).push({ ...p, currency });
+  }
+
+  // Service parts never enter live stock; everything else must have unique IMEIs
+  if (formData.supplyType !== "service_parts") {
+    await assertImeisAvailable(formData.products.map((p) => p.imei));
+  }
+
+  const saved = [];
+  for (const [supplyCurrency, products] of Object.entries(groups)) {
+    try {
+      saved.push(await saveSupply({ ...formData, supplyCurrency, products }));
+    } catch (e) {
+      if (!saved.length) throw e;
+      const done = saved.map((s) => s.SupplyCurrency).join(", ");
+      throw new Error(`Produktet në ${done} u ruajtën, por ato në ${supplyCurrency} jo: ${e.message} Mos i regjistro përsëri produktet në ${done}.`);
+    }
+  }
+  return saved;
+}
+
+// Every product must be in supplyCurrency; addSupply takes care of that.
+async function saveSupply(formData) {
   const { supplierName, supplyCurrency, storeSupplied, products, turnId, paid, supplyType, supplierRefId } = formData;
   const total = products.reduce((s, p) => s + (parseFloat(p.price) || 0), 0);
   const isServiceParts = supplyType === "service_parts";
-
-  // Service parts never enter live stock; everything else must have unique IMEIs
-  if (!isServiceParts) await assertImeisAvailable(products.map((p) => p.imei));
 
   // Insert supply record
   const supply = throwOnError(

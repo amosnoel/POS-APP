@@ -11,7 +11,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import { getOrdersPage, getUsers, getStores, getOrderItems, getExchangedProducts, getEurToAllRate } from "../../services/api";
+import { getOrdersPage, getUsers, getStores, getOrderItems, getExchangedProducts, getEurToAllRate, FALLBACK_EUR_ALL_RATE } from "../../services/api";
 import { fmtDateTime, dayTimeBounds } from "../../lib/date";
 import { itemCostProfit, fmtProfit } from "../../lib/profit";
 import PageHeader from "../../components/PageHeader";
@@ -25,7 +25,7 @@ export default function Orders() {
   const isAdmin = localStorage.getItem("role")?.toLowerCase() === "admin";
   const myStoreId = localStorage.getItem("StoreID");
   const dashboardStore = useLocation().state?.store; // picked on the dashboard
-  const [eurAllRate, setEurAllRate] = useState(108);
+  const [eurAllRate, setEurAllRate] = useState(FALLBACK_EUR_ALL_RATE);
   useEffect(() => { if (isAdmin) getEurToAllRate().then(setEurAllRate).catch(() => {}); }, [isAdmin]);
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
